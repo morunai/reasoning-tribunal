@@ -5,7 +5,7 @@ import re
 import time
 from pathlib import Path
 
-from .artifacts import load, manifest_of, require_run
+from .artifacts import PROGRESS, load, manifest_of, require_run
 
 _CALL_FILE = re.compile(
     r"(?P<name>\d+-(?P<role>[a-z]+)-(?P<pid>[a-z0-9_]+)(?:-r(?P<round>\d+))?)"
@@ -29,11 +29,16 @@ def read_status(folder: Path) -> dict:
     settings = peek(folder / "settings.json")
     specs = [*settings.get("participants", []), settings.get("clerk"), settings.get("synthesizer")]
     providers = {spec["id"]: spec["provider"] for spec in reversed(specs) if spec}
-    calls = {}
+    # While a stage runs its calls are only listed in the progress file, without their content.
+    calls = {
+        call["name"]: {**call, "provider": providers.get(call["participant"])}
+        for call in peek(folder / PROGRESS).get("calls", [])
+    }
+    on_disk = {}
     for path in sorted((folder / "calls").glob("*.json")):
         if not (match := _CALL_FILE.fullmatch(path.name)):
             continue
-        call = calls.setdefault(
+        call = on_disk.setdefault(
             match["name"],
             {
                 "name": match["name"],
@@ -54,6 +59,7 @@ def read_status(folder: Path) -> dict:
                 call["last_problem"] = problem
             if meta["next"] is None:
                 call["state"] = "accepted" if meta["outcome"] == "accepted" else "failed"
+    calls = dict(sorted((calls | on_disk).items()))
     events = [e for p in sorted((folder / "events").glob("*.json")) if (e := peek(p))]
     status = manifest["status"] if manifest else "running"
     if manifest:

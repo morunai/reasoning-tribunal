@@ -10,7 +10,6 @@ import datetime
 import json
 import os
 import platform
-import re
 import threading
 import time
 import unicodedata
@@ -19,11 +18,15 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field, replace
 from itertools import count
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from . import __version__, prompts, validation
 from .artifacts import (
-    MANIFEST_KEYS,
+    CLOSING,
+    MANIFEST,
+    PROGRESS,
+    RUN_ID,
+    checked_manifest,
     code_fingerprint,
     encode,
     inventory,
@@ -31,6 +34,7 @@ from .artifacts import (
     manifest_of,
     private_dir,
     read,
+    replace_file,
     require_run,
     write_new,
 )
@@ -46,7 +50,8 @@ from .contracts import (
     Request,
     Settings,
 )
-from .evidence import TribunalError, canonical, digest, excerpt_numbers
+from .evidence import TribunalError, canonical, digest, excerpt_numbers, structured
+from .packet import check_packet
 from .quoting import Sources
 from .report import render
 from .result import build, changes
@@ -56,7 +61,9 @@ from .validation import Record, Rejected, known_emails, redacted
 MAX_REPLY_BYTES = 2_000_000
 # How long a provider may take to clean up after its deadline before it is abandoned.
 GRACE_SECONDS = 2.0
-RUN_ID = re.compile(r"run-[0-9a-f]{32}")
+PACKET_NAMES = ("packet.json", "packet.yaml", "packet.yml", "packet.md")
+# A run that stopped for one of these reasons may have stopped anywhere.
+INTERRUPTED = frozenset({"cancelled", "deadline", "internal"})
 
 
 class InquiryError(TribunalError):
@@ -65,6 +72,10 @@ class InquiryError(TribunalError):
     def __init__(self, kind: str, message: str):
         super().__init__(message)
         self.kind = kind
+
+
+class _Exhausted(TribunalError):
+    """Replay came to the point where an unfinished run stopped."""
 
 
 # ---------------------------------------------------------------- small helpers
@@ -113,9 +124,39 @@ class _Live:
         self.folder, self.settings, self.providers = folder, settings, providers
         self.cancel = cancel
         self.deadline = time.monotonic() + settings.run_deadline_seconds
+        self.held: dict[str, bytes] | None = None
+        self.calls: dict[str, dict] = {}
+        self.lock = threading.Lock()
 
     def put(self, name: str, data: bytes):
-        write_new(self.folder / name, data)
+        with self.lock:
+            if self.held is None:
+                write_new(self.folder / name, data)
+            else:
+                self.held[name] = data
+
+    def hold(self):
+        """Keep artifacts in memory: a participant's program could read them from the disk."""
+        self.held = {}
+
+    def release(self):
+        held, self.held = self.held or {}, None
+        for name, data in held.items():
+            self.put(name, data)
+
+    def progress(self, job: "_Job", attempt: int, state: str, problem: str | None = None):
+        """Who is where, and nothing about what anybody wrote."""
+        with self.lock:
+            self.calls[job.name] = {
+                "name": job.name,
+                "role": job.role,
+                "participant": job.spec.id,
+                "round": job.round,
+                "attempts": attempt,
+                "state": state,
+                "last_problem": problem,
+            }
+            replace_file(self.folder / PROGRESS, encode({"calls": list(self.calls.values())}))
 
     def stopped(self) -> InquiryError | None:
         if self.cancel.is_set():
@@ -123,6 +164,9 @@ class _Live:
         if time.monotonic() >= self.deadline:
             return InquiryError("deadline", "The run passed its deadline")
         return None
+
+    def may_retry(self, name: str) -> bool:
+        return self.stopped() is None
 
     def ask(self, name: str, spec: ParticipantSpec, request: Request) -> _Reply:
         started_at = datetime.datetime.now(datetime.UTC).isoformat()
@@ -211,25 +255,45 @@ class _Live:
 class _Replay:
     replaying = True
 
-    def __init__(self, folder: Path):
+    def __init__(self, folder: Path, terminal: str | None = None, interrupted: bool = False):
         self.folder, self.seen = folder, set()
+        self.terminal, self.interrupted = terminal, interrupted
 
     def _read(self, name: str) -> bytes:
-        self.seen.add(name)
+        if name == self.terminal:
+            raise _Exhausted("The run ended here")
         try:
-            return read(self.folder / name)
+            data = read(self.folder / name)
         except OSError as exc:
-            raise TribunalError(f"Replay needs {name}, which is not in the run") from exc
+            raise _Exhausted(f"Replay needs {name}, which is not in the run") from exc
+        self.seen.add(name)
+        return data
 
     def put(self, name: str, data: bytes):
         if self._read(name) != data:
             raise TribunalError(f"Replay mismatch: {name} is not what the protocol produces")
 
+    def hold(self):
+        pass
+
+    def release(self):
+        pass
+
+    def progress(self, *_):
+        pass
+
     def stopped(self):
         return None
 
+    def may_retry(self, name: str) -> bool:
+        # Only a run that was being stopped gave up on a call it could have retried.
+        return not self.interrupted or self._meta(name)["next"] == "retry"
+
+    def _meta(self, name: str) -> dict:
+        return structured(self._read(f"calls/{name}.meta.json").decode(), ".json")
+
     def ask(self, name: str, spec: ParticipantSpec, request: Request) -> _Reply:
-        meta = load(self.folder / f"calls/{name}.meta.json")
+        meta = self._meta(name)
         failure = meta["failure"]
         text = None if failure else self._read(f"calls/{name}.response.txt").decode()
         facts = {k: meta[k] for k in ("started_at", "reported_model", "usage", "seconds")}
@@ -264,7 +328,8 @@ class _Outcome:
 
 
 class _Inquiry:
-    def __init__(self, case: Case, settings: Settings, run_id: str, port):
+    def __init__(self, case: Case, settings: Settings, run_id: str, port, packet=None):
+        self.packet = packet  # (name, bytes) when the case was converted from one
         self.case, self.settings, self.run_id, self.port = case, settings, run_id, port
         self.simulated = all(s.provider == "mock" for s in _specs(settings))
         self.emails = known_emails(case)
@@ -296,7 +361,13 @@ class _Inquiry:
         detail = {"round": round_} if round_ else {}
         self.event(stage, "started", calls=[job.name for job in jobs], **detail)
         for job in jobs:
-            prompts.budget_check(job.request, self.settings.input_byte_budget)
+            try:
+                prompts.budget_check(job.request, self.settings.input_byte_budget)
+            except TribunalError as exc:
+                raise InquiryError("too_large", f"{exc}. {self.already_sent(stage)}") from None
+        # The blind stage stays off the disk until the seal; `assess` releases it.
+        if stage == "assess" or len(jobs) > 1:
+            self.port.hold()
         if self.settings.parallel and len(jobs) > 1 and not self.port.replaying:
             with ThreadPoolExecutor(len(jobs)) as pool:
                 futures = [pool.submit(self.call, job) for job in jobs]
@@ -311,10 +382,21 @@ class _Inquiry:
         for outcome in outcomes:
             status = "failed" if outcome.failure else "sealed"
             self.event(stage, status, call=outcome.job.name, **detail)
+        if stage != "assess":
+            self.port.release()
         stop = self.port.stopped()
         if stop and (stop.kind == "cancelled" or any(o.failure for o in outcomes)):
             raise stop
         return outcomes
+
+    def already_sent(self, stage: str) -> str:
+        providers = sorted({o.job.spec.provider for o in self.outcomes} & REMOTE_PROVIDERS)
+        if not providers:
+            return f"The {stage} stage was not sent, and nothing had left this machine before it"
+        return (
+            f"The {stage} stage was not sent, but earlier stages had already been sent to: "
+            + ", ".join(providers)
+        )
 
     def call(self, job: _Job) -> _Outcome:
         """One logical call: transport retries repeat it, repairs show it the rule it broke."""
@@ -324,12 +406,13 @@ class _Inquiry:
             if stop := self.port.stopped():
                 raise stop
             name = job.name + (f"-a{attempt}" if attempt > 1 else "")
+            self.port.progress(job, attempt, "running")
             self.save(f"calls/{name}.request.json", request.payload())
             reply = self.port.ask(name, job.spec, request)
             problem, following, next_request = None, None, request
             outcome.failure = reply.failure
             if reply.failure:
-                if reply.failure["retryable"] and retries and not self.port.stopped():
+                if reply.failure["retryable"] and retries and self.port.may_retry(name):
                     retries, following = retries - 1, "retry"
             else:
                 try:
@@ -367,6 +450,8 @@ class _Inquiry:
             }
             self.save(f"calls/{name}.meta.json", meta)
             outcome.attempts.append(meta)
+            state = "running" if following else "failed" if outcome.failure else "accepted"
+            self.port.progress(job, attempt, state, outcome.failure and outcome.failure["kind"])
             if following is None:
                 return outcome
             request = next_request
@@ -401,6 +486,8 @@ class _Inquiry:
         self.port.put("inputs/context.txt", case.context.encode())
         for doc in case.documents:
             self.port.put(f"inputs/documents/{doc.name}", doc.text.encode())
+        if self.packet:
+            self.port.put(f"inputs/{self.packet[0]}", self.packet[1])
         self.save("case.json", case.model_dump(mode="json"))
         self.save("settings.json", settings.model_dump(mode="json"))
         record = _record(case)
@@ -424,13 +511,14 @@ class _Inquiry:
             lambda value: validation.check_synthesis(record, value),
         )
         synthesis = self.required("synthesis", self.batch("synthesis", [job])[0])
-        self.save("synthesis.json", synthesis.model_dump(mode="json"))
-
         trace = validation.trace(record, synthesis)
-        self.save("trace.json", trace)
         result = build(self, record, ledger, synthesis, trace)
+        report = render(result).encode()
+        # Everything that could fail has run: a failed run never holds a closing artifact.
+        self.save("synthesis.json", synthesis.model_dump(mode="json"))
+        self.save("trace.json", trace)
         self.save("result.json", result)
-        self.port.put("report.md", render(result).encode())
+        self.port.put("report.md", report)
         self.event("close", "complete")
         return result
 
@@ -442,7 +530,7 @@ class _Inquiry:
             "ledger",
             self.settings.clerk,
             prompts.ledger_request(self.case),
-            lambda value: validation.check_ledger(record, value, from_clerk=True),
+            lambda value: validation.check_ledger(record, value),
         )
         return self.required("ledger", self.batch("ledger", [job])[0])
 
@@ -476,6 +564,7 @@ class _Inquiry:
             )
         # Nothing that shows one reading to anyone else is built before this line.
         self.event("seal", "complete", sealed=sealed)
+        self.port.release()
         return blind
 
     def review(self, record: Record, ledger, number: int) -> Record:
@@ -568,7 +657,7 @@ def _prepare(case: Case, settings: Settings) -> tuple[Case, Settings, Record, Re
                 f"Quantity {item.id}: quote not in the input, or value not in quote"
             )
     if case.ledger:
-        validation.check_ledger(record, case.ledger, from_clerk=False)
+        validation.check_ledger(record, case.ledger)
         first = prompts.assessment_request(record.with_ledger(case.ledger), case.ledger)
     else:
         first = prompts.ledger_request(case)
@@ -576,8 +665,23 @@ def _prepare(case: Case, settings: Settings) -> tuple[Case, Settings, Record, Re
     return case, settings, record, first
 
 
+def _fault(exc: Exception) -> str:
+    return f"The run stopped on {type(exc).__name__}"
+
+
+def _packet_of(case: Case) -> tuple[str, bytes] | None:
+    name = getattr(case, "packet_name", None)
+    if name is None:
+        return None
+    if name not in PACKET_NAMES:
+        raise TribunalError("Unknown packet file name")
+    check_packet(name, case.packet_bytes, case)
+    return name, case.packet_bytes
+
+
 def validate_case(case: Case, settings: Settings) -> dict:
     """Everything that can be checked without calling a model."""
+    _packet_of(case)
     case, settings, record, first = _prepare(case, settings)
     people = len(settings.participants)
     return {
@@ -614,6 +718,7 @@ def run_inquiry(
     run_id = new_run_id() if run_id is None else run_id
     if not RUN_ID.fullmatch(run_id):
         raise TribunalError("Run ID must be run- followed by 32 hexadecimal characters")
+    packet = _packet_of(case)
     case, settings, _, _ = _prepare(case, settings)
     if providers is None:
         from .registry import provider_for as providers
@@ -624,19 +729,23 @@ def run_inquiry(
         folder.mkdir(mode=0o700)
     except FileExistsError as exc:
         raise TribunalError(f"Run {run_id} already exists; runs are never resumed") from exc
-    start = time.monotonic()
+    start, begun = time.monotonic(), datetime.datetime.now(datetime.UTC)
     started = {
         "schema_version": SCHEMA_VERSION,
         "run_id": run_id,
         "version": __version__,
         "python": platform.python_version(),
-        "started_at": datetime.datetime.now(datetime.UTC).isoformat(),
+        "started_at": begun.isoformat(),
         "code_fingerprint": code_fingerprint(),
     }
     write_new(folder / "run.json", encode(started))
-    inquiry = _Inquiry(case, settings, run_id, _Live(folder, settings, providers, cancel))
+    port = _Live(folder, settings, providers, cancel)
+    inquiry = _Inquiry(case, settings, run_id, port, packet)
 
     def close(status: str, failure: dict | None):
+        (folder / PROGRESS).unlink(missing_ok=True)
+        # The clock may have been set back in the meantime.
+        finished = max(begun, datetime.datetime.now(datetime.UTC))
         manifest = {
             **started,
             "status": status,
@@ -644,11 +753,11 @@ def run_inquiry(
             "simulated": inquiry.simulated,
             "failures": inquiry.failures,
             "dropped": [f["participant"] for f in inquiry.failures if f["stage"] == "assess"],
-            "finished_at": datetime.datetime.now(datetime.UTC).isoformat(),
+            "finished_at": finished.isoformat(),
             "wall_seconds": round(time.monotonic() - start, 3),
             "artifacts": inventory(folder),
         }
-        write_new(folder / "manifest.json", encode(manifest))
+        write_new(folder / MANIFEST, encode(manifest))
 
     try:
         inquiry.execute()
@@ -661,9 +770,14 @@ def run_inquiry(
             kind, message = "rejected", str(exc)
         elif isinstance(exc, Exception):
             # Unplanned: the text could contain input, so keep the class name only.
-            kind, message = "internal", f"The run stopped on {type(exc).__name__}"
+            kind, message = "internal", _fault(exc)
         else:
             kind, message = "cancelled", "The run was interrupted"
+        port.release()  # every call of the interrupted stage has returned or been abandoned
+        if stage == "close":
+            (folder / f"events/{inquiry.events:03}.json").unlink(missing_ok=True)
+        for name in CLOSING:
+            (folder / name).unlink(missing_ok=True)
         inquiry.event("close", "failed", kind=kind, during=stage)
         close("failed", {"kind": kind, "message": message, "stage": stage})
         if not isinstance(exc, Exception):
@@ -693,39 +807,46 @@ def verify_run(folder: Path) -> dict:
 
 
 def _verify(folder: Path, manifest: dict) -> dict:
-    if manifest.keys() != MANIFEST_KEYS:
-        raise TribunalError("The manifest does not have exactly the expected keys")
-    if manifest["run_id"] != folder.resolve().name:
-        raise TribunalError("The manifest names a different run than its folder")
-    if inventory(folder) != manifest["artifacts"]:
+    manifest = checked_manifest(folder)
+    artifacts = manifest["artifacts"]
+    if inventory(folder) != artifacts:
         raise TribunalError("Artifact hash inventory mismatch")
-    if manifest["status"] == "failed":
+    parents = {p.as_posix() for name in artifacts for p in PurePosixPath(name).parents}
+    if any(
+        p.is_dir() and p.relative_to(folder).as_posix() not in parents for p in folder.rglob("*")
+    ):
+        raise TribunalError("The run contains a directory that holds no artifact")
+    last = _last_event(folder, manifest)
+    case = Case.model_validate(load(folder / "case.json"))
+    settings = Settings.model_validate(load(folder / "settings.json"))
+    _prepare(case, settings)
+    packets = [name for name in PACKET_NAMES if f"inputs/{name}" in artifacts]
+    packet = None
+    if packets:
+        packet = packets[0], read(folder / "inputs" / packets[0])
+        check_packet(*packet, case)
+    failed = manifest["status"] == "failed"
+    interrupted = failed and manifest["failure"]["kind"] in INTERRUPTED
+    port = _Replay(folder, last if failed else None, interrupted)
+    port.seen.add("run.json")
+    inquiry = _Inquiry(case, settings, manifest["run_id"], port, packet)
+    if manifest["simulated"] != inquiry.simulated:
+        raise TribunalError("The manifest does not match the run")
+    if failed:
+        _replay_failed(inquiry, manifest, last)
         return {
             "status": "failed-run-artifacts-intact",
             "run_id": manifest["run_id"],
             "failure": manifest["failure"],
             "logical_replay": False,
+            # The partial record was derived again from the raw replies, as far as the run got.
+            "partial_replay": True,
             "authenticity_proven": False,
         }
-    if manifest["status"] != "complete":
-        raise TribunalError("The run is incomplete")
-    case = Case.model_validate(load(folder / "case.json"))
-    settings = Settings.model_validate(load(folder / "settings.json"))
-    _prepare(case, settings)
-    port = _Replay(folder)
-    port.seen.add("run.json")
-    inquiry = _Inquiry(case, settings, manifest["run_id"], port)
     inquiry.execute()
-    if extra := manifest["artifacts"].keys() - port.seen:
+    if extra := artifacts.keys() - port.seen:
         raise TribunalError(f"Artifact the protocol does not produce: {min(extra)}")
-    started = load(folder / "run.json")
-    if (
-        any(manifest[key] != value for key, value in started.items())
-        or manifest["simulated"] != inquiry.simulated
-        or manifest["failures"] != inquiry.failures
-        or manifest["dropped"]
-        != [f["participant"] for f in inquiry.failures if f["stage"] == "assess"]
-    ):
+    if manifest["failures"] != inquiry.failures:
         raise TribunalError("The manifest does not match the run")
     return {
         "status": "verified",
@@ -736,6 +857,66 @@ def _verify(folder: Path, manifest: dict) -> dict:
         "same_code": manifest["code_fingerprint"] == code_fingerprint(),
         "authenticity_proven": False,
     }
+
+
+def _last_event(folder: Path, manifest: dict) -> str:
+    """The closing event has to tell the same story as the manifest."""
+    names = sorted(name for name in manifest["artifacts"] if name.startswith("events/"))
+    if not names:
+        raise TribunalError("The run has no events")
+    closing = [
+        name
+        for name in names
+        if (event := load(folder / name)).get("stage") == "close"
+        and event.get("status") == "complete"
+    ]
+    event, failure = load(folder / names[-1]), manifest["failure"]
+    if failure is None:
+        if closing != names[-1:]:
+            raise TribunalError("The manifest says the run completed, its events do not")
+        return names[-1]
+    if closing or set(CLOSING) & manifest["artifacts"].keys():
+        raise TribunalError("The manifest says the run failed, but it holds a completed run")
+    expected = {
+        "sequence": int(Path(names[-1]).stem),
+        "stage": "close",
+        "status": "failed",
+        "kind": failure["kind"],
+        "during": failure["stage"],
+    }
+    if event != expected:
+        raise TribunalError("The manifest and the last event disagree about the failure")
+    return names[-1]
+
+
+def _replay_failed(inquiry: _Inquiry, manifest: dict, last: str):
+    """Re-derive what an unfinished run left behind; it must fail again, or stop where it stopped."""
+    failure, ended = manifest["failure"], None
+    try:
+        inquiry.execute()
+    except _Exhausted:
+        pass
+    except InquiryError as exc:
+        ended = {"kind": exc.kind, "message": str(exc), "stage": inquiry.stage}
+    except TribunalError:
+        raise
+    except Exception as exc:
+        # A fault in this program that stopped the run stops its replay in the same way.
+        if failure["message"] != _fault(exc):
+            raise TribunalError("Replay stopped on a fault the run did not record") from None
+    if failure["kind"] in INTERRUPTED:
+        # Replay does not know when it was stopped and may see further losses in the last stage.
+        known = inquiry.failures[: len(manifest["failures"])]
+    else:
+        known = inquiry.failures
+        if ended != failure:
+            raise TribunalError("The recorded failure is not what the stored replies lead to")
+    if known != manifest["failures"]:
+        raise TribunalError("The manifest does not match the run")
+    for name in manifest["artifacts"].keys() - inquiry.port.seen - {last}:
+        # Calls of the interrupted stage are kept as they are; they are no part of any record.
+        if not name.startswith("calls/"):
+            raise TribunalError(f"Artifact the protocol does not produce: {name}")
 
 
 def load_result(folder: Path, *, verify: bool = True) -> dict:

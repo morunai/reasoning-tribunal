@@ -1,16 +1,96 @@
 """Run folders on disk: written once, read-only, hashed, and read back with suspicion."""
 
+import datetime
 import os
+import re
 import stat
 from pathlib import Path
+from typing import Annotated, Literal
 
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+
+from .contracts import SCHEMA_VERSION
 from .evidence import TribunalError, canonical, digest, structured
 
 MANIFEST = "manifest.json"
-MANIFEST_KEYS = frozenset(
-    "schema_version run_id version python started_at code_fingerprint status failure simulated "
-    "failures dropped finished_at wall_seconds artifacts".split()
-)
+PROGRESS = "progress.json"  # rewritten while a run goes on, removed when it ends
+RUN_ID = re.compile(r"run-[0-9a-f]{32}")
+# Written last, and only by a run that completed.
+CLOSING = ("synthesis.json", "trace.json", "result.json", "report.md")
+Digest = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+Words = Annotated[str, Field(min_length=1)]
+
+
+class _Shape(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+
+class RunInfo(_Shape):
+    """run.json: written before anything else."""
+
+    schema_version: Literal[SCHEMA_VERSION]
+    run_id: Annotated[str, Field(pattern=f"^{RUN_ID.pattern}$")]
+    version: Words
+    python: Words
+    started_at: str
+    code_fingerprint: dict[str, Digest] = Field(min_length=1)
+
+
+class Failure(_Shape):
+    kind: Words
+    message: Words
+    stage: Words
+
+
+class Loss(Failure):
+    round: int | None
+    participant: Words
+    provider: Words
+    call: Words
+    effect: Words
+
+
+class Manifest(RunInfo):
+    status: Literal["complete", "failed"]
+    failure: Failure | None
+    simulated: bool
+    failures: list[Loss]
+    dropped: list[str]
+    finished_at: str
+    wall_seconds: float = Field(ge=0, allow_inf_nan=False)
+    artifacts: dict[str, Digest]
+
+    @model_validator(mode="after")
+    def coherent(self):
+        moments = [datetime.datetime.fromisoformat(t) for t in (self.started_at, self.finished_at)]
+        if any(moment.tzinfo is None for moment in moments) or moments[1] < moments[0]:
+            raise ValueError("Timestamps need a zone, and a run cannot finish before it starts")
+        if (self.status == "failed") != (self.failure is not None):
+            raise ValueError("A failure is recorded for, and only for, a failed run")
+        return self
+
+
+def checked_manifest(folder: Path) -> dict:
+    """The manifest and run.json, in exactly their shapes and in agreement with each other."""
+    try:
+        Manifest.model_validate_json(read(folder / MANIFEST))
+        started = RunInfo.model_validate_json(read(folder / "run.json"))
+    except OSError as exc:
+        raise TribunalError("The run has no manifest or no run.json") from exc
+    except ValidationError as exc:
+        error = exc.errors()[0]
+        unknown = error["type"] == "extra_forbidden"  # then the name is not ours to repeat
+        where = "unknown key" if unknown else str((error["loc"] or ("contents",))[0])
+        raise TribunalError(f"{exc.title}: the audit metadata is malformed ({where})") from None
+    manifest = load(folder / MANIFEST)  # also rejects duplicate keys
+    if any(manifest[key] != value for key, value in started.model_dump().items()):
+        raise TribunalError("The manifest does not match run.json")
+    if manifest["run_id"] != folder.resolve().name:
+        raise TribunalError("The manifest names a different run than its folder")
+    lost = [f["participant"] for f in manifest["failures"] if f["stage"] == "assess"]
+    if manifest["dropped"] != lost:
+        raise TribunalError("The manifest does not match its own list of failures")
+    return manifest
 
 
 def code_fingerprint() -> dict:
@@ -71,3 +151,10 @@ def manifest_of(folder: Path) -> dict | None:
 def require_run(folder: Path):
     if folder.is_symlink() or not folder.is_dir():
         raise TribunalError("No such run: expected a regular directory")
+
+
+def replace_file(path: Path, data: bytes):
+    """For the progress file only: readers see the old or the new content, never half of it."""
+    draft = path.with_name(path.name + ".tmp")
+    draft.write_bytes(data)
+    os.replace(draft, path)
