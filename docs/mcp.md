@@ -1,0 +1,121 @@
+# The MCP server
+
+`tribunal mcp` serves five tools over stdio. A host agent (Claude Code, Codex or any MCP client) starts it, calls the tools, and relays the report. You talk to the agent in plain language; the arguments below are what the agent fills in.
+
+## Register it
+
+Run one of these yourself, with the path to your clone. Their syntax was checked against `claude mcp add --help` (2.1.358) and `codex mcp add --help` (0.177.4). Neither registration has been carried out during development. The server was exercised through the MCP Python SDK's client.
+
+```sh
+claude mcp add --scope user reasoning-tribunal -- uv run --project /path/to/reasoning-tribunal tribunal mcp --providers claude,codex
+```
+
+```sh
+codex mcp add reasoning-tribunal -- uv run --project /path/to/reasoning-tribunal tribunal mcp --providers claude,codex
+```
+
+## Configuration at start
+
+Whoever starts the server decides which providers it may use. A caller cannot widen that.
+
+| Option | Default | Meaning |
+|---|---|---|
+| `--providers` | `claude,codex,gemini` | Comma-separated list of providers this server may ever send text to. Others: `mock`, `openai`, `anthropic` |
+| `--store` | `$TRIBUNAL_HOME/runs`, else `~/.reasoning-tribunal/runs` | Where run folders are written |
+
+`openai` and `anthropic` also need `OPENAI_API_KEY` or `ANTHROPIC_API_KEY` in the server's environment. To try the tools offline, start with `--providers mock` and ask for the participant `mock`.
+
+Each server runs at most two tribunals at a time. Servers can share a store, and each can read the other's runs, but a run can only be cancelled by the server that started it.
+
+## The usual flow
+
+1. `tribunal_run` returns at once with a `run_id`.
+2. `tribunal_status` with `wait_seconds=45`, repeated until `status` is no longer `running`. It returns as soon as the run ends.
+3. `tribunal_result` with the `run_id`.
+
+Every reply to `tribunal_run` and `tribunal_status` for a run carries a `next` field that says which call comes next.
+
+Runs belong to the server process. When the client disconnects, the server cancels its unfinished runs. Finished runs stay in the store and can be read by a later server.
+
+## `tribunal_run`
+
+Only `question` is required.
+
+| Argument | Default | Meaning |
+|---|---|---|
+| `question` | | What the user wants examined, in their own words. At most 20,000 characters |
+| `context` | `""` | The user's background material, verbatim |
+| `documents` | none | List of `{name, text}`: material the user did not write in the conversation. Quotes from it count as documented rather than user-reported. At most 40 |
+| `participants` | every allowed, installed CLI | Provider names, optionally `name:model`. Two to six; a name may be repeated |
+| `mode` | `auto` | Emphasis: `premise_attack`, `decision_review`, `hypothesis_test`, `causal_analysis`, `architecture_review`, `counterargument` or `open_inquiry` |
+| `depth` | `standard` | `quick`: first readings only. `standard`: one review round. `deep`: two |
+| `rounds` | from `depth` | Exact number of review rounds, 0 to 3. Overrides `depth` |
+| `wait_seconds` | `0` | Wait this long for an early finish, at most 50 |
+
+Document names must be unique, use letters, digits, dot, dash and underscore, and not be one of `calc`, `clerk`, `context`, `framing`, `ledger`, `question`, `synth`.
+
+The tool description tells the agent to pass the user's text verbatim. The tribunal separates events from interpretations itself, and cannot do that from a paraphrase.
+
+**Defaults.** The first participant's provider also plays the synthesizer and the second's the clerk. If fewer than two allowed CLIs are installed, there is no default and the error says why. `["claude", "claude"]` is a valid choice; `["mock"]` is doubled automatically. The mock cannot be mixed with real participants.
+
+**Size.** Question, context and documents together may take up to about 600 KB. Longer input is refused before anything is sent, never cut. The models' replies count towards the same limit in later stages, so a run close to it can fail later.
+
+**The reply** contains `run_id`, `status`, `participants` with the requested models, `rounds`, `next` and `data_egress`. The last lists the providers that receive the input. It is empty for an offline run.
+
+## `tribunal_status`
+
+| Argument | Default | Meaning |
+|---|---|---|
+| `run_id` | none | The run to look at |
+| `wait_seconds` | `0` | Wait up to this long for the run to end, at most 50 |
+
+With a `run_id` it returns the stage, every call with its state and number of attempts, failures and elapsed time. `status` is one of:
+
+- `running`
+- `complete`: there is a result, and a `summary` in the reply
+- `failed`: there is no conclusion, only a partial record
+- `interrupted`: the process that ran it is gone, and it will never finish
+
+Without a `run_id` it returns the providers this server may use and whether each is usable, the default participants, recent runs, the limit on concurrent runs and the store. It sends nothing to a provider, so it is the way to find out where text would go.
+
+## `tribunal_result`
+
+| Argument | Default | Meaning |
+|---|---|---|
+| `run_id` | | Required |
+| `format` | `markdown` | `markdown` for the report, `json` for the structured result |
+
+The stored run is verified first. If verification fails, the tool returns an error and no report. A run still in progress returns a notice, not a partial answer. A failed run returns a labelled partial record with no conclusion.
+
+With `format="json"` the reply holds `run_id`, `status`, `notice`, `verification` and `result`; `result` is the run's `result.json`. Results over 400,000 characters are cut with a visible note, and the complete files stay in the run folder.
+
+## `tribunal_verify` and `tribunal_cancel`
+
+`tribunal_verify(run_id)` replays an ended run from its files without calling a model. See [what verification establishes](protocol.md#verification).
+
+`tribunal_cancel(run_id)` stops a run started by this server. Text already sent cannot be recalled. The partial record is kept and the run ends as failed. Cancelling a run that has already ended changes nothing.
+
+## Reading a summary
+
+A complete run has a `summary` with the answer or the reason for having none, the number of findings per status, how many are contested, and three flags:
+
+- `simulated`: the participants were scripts. The content says nothing about the question.
+- `degraded`: part of the examination is missing. A participant failed and was dropped, or a review or rebuttal was lost. The report names who, at which stage and why. Nobody is substituted.
+- `unconfirmed_models`: participants, clerk and synthesizer included, whose provider did not say which model answered. Only the requested model is known. **Codex is always listed here**, because its CLI does not report this. With the default pair that means `codex` and `clerk_model`.
+
+## Troubleshooting
+
+| What you see | What to do |
+|---|---|
+| "At least two participants are needed and only claude is available" | Install and log in to another CLI, allow it in `--providers`, or name one twice |
+| "Participant 'x' is not allowed here" | The server was started without it. Change `--providers` in the registration |
+| "is not logged in" in a failure | Log in with that CLI itself, then start a new run |
+| "Codex would add your global AGENTS.md to every request" | Codex loads that file even when isolated, so it cannot take part while the file has content. The same goes for `AGENTS.override.md` |
+| "is configured for a custom endpoint" | The adapter will not redirect your text to a different place than the one you set up. Use another participant |
+| "lacks: --some-flag" | That CLI version cannot be isolated the way the adapter needs. Update it |
+| "runs are already in progress (limit 2)" | Wait for one or cancel it |
+| "from inside a tribunal participant" | A participant may not start another tribunal. This is deliberate |
+| Status `interrupted` | The server stopped during the run. Start a new one; runs are never resumed |
+| "made by a different version of this code" | The run does not replay under the installed version. Use the version that made it |
+
+The server logs run IDs and error types to stderr, not your text. For the full error of a failed call, look at `calls/*.meta.json` in the run folder.

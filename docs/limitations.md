@@ -1,18 +1,43 @@
-# Limits and non-goals
+# Limitations
 
-This release is a tested reference implementation, not a validated decision-quality system. No benchmark establishes improved recommendations, lower hallucination rates or superior real-world outcomes. The offline example exercises software behavior only.
+## What has not been shown
 
-- Source fingerprints detect changed bytes, not incorrect facts or biased evidence selection. A locator matching text is not semantic entailment.
-- Initial request isolation is enforced in the application; model cognition, provider state and training dependence are outside it. Different model labels do not prove independent reasoning.
-- Prompt injection remains possible. Source text is not executed by the host and no model tools are supplied, but a model may still obey malicious text.
-- Full context does not guarantee recall, attention, reasoning fidelity or resistance to framing. The byte-based token estimate is approximate. Set budgets conservatively for the actual model, including output room.
-- Arithmetic checks cover declared operations and units. They do not audit all numerical prose, causal assumptions, missing costs, probability estimates or equivalent duplicate terms with different IDs.
-- Structured numeric claims must match computed values exactly, including all 28 significant digits of a repeating division. A live model that rounds such a value fails the run; there is no tolerance or repair step. Prefer calculations whose results are exact, or cite rounded figures only in prose (which is not checked).
-- `verify` replays with the currently installed code. Changing prompts, schemas, limitations text or rendering makes earlier runs fail replay; `same_code` reports the fingerprint difference but there is no versioned replay.
-- Adversarial review and synthesis are fallible model judgments. The framework neither votes nor proves a recommendation optimal; a synthesizer could still overvalue consensus.
-- Live adapters are a small compatible subset, not complete SDK integrations. No streaming, retries, rate scheduler, automatic repair, model-capability discovery, authenticated proxy support or paid live-model validation is provided. Some models do not accept the chosen JSON/output flags (for example, some OpenAI-compatible models require `max_completion_tokens` instead of `max_tokens`). The Anthropic-compatible adapter relies on the prompt for JSON; a reply wrapped in a Markdown code fence fails parsing and the run.
-- No import pipeline, source redaction service, vector retrieval, provider retention control, model weights attestation or external truth verification is implemented.
-- Run stores contain input text and provider responses. They are not encrypted. POSIX modes do not translate into a full cross-platform ACL policy; Windows deployment needs separate hardening.
-- Hashes and read-only modes are not signatures or write-once storage. Abrupt termination may leave incomplete artifacts. There is no resumable transaction protocol or concurrent modification defense against a malicious local owner.
+- No benchmark or study shows that this leads to better decisions or fewer errors than asking one model.
+- It has not been used on a real personal case during development. Live runs used invented material.
+- The Gemini adapter has never met the real CLI, and the HTTP adapters have never met a real API.
 
-Useful next work includes model-specific tokenizer plugins, semantic citation audits evaluated on synthetic adversarial fixtures, signed external run attestations, richer accounting identities and separately authorized live integration testing. Each would require its own threat model and tests; none is advertised as present.
+## What the rules do not catch
+
+- **Truth and meaning.** A quote proves that words occur. Whether the statement follows from them is not checked.
+- **A misread input.** If the clerk lists a belief as an event, it can support inferences, and the floor will look firmer than it is. This is the most consequential mistake to look for. It is visible in section A1 of the report.
+- **A mislabelled finding below evidence level.** The program requires an inference to be grounded somewhere. It does not check that the grounding is relevant.
+- **Numbers in inferences.** Digits in a finding labelled inference or weaker are not checked, and the answer may repeat them. Such a number may occur nowhere in the input, even though the report says the answer's numbers do.
+- **Numbers in the wrong place.** A number from the input can be attached to the wrong thing. Numbers written as words are not checked at all.
+- **A one-sided summary.** Disagreements, dissents and suggestions are the synthesizer's own words. The list of standing challenges is computed; compare the two.
+- **Severity.** Only `significant` and `critical` challenges force a reply or a contested mark. A participant that calls a serious problem a note avoids both.
+
+## Independence
+
+- First readings are isolated in this program. Models can still share training data and blind spots, so agreement is not confirmation.
+- The clerk and synthesizer use the providers of two participants. The synthesizer weighs a reading that came from the same model.
+- Everyone works from one ledger, so a slip by the clerk can influence all of them.
+
+## Running it
+
+- A run takes minutes and makes at least 8 model calls with one review round, each carrying your whole input. With the CLIs this counts against your plan.
+- The limit is about 600 KB of text per request. It is counted in bytes, not in tokens, so a model with a small context window can refuse text that passes here.
+- Unfinished runs are not resumed. They are cancelled when the agent closes the server.
+- A retried call may have been processed by the provider the first time.
+- Killing the server with `SIGKILL` can leave a model CLI running, as can a CLI that starts a process in a session of its own.
+- Model CLIs change. An update can remove a flag the adapter needs, and the provider is then reported as unavailable.
+- Tests were run on macOS. File permissions and process handling on Windows are untested.
+
+## Verification
+
+- It shows consistency, not authenticity. See [the protocol](protocol.md#verification).
+- It uses the installed code, so an upgrade can stop older runs from replaying. There is no versioned replay, and 0.1 runs are not readable.
+- Runs are neither signed nor encrypted.
+
+## Calculations
+
+They are available through packets and the Python interface only. They check arithmetic and units, not estimates, missing costs or the same cost under two names. A participant has to copy a result exactly; a rounded value is rejected.

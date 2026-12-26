@@ -1,50 +1,105 @@
-# Evidence and arithmetic contracts
+# Evidence model
 
-The canonical example is `examples/queue-migration/packet.json`. JSON/YAML packets contain the same schema. Markdown packets begin with YAML front matter containing that schema; the entire Markdown body is retained and sent, not silently converted into facts. Schema version `1` rejects unknown fields. Migration between schema versions is not implemented.
+How the tribunal keeps track of where a claim comes from: the ledger of your input, the status of each statement, quotes, and the computed trace. The second half covers the optional packets and calculations. You need none of this to use the tool; it helps when reading a report closely.
 
-## Evidence categories
+## The ledger
 
-| Kind | Meaning | Numeric input allowed? |
+The clerk lists what your input contains and sorts each passage into a kind. The kind decides what an item can support.
+
+| Kind | Meaning | Needs a quote | Can ground an inference |
+|---|---|---|---|
+| `reported_event` | You say something happened or is the case | yes | yes |
+| `document_statement` | A statement in a supplied document | yes, from a document | yes |
+| `constraint` | A limit you say applies | yes | yes |
+| `stated_belief` | Your own interpretation, including what others think or intend | yes | no |
+| `stated_value` | A preference, priority, fear or wish | yes | no |
+| `implied_assumption` | Something your reasoning needs but never says | no | no |
+| `open_question` | Something you say you do not know | no | no |
+
+"He went out to fix the gate" is an event. "He resents me" is a belief, and stays one however often it is quoted.
+
+The clerk is a model and can misclassify. The program cannot detect that, and everything computed later inherits the mistake. Participants see your raw text next to the ledger and are told that the text wins. The report prints the ledger in section A1 so you can check it.
+
+## Statuses
+
+Every statement and finding has one status, chosen by the model that wrote it. The first two are only accepted with a matching quote.
+
+| Status | Meaning |
+|---|---|
+| `documented` | Quotes a supplied document |
+| `user_reported` | Quotes your question or context |
+| `inference` | Reasoned from cited material that is itself grounded |
+| `speculation` | Possible, without adequate support |
+| `value_judgment` | Depends on what someone wants |
+| `unresolved` | Cannot be settled from the input |
+
+`documented` means that the words are in the document. It does not mean the document is right, or that the statement follows from the quote.
+
+## Quotes
+
+The program finds each quote in the frozen input and records the source and line. Matching ignores case, whitespace and typographic quotes and dashes. When the quote is only part of a sentence, the report prints the whole sentence below it, so a dropped "not" is visible. The exact conditions are in [the protocol](protocol.md#v1-quotes).
+
+## Trace and floor
+
+A finding's **trace** is everything it rests on, followed down through every reference. Its **floor** is the weakest thing in the trace. From strongest to weakest:
+
+1. `documented`
+2. `user_reported`
+3. `inference`
+4. `argument`: an answer or challenge cited as if it were support
+5. `value_judgment`
+6. `belief`
+7. `assumption`, including the way the question is posed
+8. `speculation`
+9. `unresolved`
+
+A quote that overlaps a passage listed as a belief brings that belief into the trace. A calculation is as weak as its weakest input.
+
+The floor is a warning, not a score. A sound finding that cites one guess among five solid items still has the floor `speculation`. The report names the item, so you can judge whether it matters.
+
+## Evidence packets
+
+A packet is a JSON, YAML or Markdown file (with YAML front matter) in which you classify the evidence yourself. `tribunal run` accepts a packet file or a directory containing one. It is the only command-line route to the calculation engine; `ask` and the MCP tools have no argument for calculations. The canonical example is [`examples/queue-migration/packet.json`](../examples/queue-migration/packet.json).
+
+A packet becomes an ordinary inquiry: sources become documents, evidence becomes the ledger (so there is no clerk call), numeric evidence becomes calculation inputs, and the alternatives are appended to the question. Participants are not limited to those alternatives.
+
+| Packet kind | Becomes | May hold a number |
 |---|---|---|
-| `source_fact` | Statement attributed to a source with matching excerpt and exact lines | Yes |
-| `supplied_claim` | Supplied assertion, not independently verified | Yes |
-| `assumption` | Explicit modeling input, not established fact | Yes |
-| `unknown` | Information missing or unsettled | No |
-| `preference` | Subjective priority, not an objective measurement | No |
-| `constraint` | Declared requirement; feasibility still needs interpretation | Yes |
+| `source_fact` | `document_statement` | yes; the value must appear in a cited excerpt |
+| `supplied_claim` | `document_statement` with a locator, else `stated_belief` | yes |
+| `assumption` | `implied_assumption` | yes |
+| `unknown` | `open_question` | no |
+| `preference` | `stated_value` | no |
+| `constraint` | `constraint` | yes |
 
-“Source fact” is a provenance category, not a truth certificate. A matching quote does not establish that a broader paraphrase is entailed by it. The synthetic example even labels invented memo statements as source-backed: the source exists, while its content remains fictional.
+A `source_fact` needs a locator: source, line range and an excerpt found in those lines. Changing `900` to `9000` while the excerpt still says 900 fails:
 
-IDs are explicit and globally unique across sources, evidence, alternatives and calculations. They are stable because authors preserve them across revisions; the tool does not generate IDs from shifting line numbers. Unknown IDs, self-parenting and source lineage cycles fail validation. Shared parents are exposed to reviewers, not automatically converted into a statistical independence score.
+<img src="assets/source-fact-mismatch.jpg" alt="Terminal: a packet value is changed from 900 to 9000 and tribunal validate reports that the source-fact value for E_legacy_host is not found in its excerpts, exit code 1" width="100%">
 
-A locator carries `source_id`, `start_line`, `end_line` and `excerpt`. Lines are one-based. The excerpt must appear within the selected lines. For a `source_fact` with a numeric `value`, that exact value must also appear as a number in at least one cited excerpt (digit-group commas such as `4,000,000` are accepted); otherwise a matching quote could lend source-backed status to a different number. Units are not parsed from prose, and other kinds are not bound this way: an `assumption` may cite context while choosing its own value. The loader checks bounded UTF-8 files, relative canonical paths, no traversal and no symlinked source components. It rejects duplicate JSON/YAML keys, ambiguous packet filenames, files above 1 MB and combined source inputs above 8 MB. These are resource guardrails, not a sandbox against hostile filesystem owners or parser denial of service.
-
-All declared sources are snapshotted byte-for-byte with hashes. The original packet is also snapshotted. The same frozen evidence includes complete declared source text. Deliberately select and redact before online execution; an uncited source paragraph is still sent if its file is declared.
+IDs must be unique, source lineage may not form a cycle, source paths must stay inside the packet's directory, and symlinks are refused. A file may take 1 MB and all files together 8 MB, though the 600 KB limit on a request is usually reached first. A packet that becomes a ledger can hold at most 80 evidence entries.
 
 ## Calculations
 
-A calculation names an ID, operation, input IDs, expected unit and optional additive-overlap check. Inputs reference numeric evidence or other calculations. Forward references are supported; unknown inputs and cycles fail. There is no expression evaluator, dynamic code execution or implicit currency conversion.
+A calculation names an operation (`add`, `subtract`, `multiply`, `divide`), its inputs and the expected unit:
 
 ```json
 {
   "id": "K_managed_transition",
-  "description": "Synthetic migration labor opportunity cost",
+  "description": "Synthetic migration labor cost",
   "operation": "multiply",
   "inputs": ["E_managed_migration", "E_rate"],
   "unit": "USD"
 }
 ```
 
-With the invented inputs `160 hour` and `75 USD*hour^-1`, the result is `12000 USD`. The output carries the leaf input IDs and their original classifications. Verifying multiplication does not verify that migration takes 160 hours.
+With the invented inputs `160 hour` and `75 USD*hour^-1` the result is `12000 USD`. That the multiplication is right says nothing about whether the migration takes 160 hours.
 
-Units use explicit symbols and integer powers: `USD*month^-1`, `hour`, `job*month^-1`, or dimensionless `1`. Add/subtract require matching dimensions; multiply/divide combine dimensions. Unit order is canonicalized. Symbol aliases, automatic conversion, inflation, taxes and calendar duration conversion are not supported. `USD` is not interchangeable with `EUR`; a modeled conversion must be explicit.
+- Arithmetic uses decimals with 28 significant digits. Nothing is evaluated as code.
+- Units are symbols with whole powers, such as `USD*month^-1`, or `1` for none. Adding different units fails. Nothing is converted.
+- Unknown inputs, cycles, division by zero and a wrong expected unit fail.
+- `additive: true` on an addition rejects a component counted twice, including inside a subtotal. It does not notice the same cost under two IDs.
+- Results go to every participant with the kinds of their inputs.
 
-Decimal arithmetic uses 28 significant digits and rejects nonfinite values, unsupported ranges, invalid units and division by zero. Numeric JSON/YAML floating scalars are parsed directly into Decimal; string decimal values are recommended for unambiguous authoring. Input magnitude is capped at 1e30 and fractional exponent at 18 places. Repeating divisions are rounded, not exact rational arithmetic; the result includes the precision label.
+Arithmetic by code makes it cheap to test an assumption: change a number and validate again. In the invented example the managed queue costs less in the first year only while migration stays under 184 hours:
 
-## Double counting and scenario scope
-
-For `additive: true` additions, the engine propagates addition component identities and rejects overlap. This catches repeated terms and an included subtotal added again. Multiplication/division/subtraction create a new component identity, so distinct costs sharing an hourly rate are legitimate. The checker does **not** recognize economically equivalent costs with different IDs or algebraically transformed duplicates. This opt-in structural check is not a general accounting auditor.
-
-The example separates hosting from valued engineering attention and transition effort. Engineering time is opportunity cost, not another salary payment. First-year costs include twelve monthly modeled costs plus transition effort. A stress scenario doubles migration effort; it assigns no probability. A break-even duration uses modeled monthly savings, not a forecast of business success. Unpriced reliability and lock-in risks remain unknown.
-
-Model outputs have typed `numeric_claims` referencing calculation IDs. Referenced value and unit must exactly match computed results; no tolerance is silently applied. Unsupported structured claims fail the assessment. Every assumption an assessment cites in `supporting_evidence_ids`, and every assumption feeding a calculation it cites in `numeric_claims`, must also be listed in `assumption_ids`; otherwise the assessment fails as relying on undeclared assumptions. Numerical claims hidden in prose, or numbers in reviewer/synthesis explanations, are **not** semantically checked. Human review is still required.
+<img src="assets/migration-sensitivity.jpg" alt="Chart with Vietnamese labels: first-year cost of the managed queue rises with assumed migration hours and crosses the legacy system's 27,000 USD at 184 hours" width="100%">

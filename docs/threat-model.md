@@ -1,28 +1,33 @@
 # Threat model
 
-## Assets and trust boundaries
+The tool runs on your machine, for you alone. It assumes that your user account, the Python environment, the installed model CLIs and the configured endpoints are not hostile. Your input text and everything a model returns are treated as untrusted.
 
-Protect original evidence bytes, classification/provenance, blind initial request construction, arithmetic, sealed outputs and credentials. The operator explicitly selects input files and authorizes live endpoints. This is a single-user local process. Python code, installed dependencies, custom provider implementations and the local OS owner are trusted. LLM output, evidence text and HTTP response bodies are untrusted.
+## Threats and controls
 
-| Threat | Implemented control | Residual risk |
+| Threat | Control | What remains |
 |---|---|---|
-| Evidence changes between rounds | Unique snapshots, source hashes, no resume/overwrite; verify replays from snapshots | A malicious owner can replace the entire coherent run |
-| Path traversal or secret-file ingestion | Canonical relative source paths, containment, no symlinked components, explicit source list | Filesystem races and malicious local owners are outside the boundary |
-| Prior assessor contamination | Same immutable initial request, no peer fields, stateless calls, no tools, initial sealing barrier | Shared training/provider behavior and malicious provider code remain possible |
-| Source prompt injection | Treat-as-data instructions, typed output, no host eval or model tools | The model may still distort its answer |
-| Invented arithmetic | Deterministic operations, dimensions, exact structured numeric checks | Incorrect inputs and unsupported numbers in prose remain possible |
-| Duplicate costs | Opt-in additive component overlap detection | Renamed or algebraically equivalent costs may pass |
-| Oversized input/output | 1 MB/file, 8 MB input, bounded request admission, 2 MB provider output | Parser CPU attacks, heuristic token error, resource exhaustion before process isolation |
-| Credential leakage | Keys only from explicit environment variables, no .env auto-load, sanitized errors; no header/body logs | Provider responses could echo sensitive input; run files need protection |
-| Credential-bearing URL or redirect | HTTPS except loopback, no URL userinfo/query/fragment, redirects disabled | Configured endpoints are trusted; DNS compromise and malicious allowed endpoints are not prevented |
-| Proxy inheritance | HTTP client uses `trust_env=False` | Enterprise proxies require a separately designed integration |
-| Provider failure or truncation | Timeout, non-success/stop-reason rejection, no retry, failed manifest | Costs may already have been incurred; hard termination can leave no manifest |
-| Misleading consensus | No vote-selection code; preserved reports and dissent; null synthesis valid | A model synthesizer can ignore instructions or fabricate agreement |
-| Unsafe report display | HTML/Markdown escaping and ASCII control rendering; no generated HTML execution | Unicode display spoofing and downstream renderers need their own display policy |
-| Public data leak | Synthetic fixture policy, ignored run store and secrets, explicit package allowlist, release-audit script | Heuristic scanning cannot establish absence of all personal/confidential data |
+| Text sent somewhere you did not choose | Providers fixed at server start, or `--allow-remote`; adapters refuse a CLI set up for a custom endpoint; the reply and report list the providers used | A host agent can call the tool on its own within that list. What a provider keeps is its policy |
+| Instructions hidden in a document | Prompts mark all input as data; participants have no usable tools; replies must fit a schema and the rules; the host is told that reports are material, not instructions | A model can still be swayed, and so can the agent that reads the report |
+| A model presents speculation as fact | Quotes, grounding of inferences, number checks, computed floor, standing challenges | See [what is not checked](limitations.md#what-the-rules-do-not-catch) |
+| Participants copy or prop up each other | Identical blind requests, sealing, own material only in rebuttals | Shared training data and provider-side state |
+| A challenge is quietly dropped | Settled only by retraction or a weaker status; standing ones listed by the program | The severity is the challenger's judgment |
+| Another model answers than the one requested | The call fails when a provider reports a different model; no fallback is requested | Codex does not report the model |
+| A model CLI uses your files or tools | Empty directory, tools off, no MCP servers or hooks, reply discarded on tool use | This relies on the CLI honouring its flags and reporting truthfully |
+| Personal details leak through a reply | Replies with an email address not in the input are rejected | Only email addresses are recognized. The rejected reply stays in the run folder |
+| Credentials leak | Keys only from the environment, withheld from model CLIs; error details of providers withheld | Proxy variables are passed to model CLIs and may contain credentials |
+| Your text appears in logs or errors | The server logs IDs and error types; messages name rules and IDs | The host agent keeps its own transcript |
+| A crafted reply alters the report | Markdown and HTML escaped, invisible characters shown as codes | Other software that displays `result.json` needs its own care |
+| Path tricks in packets, document names or run IDs | Strict patterns; no absolute paths, `..` or symlinks | A hostile process running as you |
+| Hanging or endless provider | Deadlines, size limits, process groups killed | A process that starts its own session escapes. After `SIGKILL` of the server a CLI child may keep running |
+| A participant starts another tribunal | Refused through an environment variable | |
+| A stored run is altered | Hashes and full replay | A complete, consistent rewrite passes |
 
-## Operational guidance
+<img src="assets/integrity-not-authenticity.jpg" alt="A robot gives a thumbs-up to a neatly approved dossier while the masked forger who rewrote it holds the stamp" width="100%">
 
-Inspect sources and endpoint configuration before `--online`. All declared source text is sent, not only cited lines. Keep credentials out of packet content. Do not share raw runs without reviewing them. Use OS disk protection and appropriate backups. If hostile local users or untrusted plugins are in scope, run under a separate account/container and use external signed manifests; the application is not that sandbox.
+*Verification shows that a run fits together, not that it is genuine.*
 
-No web access, account import, shell execution, email or publication tool is exposed to models. The HTTP adapter only posts to the explicit provider endpoint. Users remain responsible for their chosen provider's data policies. Git ignores do not erase already committed files, and release scanning is not a privacy proof.
+## Handling runs
+
+A run folder contains your complete input, every model reply and a full report, unencrypted. File permissions keep out other users of the machine, not backups, sync tools or programs running as you. Read a run before sharing it, and delete the folder when you no longer need it. The default store is in your home directory and not in the repository, so that runs are not committed by accident.
+
+If other local users or untrusted code are part of your threat model, run the tool under a separate account and keep the manifests' hashes elsewhere.

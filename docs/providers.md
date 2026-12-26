@@ -1,39 +1,103 @@
-# Provider configuration
+# Providers
 
-The default config is in `models.default_config()`: two assessor fixtures, one critique fixture and one synthesis fixture. No network is used. Mock labels are explicit in run metadata and reports. All mocks are scripted and do not constitute independent reasoning.
+A provider is what a participant runs on. This page covers what each one needs, how the model CLIs are isolated, and what has been tested. `uv run tribunal providers` shows which CLIs are usable on your machine without sending anything to a model.
 
-For remote inference create a local `providers.json` (model IDs are operator-supplied, not discovered):
+| Name | Needs | Model if you name none | Tested live |
+|---|---|---|---|
+| `claude` | Claude Code CLI, logged in | The one in your Claude Code settings | Yes, 2.1.358 |
+| `codex` | Codex CLI, logged in | The one in your Codex configuration | Yes, 0.177.4 |
+| `gemini` | Gemini CLI, logged in | The one in your Gemini settings | **Never** |
+| `openai:<model>` | `OPENAI_API_KEY` | none; a model is required | **Never** |
+| `anthropic:<model>` | `ANTHROPIC_API_KEY` | none; a model is required | **Never** |
+| `mock` | nothing | a script | not applicable |
 
-```json
-{
-  "assessors": [
-    {"id": "model_one", "provider": "openai", "model": "YOUR_CHAT_JSON_MODEL"},
-    {"id": "model_two", "provider": "anthropic", "model": "YOUR_MESSAGES_MODEL"}
-  ],
-  "reviewer": {"id": "critic", "provider": "anthropic", "model": "YOUR_MESSAGES_MODEL"},
-  "synthesizer": {"id": "editor", "provider": "openai", "model": "YOUR_CHAT_JSON_MODEL"},
-  "input_token_budget": 64000,
-  "output_token_budget": 4096,
-  "timeout_seconds": 60
-}
-```
+Live tests used small synthetic input. [validation.md](validation.md) has the record.
 
-Export `OPENAI_API_KEY` and `ANTHROPIC_API_KEY` through your shell or secret manager. The application neither reads credential stores nor automatically loads `.env`. `api_key_env` overrides the environment-variable name; its value is never stored in configuration. Do not put keys into model names, prompts or endpoint URLs.
+## Choosing participants
+
+Give two to six names, as `participants` in an MCP call or `--participants claude,codex` on the command line. Without names, every allowed and installed CLI takes part. A name may be repeated, with different models if you like: `claude:opus,claude:sonnet`.
+
+The first participant's provider and model also act as synthesizer, the second's as clerk. The report states this overlap.
+
+Providers have to be permitted: by `--providers` when the MCP server starts, or by `--allow-remote` on the command line.
+
+## The model CLIs
+
+Each call starts the CLI once, in a new empty directory, with your existing login. The aim is a participant that sees the request and nothing else:
+
+- **Environment.** The child gets a short list of variables: `PATH`, `HOME`, locale, the CLIs' own configuration directories, and proxy and certificate settings. API keys in your environment are withheld. Proxy variables can contain credentials, and they are passed.
+- **Tools.** Switched off as far as the CLI allows. A reply is discarded if the CLI reports that a tool was used.
+- **Your setup.** MCP servers, hooks, project instructions and memory are left out. Your configured model is read and passed on explicitly.
+- **Flags.** Only flags that the installed version lists are used. If a required one is missing, the CLI is reported as unavailable.
+- **Stopping.** The CLI runs in its own process group, which is killed at the deadline, on cancellation and on shutdown.
+
+### Claude Code
+
+It runs with no built-in tools and no saved session, and the reply schema is enforced by the CLI. It reports which model wrote each message, and the call fails if that is not the requested one. Usable model names are full names (`claude-...`) and `fable`, `opus`, `sonnet` and `haiku`. Aliases that stand for different models at different times are refused.
+
+With a subscription login, Claude Code adds your account's email address and today's date to its requests. No supported switch leaves the address out.
+
+It is unavailable if your settings or environment point it at a custom endpoint, a cloud platform or a key helper. An isolated call would ignore those and send your text somewhere else.
+
+### Codex
+
+It has no single switch for tools, so they are disabled one by one, and its read-only sandbox stays on underneath. A few inert orchestration tools remain listed in the request.
+
+Codex does not report which model answered. The record holds the requested model and says that none was reported. If Codex announces that it rerouted the request to another model, the call fails.
+
+It is unavailable if your global `AGENTS.md` or `AGENTS.override.md` has content, since Codex would add that to every request, or if a custom endpoint is configured.
+
+### Gemini
+
+The adapter follows the published documentation. It has only been run against a fake, because the CLI was not installed on the development machine. Expect that it may need changes. It has no option for a system prompt or a reply schema, so both go into the prompt.
+
+## HTTP APIs
+
+`openai` posts to `/chat/completions` in JSON mode, `anthropic` to `/messages`. Both have only been tested against fake transports and local test servers. Keys are read from the environment, never from a file, and are not stored. The URL must use HTTPS except on this machine; redirects and proxy settings are not followed.
+
+Known gap: the OpenAI adapter sends `max_tokens`. A model that accepts only `max_completion_tokens` will fail with HTTP 400.
+
+This command calls a real API and has not been run:
 
 ```sh
-tribunal validate examples/queue-migration --config providers.json
-tribunal run examples/queue-migration --config providers.json --online
+uv run tribunal ask "Is this plan sound?" --context-file plan.md \
+  --participants openai:YOUR_MODEL,anthropic:YOUR_MODEL --allow-remote
 ```
 
-A custom `base_url`, including `/v1` if needed, supports compatible deployments; it is not automatically validated against a vendor allowlist. It must use HTTPS except loopback HTTP and contain no userinfo/query/fragment. `--online` authorizes sending the selected packet to **every configured endpoint**; review that configuration carefully. Mixed mock/live runs are rejected.
+### Other endpoints and settings
 
-## Implemented wire protocols
+A custom `base_url`, another key variable, reasoning effort, timeouts and separate clerk or synthesizer models can be set only from Python:
 
-- OpenAI-compatible: POST `BASE/chat/completions`, Bearer authentication, system/user messages, `response_format: {"type":"json_object"}`, `max_tokens`. Only a `stop` finish reason is accepted. Models requiring other flags or a Responses API endpoint need another adapter.
-- Anthropic-compatible: POST `BASE/messages`, `x-api-key`, API version `2023-06-01`, system text, one user message, `max_tokens`. Only `end_turn` is accepted. JSON is requested in the prompt and validated locally; provider-side schema enforcement is not claimed.
+```python
+from pathlib import Path
 
-Model-visible initial text is identical across providers; wire framing and provider policies differ. No tool calls, private chain-of-thought, chat resumption, external memory or model-to-model messaging are requested. The adapter captures textual answers and requested models, not hidden reasoning or attested backend model revisions. HTTP metadata such as token billing usage is not used for correctness claims.
+from reasoning_tribunal.contracts import Case, ParticipantSpec, Settings
+from reasoning_tribunal.protocol import run_inquiry, validate_case
 
-HTTP tests use in-process fake transports: success, truncation, redirect refusal, HTTP errors and timeout. No real API call or compatibility guarantee for every model is claimed. There are no automatic retries or JSON-repair loops; inspect a failed run and start a new one after correcting configuration or inputs.
 
-Primary API references: [OpenAI Chat Completions](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create), [OpenAI JSON mode](https://developers.openai.com/api/docs/guides/structured-outputs?api-mode=chat), [Anthropic Messages](https://platform.claude.com/docs/en/api/messages/create). Endpoint/model support can evolve independently of this package.
+def local(name, model):
+    return ParticipantSpec(
+        id=name,
+        provider="openai",
+        model=model,
+        base_url="http://localhost:8000/v1",
+        api_key_env="LOCAL_KEY",
+    )
+
+
+settings = Settings(
+    participants=[local("one", "model-a"), local("two", "model-b")],
+    clerk=local("reader", "model-a"),
+    synthesizer=local("editor", "model-b"),
+)
+case = Case(question="Should we adopt event sourcing for the billing ledger?")
+
+print(validate_case(case, settings))  # checks everything that needs no model
+# folder = run_inquiry(case, settings, Path("runs"))  # calls the models
+```
+
+An API on your own machine is still recorded as a remote provider, because the program cannot know where it forwards the text.
+
+## The mock
+
+`mock` follows every rule of the protocol with fixed text. It exists to show and test the machinery, its synthesis never gives an answer, and it cannot be mixed with real participants. `mock` alone becomes two scripted participants that lean different ways.

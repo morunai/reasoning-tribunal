@@ -1,68 +1,60 @@
 # Architecture
 
-Reasoning Tribunal is one synchronous Python process with a typed Typer CLI. Pydantic defines packet, configuration and response contracts. A small provider protocol separates transport from workflow. There is no agent framework, vector store, background daemon, implicit account access or shared conversation memory.
-
-## Boundaries
+One Python package with a command line and an MCP server on top of the same engine. There is no database, agent framework or background service. For the rules and stages see [protocol.md](protocol.md).
 
 ```mermaid
-sequenceDiagram
-    participant H as CLI / human
-    participant E as Evidence loader
-    participant C as Calculator
-    participant O as Orchestrator
-    participant P as Stateless providers
-    participant F as Local artifacts
-    H->>E: Explicit packet path
-    E->>E: Validate categories, paths, lineage, excerpts
-    E->>C: Typed numeric inputs and graph
-    C-->>O: Deterministic results with input classifications
-    O->>F: Original bytes, normalized evidence, config
-    loop Each assessor; identical initial system/user content
-        O->>O: Check complete request budget
-        O->>F: Freeze request
-        O->>P: New request, no peer outputs or tools
-        P-->>O: Concise structured justification
-        O->>O: Validate IDs, assumptions, structured numbers
-        O->>F: Seal raw and parsed output
-    end
-    O->>F: Initial barrier complete
-    O->>P: Challenge all sealed assessments
-    P-->>O: Structured findings
-    O->>P: Synthesize evidence, assessments and findings
-    P-->>O: Recommendation or null; preserve dissent
-    O->>F: Markdown, JSON, events, hash manifest
-    H->>O: verify run-id
-    O->>O: Replay without model calls
+flowchart LR
+    H[Host agent] -->|MCP over stdio| M[mcp_server]
+    U[User] --> C[cli]
+    M --> J[jobs]
+    C --> J
+    J --> P[protocol]
+    P --> V[prompts and validation]
+    P --> R[registry]
+    R --> A[cli_providers]
+    R --> B[providers: HTTP]
+    R --> K[mock]
+    P --> F[(run folder)]
 ```
 
-`evidence.py` reads only the explicitly selected packet and declared sources. `calculations.py` evaluates a graph of basic arithmetic operations. `prompts.py` constructs role-specific requests and admits their complete context. `engine.py` owns phase order, snapshotting, validation and verification. `providers.py` contains transport and deterministic fixtures. `report.py` renders escaped Markdown. `cli.py` controls commands, safe errors and explicit network permission.
+## Modules
 
-## Independence: what the application enforces
+| Module | Responsibility |
+|---|---|
+| `contracts.py` | Shapes of the input, every model reply, the settings and the provider interface |
+| `protocol.py` | The stages, live and replayed; run, verify, load a result |
+| `prompts.py` | The request for each role, as a pure function of the record |
+| `validation.py` | The rules, the record of who said what, and the trace |
+| `quoting.py` | Finding quotes and numbers in the input |
+| `result.py`, `report.py` | The structured result, and its rendering as escaped Markdown |
+| `artifacts.py`, `status.py` | Writing and hashing run folders; reading progress from them |
+| `registry.py` | Which providers are usable; turning names such as `codex` into participants |
+| `cli_providers.py` | Claude Code, Codex and Gemini CLIs as isolated subprocesses |
+| `providers.py` | OpenAI- and Anthropic-compatible HTTP APIs |
+| `mock.py` | The scripted offline participant |
+| `jobs.py` | Background runs, cancellation, shutdown |
+| `mcp_server.py`, `cli.py` | The two interfaces |
+| `packet.py`, `evidence.py`, `models.py` | Reading evidence packets and turning them into an inquiry |
+| `calculations.py` | Decimal arithmetic with units |
 
-For a given run every initial assessor receives the exact same `Request.system` and `Request.user`. The provider request changes only to identify the configured model and provider envelope. The initial content has no assessor identity, peer output or earlier run artifact. The orchestrator makes no retrieval or filesystem tool available to providers. Each HTTP call is stateless: no conversation continuation identifier is sent. Initial calls are sequential for simple failure handling; concurrent execution is unnecessary to preserve this boundary.
+## Decisions worth knowing
 
-Each raw response and validated assessment is written before the next phase. No review or synthesis request is constructed before **all** initial assessments are sealed. If any fails, the run fails; the application never replaces the missing assessment or silently continues with fewer reviewers. A test spies on the actual provider boundary and checks byte-identical initial requests and the phase barrier.
+**One driver for running and verifying.** `protocol.py` runs the stages against a port. The live port calls providers and writes files. The replay port returns the stored replies and compares every file the driver would write with the one on disk. There is no second description of the protocol that could drift.
 
-This is request isolation, not independent empirical evidence. Providers may share training data, biases or infrastructure. A malicious custom provider can violate the Python protocol's intent; plugins are trusted code. Hosted providers may apply policies or retain data outside this application's visibility. A model can follow injected instructions in source text despite the prompt. Offline fixtures have no genuine reasoning independence at all.
+**The record is immutable.** Each accepted reply produces a new record. A request is built only from the record, which is why the same stored replies give the same requests.
 
-## Context integrity without retrieval
+<img src="assets/one-way-phases.jpg" alt="Two robots write in separate booths, their sealed envelopes lie in a locked case, and only behind the next gate do a reviewer and a synthesizer look at them" width="100%">
 
-The full normalized packet, original packet text and every declared source text are included. The duplicate representation is deliberate: schemas make validation practical while the raw text preserves original wording, Markdown body and unmodeled context. It costs context capacity. Only bounded small cases are supported.
+*First readings are sealed before anyone reviews. In the real protocol every participant reviews, not a separate critic, and then answers the challenges aimed at it.*
 
-Admission uses UTF-8 byte length of the complete system and user strings plus a 512-unit framing reserve. This is a conservative **heuristic**, not an exact token count or a universal upper bound. Input and output budgets are separate; operators must leave room for both inside the selected model's context limit. Admission is checked for assessment, review and synthesis, including schemas and peer reports. Oversize requests fail without truncation, summarization or RAG. `validate` can only check the initial request, because later model outputs do not yet exist.
+**Providers are not trusted to behave.** A provider call runs in a thread that can be abandoned at its deadline. What it returns is text to be validated, and the metadata it reports is cleaned before storage.
 
-A complete packet removes a retrieval-selection variable; it does not prove that the packet itself is complete or that the model uses all of it. RAG is a reasonable future option for larger corpora, but would add retrieval versioning, selection and citation responsibilities. No RAG capability is implemented or claimed here.
+**Whole input, no retrieval.** Every participant gets the complete text, so there is no question of which passages were selected. Input that does not fit is refused.
 
-## Artifact lifecycle and failure behavior
+**Consent sits at the edge.** The MCP server's `--providers` and the command line's `--allow-remote` decide where text may go. The job layer checks the list again before it starts a run.
 
-Run directories have unpredictable IDs and exclusive creation. Input bytes, prompts and raw outputs are saved once. Files are written with exclusive creation and set to owner-read-only after writing; run directories are owner-only on POSIX systems. These modes prevent casual accidents, not owner tampering. Original source files are never rewritten.
+**No recursion.** Model CLIs are started with an environment variable that makes this project refuse to start another run.
 
-Failures preserve artifacts and a failed manifest with a sanitized exception class. Provider HTTP status, timeout, malformed JSON, incompatible schema, invalid citations, incorrect structured numeric claims and later context overflow all fail the run. No retries occur, avoiding ambiguous duplicate charges. An abrupt kill or disk failure may leave an incomplete directory without a final manifest; this cannot be verified or displayed as a completed report. Recovery means creating a new run.
+## Using the engine from Python
 
-`verify` checks the file inventory and SHA-256 hashes, reloads frozen inputs, recomputes arithmetic and complete requests, revalidates raw responses, checks phase events/call metadata and reproduces JSON/Markdown reports. It does not call providers. A failed run can only return `failed-run-artifacts-intact`, not a verified decision.
-
-## Reproducibility
-
-Source bytes, normalized evidence, arithmetic, requests and fixed mock responses are deterministic for fixed software/configuration. UUIDs, start times, Python version and source-code fingerprints differ by run/environment. The committed expected report normalizes only the random run ID. The lockfile captures a dependency environment; the manifest records Python/application versions and package source fingerprints.
-
-Live inference is not promised to be reproducible. Requested model names are recorded, but the adapter does not attest the provider's actual weights, hidden policies, routing, training overlap or server-side model revision. There is no seed-based reproducibility claim. Verification establishes internal consistency with retained artifacts, not authenticity: an attacker able to replace the whole manifest and coherent artifacts can create another consistent run. Use externally retained hashes or signatures for stronger assurance.
+The Python interface allows settings the command line does not expose, such as separate clerk and synthesizer models, timeouts and custom API endpoints. [providers.md](providers.md#other-endpoints-and-settings) has an example. The entry points are `run_inquiry`, `verify_run`, `load_result` and `validate_case` in `protocol.py`. They are not a stable public API.

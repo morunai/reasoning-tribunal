@@ -1,3 +1,5 @@
+> **Lưu ý:** bài này viết về phiên bản 0.1. Từ đó đến nay công cụ đã thay đổi khá nhiều: bạn không còn phải tự viết evidence packet, chỉ cần đặt câu hỏi bằng ngôn ngữ tự nhiên qua MCP, và một số lệnh cùng tùy chọn trong bài không còn tồn tại. Muốn dùng bản hiện tại thì xem [README](../README.md) (tiếng Anh).
+
 # Reasoning Tribunal: hỏi ba model, nhận ba đáp án, rồi tự hỏi mình đang tin vào cái gì
 
 Giả sử bạn đang phân vân giữa vài phương án cho một vấn đề nào đó. Không nhất thiết là chuyện gì quá lớn lao, chỉ là đủ phức tạp để bạn không muốn đưa ra quyết định bằng cách tung đồng xu.
