@@ -7,14 +7,13 @@ Its behaviour depends on `spec.model`:
 - contains "abstain", or ends in "c": gives no answer, qualifies challenges;
 - anything else: leans in favour, defends its statements.
 
-Where the ledger holds nothing but beliefs and assumptions, its inferences become speculation.
 Its synthesis never answers and never counts votes.
 """
 
 import json
 import re
 
-from .contracts import GROUNDING_KINDS, Completion, ProviderError
+from .contracts import Completion, ProviderError
 from .evidence import canonical
 from .quoting import Source, normalize
 
@@ -87,8 +86,6 @@ class MockProvider:
         target = next(
             (i for i in ledger if i["kind"] in {"implied_assumption", "stated_belief"}), ledger[0]
         )
-        firm = next((i["id"] for i in ledger if i["kind"] in GROUNDING_KINDS), None)
-        basis = ["S1", *([firm] if firm else []), target["id"]]
 
         def statement(number, text, status, quotes, basis):
             return {
@@ -110,9 +107,9 @@ class MockProvider:
                 statement(
                     2,
                     f"a scripted step from the input ({stance}).",
-                    "inference" if firm else "speculation",
+                    "inference",
                     [],
-                    basis,
+                    ["S1", target["id"]],
                 ),
                 statement(3, "a scripted guess with nothing behind it.", "speculation", [], []),
                 statement(

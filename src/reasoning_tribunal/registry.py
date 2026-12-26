@@ -17,7 +17,6 @@ NAMES = (*CLI_PROVIDERS, "mock", *HTTP_PROVIDERS)
 # Status output and records show provider names; accept them back.
 ALIASES = {"claude_cli": "claude", "codex_cli": "codex", "gemini_cli": "gemini"}
 MAX_PARTICIPANTS = 6
-TWICE = 'name one twice (e.g. "claude", "claude") or add another'
 
 
 def provider_for(spec: ParticipantSpec) -> Provider:
@@ -87,6 +86,20 @@ def valid_names(allowed: frozenset[str]) -> list[str]:
     return names
 
 
+def _too_few(allowed: frozenset[str]) -> str:
+    """What to do about too few participants, naming only what would work here."""
+    usable = valid_names(allowed)
+    real = [name for name in usable if name != "mock"]
+    ways = []
+    if real:
+        ways.append(f'name one twice (e.g. "{real[0]}", "{real[0]}")')
+    if len(real) > 1:
+        ways.append(f"combine any of: {', '.join(real)}")
+    if "mock" in usable:
+        ways.append('use "mock" for an offline demonstration')
+    return "; ".join(ways) or "no allowed participant is usable on this machine"
+
+
 def _default_model(cli) -> str | None:
     model = cli.default_model()
     cli.check_model(model)
@@ -127,8 +140,7 @@ def participants_from_names(
             raise TribunalError(
                 "At least two participants are needed and "
                 + (f"only {names[0]} is" if names else "none are")
-                + f" available ({'; '.join(skipped)}). To go on, {TWICE}, "
-                'or use "mock" for an offline demonstration'
+                + f" available ({'; '.join(skipped)}): {_too_few(allowed)}"
             )
     if names == ["mock"]:
         names = ["mock", "mock"]
@@ -148,7 +160,7 @@ def participants_from_names(
             raise TribunalError(f"Participant {name!r} needs a model name: {name}:<model>")
         parsed.append((name, model))
     if len(parsed) < 2:
-        raise TribunalError(f"At least 2 participants are needed; {TWICE}")
+        raise TribunalError(f"At least 2 participants are needed: {_too_few(allowed)}")
     if len(parsed) > MAX_PARTICIPANTS:
         raise TribunalError(f"At most {MAX_PARTICIPANTS} participants are possible")
     used = {name for name, _ in parsed}
@@ -186,7 +198,7 @@ def default_settings(participants: list[ParticipantSpec] | None = None, /, **ove
     """The first participant's model synthesizes and the second's reads the input as clerk."""
     participants = overrides.pop("participants", participants)
     if not participants or len(participants) < 2:
-        raise TribunalError(f"At least 2 participants are needed; {TWICE}")
+        raise TribunalError("At least 2 participants are needed")
     participants = [_resolved(spec) for spec in participants]
     values = {
         "participants": participants,

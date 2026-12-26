@@ -3,7 +3,7 @@
 
 import sys
 
-from common import begin, emit, print_help
+from common import begin, emit, emit_extra, print_help
 
 if "--version" in sys.argv:
     print("2.1.358 (Claude Code)")
@@ -20,6 +20,7 @@ mode = begin()
 tools = ["StructuredOutput", "Bash"] if mode == "tools" else ["StructuredOutput"]
 servers = [{"name": "x", "status": "connected"}] if mode == "mcp" else []
 emit({"type": "system", "subtype": "init", "tools": tools, "mcp_servers": servers})
+emit_extra()
 if mode == "auth":
     emit(
         {
@@ -51,7 +52,19 @@ if mode != "anonymous":
     emit(
         {
             "type": "assistant",
-            "message": {"model": full, "content": [{"type": kind, "name": used, "input": {}}]},
+            "message": {
+                "model": full,
+                "content": [{"type": kind, "name": used, "input": {}, "id": "t1"}],
+            },
+        }
+    )
+result_of = "t2" if mode == "other-result" else "t1"
+if mode != "anonymous":
+    emit(
+        {
+            "type": "user",
+            "message": {"content": [{"type": "tool_result", "tool_use_id": result_of}]},
+            "tool_use_result": "Structured output provided successfully",
         }
     )
 if mode == "nameless-message":
@@ -66,7 +79,12 @@ emit(
         "stop_reason": "refusal" if mode == "refuse" else "tool_use",
         "result": '{"ok": true}',
         "total_cost_usd": 0.5,
-        "usage": {"input_tokens": 3, "output_tokens": 4, "service_tier": "standard"},
+        "usage": {
+            "input_tokens": 3,
+            "output_tokens": 4,
+            "server_tool_use": {"web_search_requests": int(mode == "searched")},
+        },
+        "permission_denials": [{"tool_name": "Bash"}] if mode == "denied" else [],
         "modelUsage": {}
         if mode == "no-bill"
         else {"claude-billed-other" if mode == "other-bill" else full: {}, "claude-helper-1": {}},

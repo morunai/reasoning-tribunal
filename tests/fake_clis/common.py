@@ -89,6 +89,13 @@ def begin():
     return mode
 
 
+def emit_extra():
+    """Print whatever raw lines the test left in HOME, in the middle of a good reply."""
+    extra = HOME / "extra-output"
+    if extra.exists():
+        sys.stdout.write(extra.read_text())
+
+
 def emit(*events):
     for event in events:
         # Unescaped, as the real CLIs write it: U+2028 stays a raw character inside a string.

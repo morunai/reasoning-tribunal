@@ -302,18 +302,89 @@ def _probe(path, help_args, feature_args, deadline, cancel) -> Probe:
 
 
 def _events(name: str, out: str) -> list[dict]:
-    """Parse JSON Lines. Nothing that looks like an event may be skipped: it could be the one
-    that shows a tool being used. Only "\\n" ends a line; JSON strings may contain U+2028 and
-    other characters that str.splitlines() would also split on."""
+    """Parse strict JSON Lines: every line that is not blank is one object with a "type".
+
+    Anything else fails the call, since a skipped line could be the one that shows a tool being
+    used. The real Claude Code and Codex print nothing else on stdout: no byte order mark, no
+    log lines. Only "\\n" ends a line; JSON strings may contain U+2028 and other characters
+    that str.splitlines() would also split on.
+    """
     found = []
     for line in out.split("\n"):
-        if not line.lstrip().startswith("{"):
+        if not line.strip(" \t\r"):
             continue
         try:
-            found.append(json.loads(line))
+            event = json.loads(line)
         except (ValueError, RecursionError):
-            raise ProviderError("envelope", f"{name} output could not be read") from None
+            event = None
+        if not isinstance(event, dict) or not isinstance(event.get("type"), str):
+            raise ProviderError("envelope", f"{name} output could not be read")
+        found.append(event)
     return found
+
+
+# How events are judged. The few that the real CLIs emit for a plain answer are checked field by
+# field in read(). Events of any other type are not rejected for being unknown, because a CLI
+# update that adds a harmless notice must not break every run; instead their structure is
+# scanned for the marks of a tool or a model change. Only names (types, keys) count as marks of a
+# tool, never prose, so text that merely talks about tools does not trip it. The cost of this
+# choice: a new kind of tool event whose names contain none of these words would pass.
+_NAMING_KEYS = frozenset({"type", "subtype", "kind", "event", "event_type", "name", "method"})
+_TOOL_WORDS = frozenset(
+    "exec execute execution command shell bash terminal patch tool tools toolcall mcp function "
+    "browser computer websearch webfetch".split()
+)
+_TOOL_PHRASES = ("web_search", "web_fetch", "file_change", "file_write", "file_read", "file_edit")
+_TOOL_FIELDS = frozenset({"command", "cmd", "argv", "exit_code", "aggregated_output", "diff"})
+_MODEL_CHANGE_NAMES = re.compile(r"rerout|model_(\w+_)?(fallback|change|switch|substitut)")
+_MODEL_CHANGE_TEXT = re.compile(
+    r"re-?rout(ed|ing)|\bmodel\b.{0,60}?\b(switched to|downgraded to|fell back|falling back)",
+    re.IGNORECASE | re.DOTALL,
+)
+
+
+def _snake(name: str) -> str:
+    name = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", name)
+    return re.sub(r"[^a-z0-9]+", "_", name.casefold())
+
+
+def _names_a_tool(name: str) -> bool:
+    name = _snake(name)
+    return bool(_TOOL_WORDS & set(name.split("_"))) or any(p in name for p in _TOOL_PHRASES)
+
+
+def _fields(value):
+    """Every (key, value) pair at any depth; list items appear under their list's key."""
+    stack = [(None, value)]
+    while stack:
+        key, value = stack.pop()
+        yield key, value
+        if isinstance(value, dict):
+            stack.extend(value.items())
+        elif isinstance(value, list):
+            stack.extend((key, item) for item in value)
+
+
+def _shows_tool(value) -> bool:
+    for key, field in _fields(value):
+        if key is None or field in (None, "", 0, [], {}):
+            continue
+        if key in _TOOL_FIELDS or (isinstance(field, dict | list) and _names_a_tool(key)):
+            return True
+        if key in _NAMING_KEYS and isinstance(field, str) and _names_a_tool(field):
+            return True
+    return False
+
+
+def _shows_model_change(value) -> bool:
+    for key, field in _fields(value):
+        if isinstance(field, str) and _MODEL_CHANGE_TEXT.search(field):
+            return True
+        names = [key] if key and field not in (None, "", 0, [], {}) else []
+        names += [field] if key in _NAMING_KEYS and isinstance(field, str) else []
+        if any(_MODEL_CHANGE_NAMES.search(_snake(name)) for name in names):
+            return True
+    return False
 
 
 def _dict(value) -> dict:
@@ -595,23 +666,42 @@ class ClaudeCLIProvider(CLIProvider):
     def _check_tools(self, events):
         # StructuredOutput is how --json-schema returns the reply; it does nothing else.
         allowed = "StructuredOutput"
+        used = ProviderError("unavailable", "Claude Code used a tool; the reply was discarded")
         started = False
+        replies = set()  # IDs of the StructuredOutput calls
         for event in events:
-            if event.get("type") == "system":
-                init = event.get("subtype") == "init"
+            kind = event["type"]
+            content = _dict(event.get("message")).get("content")
+            blocks = content if isinstance(content, list) else []
+            if kind == "assistant":
+                for block in blocks:
+                    block = _dict(block)
+                    if (block.get("type"), block.get("name")) == ("tool_use", allowed):
+                        replies.add(str(block.get("id")))
+                    elif _shows_tool(block):
+                        raise used
+            elif kind == "user":
+                if any(str(_dict(b).get("tool_use_id")) not in replies for b in blocks):
+                    raise used
+            elif kind == "result":
+                counts = _dict(_dict(event.get("usage")).get("server_tool_use"))
+                if event.get("permission_denials") or any(counts.values()):
+                    raise used
+            else:
+                init = kind == "system" and event.get("subtype") == "init"
                 started |= init
                 if init or "tools" in event or "mcp_servers" in event:
                     if event.get("tools") not in ([], [allowed]) or event.get("mcp_servers") != []:
                         raise ProviderError(
                             "unavailable", "Claude Code did not start without tools"
                         )
-            content = _dict(event.get("message")).get("content")
-            for block in content if isinstance(content, list) else []:
-                kind = str(_dict(block).get("type"))
-                if kind.endswith("tool_use") and (kind, block.get("name")) != ("tool_use", allowed):
-                    raise ProviderError(
-                        "unavailable", "Claude Code used a tool; the reply was discarded"
-                    )
+                if init:
+                    continue  # the rest describes the installation, not what happened
+                rest = {k: v for k, v in event.items() if k != "tools"}
+                if _shows_model_change(rest):
+                    raise ProviderError("model_mismatch", "Claude Code reports a model change")
+                if _shows_tool(rest):
+                    raise used
         if not started:
             raise ProviderError("envelope", "Claude Code output could not be read")
 
@@ -769,7 +859,7 @@ class CodexCLIProvider(CLIProvider):
         reply = usage = None
         completed = False
         for event in events:
-            kind, item = event.get("type"), _dict(event.get("item"))
+            kind, item = event["type"], _dict(event.get("item"))
             if kind == "turn.failed":
                 raise _failure(self.name, str(_dict(event.get("error")).get("message")), code)
             if kind == "turn.completed":
@@ -783,19 +873,25 @@ class CodexCLIProvider(CLIProvider):
                         ("reasoning_output_tokens", "reasoning_output_tokens"),
                     ],
                 )
-            what, message = str(item.get("type")), str(item.get("message"))
+            what = item.get("type")
             # Codex speaks about the model only when another one answered, today as an error
             # item reading "model rerouted: a -> b (reason)". When it says nothing, nothing is
-            # reported: that a request named a model does not prove that it answered.
-            routed = what == "error" and re.search(r"model\W+rerouted", message, re.IGNORECASE)
-            if routed or "reroute" in f"{kind} {what}".casefold():
+            # reported: that a request named a model does not prove that it answered. What the
+            # model itself wrote is no such notice.
+            written = what in {"agent_message", "reasoning", "todo_list"}
+            if _shows_model_change(
+                {k: v for k, v in event.items() if not (written and k == "item")}
+            ):
                 raise ProviderError("model_mismatch", "Codex rerouted the request to another model")
-            if not str(kind).startswith("item."):
+            if _shows_tool(event):
+                raise ProviderError("unavailable", "Codex used a tool; the reply was discarded")
+            if not kind.startswith("item."):
                 continue
             if what == "agent_message":
                 if kind == "item.completed" and item.get("phase") != "commentary":
                     reply = item.get("text")
             elif what not in {"error", "reasoning", "todo_list"}:
+                # Stricter than for events: an item is something the model did.
                 raise ProviderError("unavailable", "Codex used a tool; the reply was discarded")
         if code:
             raise _failure(self.name, err, code)

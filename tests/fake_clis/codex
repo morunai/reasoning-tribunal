@@ -3,7 +3,7 @@
 
 import sys
 
-from common import HOME, begin, emit, print_help
+from common import HOME, begin, emit, emit_extra, print_help
 
 if "--version" in sys.argv:
     print("codex-cli 0.177.4")
@@ -42,6 +42,7 @@ if mode == "old-config":
     sys.exit(1)
 emit({"type": "thread.started"}, item("error", message="Code Mode is unavailable"))
 emit({"type": "turn.started"})
+emit_extra()
 if mode == "incomplete":
     fail("Incomplete response returned, reason: max_output_tokens")
 if mode == "schema":
