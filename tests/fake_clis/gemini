@@ -1,0 +1,36 @@
+#!/usr/bin/env python3
+"""Imitates Gemini CLI from its documentation; the real one was never available to compare."""
+
+import json
+import sys
+
+from common import begin, print_help
+
+if "--version" in sys.argv:
+    print("0.50.0")
+    sys.exit()
+if "--help" in sys.argv:
+    print_help(
+        "--output-format --approval-mode --admin-policy --extensions --allowed-mcp-server-names "
+        "--skip-trust --model"
+    )
+    sys.exit()
+
+mode = begin()
+if mode == "auth":
+    print("Error: not logged in", file=sys.stderr)
+    sys.exit(1)
+names = {"swap": ["something-else"], "two-models": ["two-models", "helper"]}.get(
+    mode, [mode or "auto"]
+)
+print(
+    json.dumps(
+        {
+            "response": '{"ok": true}',
+            "stats": {
+                "models": {n: {"tokens": {"prompt": 3, "candidates": 4}} for n in names},
+                "tools": {"totalCalls": 1 if mode == "tools" else 0},
+            },
+        }
+    )
+)

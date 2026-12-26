@@ -1,117 +1,27 @@
-"""Stateless providers. No tools, filesystem handles, conversation IDs or retries."""
+"""Stateless HTTP providers. No tools, filesystem handles, conversation IDs or retries."""
 
+import contextlib
 import json
 import os
-from dataclasses import dataclass
-from typing import Protocol
+import re
+import socket
+import threading
+import time
 from urllib.parse import urlsplit
 
 import httpx
 
-from .evidence import TribunalError, canonical
-from .models import ModelSpec, RunConfig
+from .contracts import Completion, ParticipantSpec, ProviderError, Request
+from .evidence import TribunalError
 
+# Reasoning tokens count against this too, so it is well above the longest valid reply,
+# and below the output limit of the smaller models still in use.
+MAX_OUTPUT_TOKENS = 16_000
+MAX_RESPONSE_BYTES = 4_000_000
+POLL_SECONDS = 0.05
+CONNECT_SECONDS = 15
 
-@dataclass(frozen=True)
-class Request:
-    role: str
-    system: str
-    user: str
-
-    def payload(self):
-        return {"role": self.role, "system": self.system, "user": self.user}
-
-
-class Provider(Protocol):
-    def complete(self, spec: ModelSpec, request: Request, config: RunConfig) -> str: ...
-
-
-class MockProvider:
-    """Fixed fixtures, not simulated empirical evidence or model independence."""
-
-    def complete(self, spec: ModelSpec, request: Request, config: RunConfig) -> str:
-        data = json.loads(request.user)
-        packet = data["evidence"]["packet"]
-        alternatives = [a["id"] for a in packet["alternatives"]]
-        facts = [e["id"] for e in packet["evidence"] if e["kind"] != "unknown"]
-        assumptions = [e["id"] for e in packet["evidence"] if e["kind"] == "assumption"]
-        if request.role == "assessment":
-            chosen = alternatives[1] if "cost" in spec.model else alternatives[-1]
-            return canonical(
-                {
-                    "recommended_alternative": chosen,
-                    "justification": "SIMULATED FIXTURE: this scripted choice demonstrates disagreement; it is not an evaluated recommendation.",
-                    "supporting_evidence_ids": facts[:2],
-                    "assumption_ids": assumptions,
-                    "strongest_counterargument": "Migration effort and future workload estimates may be wrong; retaining the existing system may be better.",
-                    "material_uncertainties": [
-                        "No real workload, vendor quote or load test exists in this synthetic case."
-                    ],
-                    "decision_changing_conditions": [
-                        "A measured workload or a different control preference changes the trade-off."
-                    ],
-                    "confidence": "low",
-                    "limitations": ["Deterministic mock; no LLM was called."],
-                    "numeric_claims": [
-                        {"calculation_id": c["id"], "value": c["value"], "unit": c["unit"]}
-                        for c in data["calculations"]
-                    ],
-                }
-            )
-        if request.role == "review":
-            return canonical(
-                {
-                    "findings": [
-                        {
-                            "category": "shared_bias",
-                            "target_assessor": None,
-                            "evidence_ids": facts[:1],
-                            "severity": "warning",
-                            "explanation": "SIMULATED: both assessments share invented inputs; fixture agreement would not corroborate them.",
-                        },
-                        {
-                            "category": "values",
-                            "target_assessor": None,
-                            "evidence_ids": [],
-                            "severity": "warning",
-                            "explanation": "SIMULATED: cost and operational control have no agreed priority; arithmetic alone cannot select an alternative.",
-                        },
-                        {
-                            "category": "arithmetic",
-                            "target_assessor": None,
-                            "evidence_ids": [],
-                            "severity": "info",
-                            "explanation": "SIMULATED: deterministic costs exclude unpriced incidents and engineering opportunity cost.",
-                        },
-                    ],
-                    "limitations": ["Scripted critique, not independent adversarial reasoning."],
-                }
-            )
-        choices = [
-            item["assessment"]["recommended_alternative"] for item in data["sealed_assessments"]
-        ]
-        return canonical(
-            {
-                "recommendation": None,
-                "rationale": "SIMULATED: these scripted fixtures do not establish a justified decision. No majority-vote selection is performed.",
-                "agreements": [
-                    "Both fixtures use the same frozen evidence and deterministic calculation results."
-                ],
-                "disagreements": [
-                    "Scripted fixture choices differ: "
-                    + ", ".join(str(choice) for choice in choices)
-                    if len(set(choices)) > 1
-                    else "No choice disagreement in these fixtures; agreement is not independent evidence."
-                ],
-                "strongest_unresolved_counterargument": "The legacy system may remain adequate; new development and vendor risks are unmeasured.",
-                "reversal_conditions": [
-                    "Measure workload and incident costs; explicitly decide the value of operational control."
-                ],
-                "limitations": [
-                    "No genuine model assessment or decision-quality experiment was performed."
-                ],
-            }
-        )
+_DATE = re.compile(r"[-@](\d{8}|\d{4}-\d{2}-\d{2})$")
 
 
 def validate_endpoint(url: str) -> str:
@@ -124,86 +34,222 @@ def validate_endpoint(url: str) -> str:
     return url.rstrip("/")
 
 
+def safe_model(name) -> str | None:
+    """A model name as reported by a provider, reduced to what is safe to store."""
+    if not isinstance(name, str):
+        return None
+    return re.sub(r"[^A-Za-z0-9 ._:/@+\[\]-]", "?", name)[:120] or None
+
+
+def same_model(requested: str, reported: str) -> bool:
+    """Equal up to case, vendor prefix, "-latest" and a release date only one side states."""
+
+    def split(name):
+        name = re.sub(r"\[[^\]]*\]$", "", name.casefold().rsplit("/", 1)[-1])
+        date = _DATE.search(name)
+        name = _DATE.sub("", name)
+        return name.removesuffix("-latest"), date and date.group(1).replace("-", "")
+
+    (a, a_date), (b, b_date) = split(requested), split(reported)
+    return a == b and (not a_date or not b_date or a_date == b_date)
+
+
+def require_model(requested: str | None, reported: str | None):
+    if requested and reported and not same_model(requested, reported):
+        raise ProviderError(
+            "model_mismatch",
+            f"The provider reports model {safe_model(reported)}, not the requested one",
+        )
+
+
+def remaining(deadline: float, cancel: threading.Event) -> float:
+    if cancel.is_set():
+        raise ProviderError("cancelled", "The call was cancelled")
+    left = deadline - time.monotonic()
+    if left <= 0:
+        raise ProviderError("timeout", "The call reached its deadline", retryable=True)
+    return left
+
+
+def token_usage(source, names) -> dict | None:
+    """Copy the integer counters a provider reports; anything else is ignored."""
+    if not isinstance(source, dict):
+        return None
+    usage = {ours: source[theirs] for ours, theirs in names if type(source.get(theirs)) is int}
+    return usage or None
+
+
+def api_key(provider: str, env: str | None = None) -> str:
+    env = env or ("OPENAI_API_KEY" if provider == "openai" else "ANTHROPIC_API_KEY")
+    key = os.environ.get(env)
+    if not key:
+        raise ProviderError("auth", f"Missing credential environment variable: {env}")
+    return key
+
+
 class HTTPProvider:
     def __init__(self, transport: httpx.BaseTransport | None = None):
         self.transport = transport
 
-    def complete(self, spec: ModelSpec, request: Request, config: RunConfig) -> str:
-        if spec.provider == "openai":
-            base = validate_endpoint(spec.base_url or "https://api.openai.com/v1")
-            env = spec.api_key_env or "OPENAI_API_KEY"
-            endpoint = base + "/chat/completions"
-        else:
-            base = validate_endpoint(spec.base_url or "https://api.anthropic.com/v1")
-            env = spec.api_key_env or "ANTHROPIC_API_KEY"
-            endpoint = base + "/messages"
-        key = os.environ.get(env)
-        if not key:
-            raise TribunalError(f"Missing credential environment variable: {env}")
-        headers = {"Content-Type": "application/json"}
-        if spec.provider == "openai":
-            headers["Authorization"] = f"Bearer {key}"
+    def complete(
+        self, spec: ParticipantSpec, request: Request, *, deadline: float, cancel: threading.Event
+    ) -> Completion:
+        started = time.monotonic()
+        endpoint, headers, body = self._prepare(spec, request)
+        raw = self._post(endpoint, headers, body, deadline, cancel)
+        text, reported, usage = self._read(spec, raw)
+        require_model(spec.model, reported)
+        return Completion(text, safe_model(reported), usage, time.monotonic() - started)
+
+    def _prepare(self, spec, request):
+        if spec.provider not in {"openai", "anthropic"}:
+            raise ProviderError("unavailable", "Not an HTTP provider")
+        if spec.model is None:
+            raise ProviderError("unavailable", f"Provider {spec.provider} needs a model name")
+        openai = spec.provider == "openai"
+        default = "https://api.openai.com/v1" if openai else "https://api.anthropic.com/v1"
+        try:
+            base = validate_endpoint(spec.base_url or default)
+        except ValueError as exc:  # urlsplit can also raise a plain ValueError
+            message = str(exc) if isinstance(exc, TribunalError) else "Provider URL is malformed"
+            raise ProviderError("unavailable", message) from None
+        key = api_key(spec.provider, spec.api_key_env)
+        if openai:
             body = {
                 "model": spec.model,
                 "messages": [
                     {"role": "system", "content": request.system},
                     {"role": "user", "content": request.user},
                 ],
-                "max_tokens": config.output_token_budget,
+                # Some OpenAI models accept only `max_completion_tokens`, many compatible
+                # servers only `max_tokens`. We send `max_tokens`, always: a model that
+                # rejects it fails with HTTP 400 rather than being retried differently.
+                "max_tokens": MAX_OUTPUT_TOKENS,
                 "response_format": {"type": "json_object"},
             }
-        else:
-            headers.update({"x-api-key": key, "anthropic-version": "2023-06-01"})
-            body = {
-                "model": spec.model,
-                "system": request.system,
-                "messages": [{"role": "user", "content": request.user}],
-                "max_tokens": config.output_token_budget,
-            }
+            if spec.effort:
+                body["reasoning_effort"] = spec.effort
+            return base + "/chat/completions", {"Authorization": f"Bearer {key}"}, body
+        body = {
+            "model": spec.model,
+            "system": request.system,
+            "messages": [{"role": "user", "content": request.user}],
+            "max_tokens": MAX_OUTPUT_TOKENS,
+        }
+        if spec.effort:
+            body["output_config"] = {"effort": spec.effort}
+        return base + "/messages", {"x-api-key": key, "anthropic-version": "2023-06-01"}, body
+
+    def _post(self, endpoint, headers, body, deadline, cancel) -> bytes:
+        """Run the exchange in a worker so that nothing the server does can hold the caller.
+
+        httpx timeouts are per operation; a server dripping one byte at a time never trips
+        them. The caller watches the clock; when time is up it shuts the socket down, which
+        also ends the worker. Only a DNS lookup cannot be interrupted, and connecting can
+        outlast a cancelled call by CONNECT_SECONDS.
+        """
+        left = remaining(deadline, cancel)
+        outcome: list = []
+        streams: list = []
+        done, abandoned = threading.Event(), threading.Event()
+        # Compressed bodies are not wanted, so the byte limit applies to what is received.
+        headers = headers | {"Accept-Encoding": "identity"}
         try:
-            with httpx.Client(
-                timeout=config.timeout_seconds,
+            client = httpx.Client(
+                timeout=httpx.Timeout(left, connect=min(left, CONNECT_SECONDS)),
                 transport=self.transport,
                 follow_redirects=False,
                 trust_env=False,
-            ) as client:
-                with client.stream("POST", endpoint, headers=headers, json=body) as response:
+            )
+        except Exception:
+            raise ProviderError("transport", "Provider transport could not be set up") from None
+
+        def trace(event, info):
+            # Documented httpx extension; the only way to the socket before a response exists.
+            if event.endswith(("connect_tcp.complete", "start_tls.complete")):
+                streams.append(info["return_value"])
+            if abandoned.is_set():
+                hang_up()
+
+        def hang_up():
+            for stream in list(streams):
+                with contextlib.suppress(Exception):
+                    stream.get_extra_info("socket").shutdown(socket.SHUT_RDWR)
+
+        def work():
+            try:
+                with client.stream(
+                    "POST", endpoint, headers=headers, json=body, extensions={"trace": trace}
+                ) as response:
                     if response.status_code != 200:
-                        raise TribunalError(
-                            f"Provider HTTP status {response.status_code}; response body withheld"
-                        )
+                        raise _status_error(response.status_code)
+                    if response.headers.get("content-encoding", "identity").lower() != "identity":
+                        raise ProviderError("envelope", "Provider sent a compressed response")
                     raw = bytearray()
-                    for chunk in response.iter_bytes():
+                    for chunk in response.iter_raw():
                         raw.extend(chunk)
-                        if len(raw) > 2_000_000:
-                            raise TribunalError("Provider response exceeds byte limit")
+                        if abandoned.is_set():
+                            return
+                        if len(raw) > MAX_RESPONSE_BYTES:
+                            raise ProviderError("envelope", "Provider response exceeds byte limit")
+                outcome.append(bytes(raw))
+            except ProviderError as exc:
+                outcome.append(exc)
+            except httpx.TimeoutException:
+                outcome.append(ProviderError("timeout", "The provider timed out", retryable=True))
+            except Exception:
+                # Never keep URLs, headers, bodies or exception strings: they may hold secrets.
+                outcome.append(
+                    ProviderError(
+                        "transport", "Provider transport failure; details withheld", retryable=True
+                    )
+                )
+            finally:
+                # Closed here, not by the caller: closing a socket another thread is waiting on
+                # can swallow the wake-up that shutting it down has just sent.
+                with contextlib.suppress(Exception):
+                    client.close()
+                done.set()
+
+        try:
+            threading.Thread(target=work, name="tribunal-http", daemon=True).start()
+            while not done.wait(min(POLL_SECONDS, remaining(deadline, cancel))):
+                pass
+        finally:
+            abandoned.set()
+            if not done.is_set():
+                hang_up()
+        if isinstance(outcome[0], ProviderError):
+            raise outcome[0]
+        return outcome[0]
+
+    def _read(self, spec, raw):
+        try:
             result = json.loads(raw)
             if spec.provider == "openai":
                 choice = result["choices"][0]
-                if choice["finish_reason"] != "stop":
-                    raise TribunalError("Provider output incomplete or refused")
-                output = choice["message"]["content"]
+                finished = choice["finish_reason"] == "stop"
+                output = choice["message"]["content"] if finished else None
+                names = [("input_tokens", "prompt_tokens"), ("output_tokens", "completion_tokens")]
             else:
-                if result["stop_reason"] != "end_turn":
-                    raise TribunalError("Provider output incomplete or refused")
-                output = "".join(
-                    block["text"] for block in result["content"] if block["type"] == "text"
-                )
-            if not isinstance(output, str) or not output:
-                raise TribunalError("Provider returned empty/non-text output")
-            return output
-        except httpx.HTTPError as exc:
-            # Do not log URLs, headers, body or exception strings that may expose secrets.
-            raise TribunalError("Provider transport failure; details withheld") from exc
-        except (KeyError, IndexError, TypeError, json.JSONDecodeError) as exc:
-            raise TribunalError("Provider returned an incompatible response envelope") from exc
+                finished = result["stop_reason"] == "end_turn"
+                output = "".join(b["text"] for b in result["content"] if b["type"] == "text")
+                names = [("input_tokens", "input_tokens"), ("output_tokens", "output_tokens")]
+            reported = result.get("model")
+            usage = token_usage(result.get("usage"), names)
+        except (KeyError, IndexError, TypeError, AttributeError, ValueError, RecursionError):
+            raise ProviderError(
+                "envelope", "Provider returned an incompatible response envelope"
+            ) from None
+        if not finished:
+            raise ProviderError("refused", "Provider output incomplete or refused")
+        if not isinstance(output, str) or not output:
+            raise ProviderError("envelope", "Provider returned empty/non-text output")
+        return output, reported if isinstance(reported, str) else None, usage
 
 
-class Router:
-    def __init__(self):
-        self.mock = MockProvider()
-        self.http = HTTPProvider()
-
-    def complete(self, spec, request, config):
-        provider = self.mock if spec.provider == "mock" else self.http
-        return provider.complete(spec, request, config)
+def _status_error(status: int) -> ProviderError:
+    message = f"Provider HTTP status {status}; response body withheld"
+    if status in {401, 403}:
+        return ProviderError("auth", message)
+    return ProviderError("transport", message, retryable=status in {408, 429} or status >= 500)

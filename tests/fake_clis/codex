@@ -1,0 +1,79 @@
+#!/usr/bin/env python3
+"""Imitates the parts of `codex exec` the adapter uses. Shapes copied from version 0.177.4."""
+
+import sys
+
+from common import HOME, begin, emit, print_help
+
+if "--version" in sys.argv:
+    print("codex-cli 0.177.4")
+    sys.exit()
+if sys.argv[1:] == ["features", "list"]:
+    skip = (HOME / "omit-feature").read_text() if (HOME / "omit-feature").exists() else ""
+    for name in ("shell_tool", "apps", "plugins", "hooks", "goals", "unrelated"):
+        if name != skip:
+            print(f"{name:<40} stable             true")
+    print("view_image                               removed            false")
+    sys.exit()
+if "--help" in sys.argv:
+    print_help(
+        "--json --sandbox --cd --skip-git-repo-check --ephemeral --ignore-user-config "
+        "--ignore-rules --output-schema --strict-config --config --disable --model"
+    )
+    sys.exit()
+
+mode = begin()
+
+
+def item(kind, **fields):
+    return {"type": "item.completed", "item": {"id": "i", "type": kind, **fields}}
+
+
+def fail(message):
+    emit({"type": "turn.failed", "error": {"message": message}})
+    sys.exit(1)
+
+
+if mode == "auth":
+    print("Error: Not logged in. Run `codex login` or set CODEX_API_KEY.", file=sys.stderr)
+    sys.exit(1)
+if mode == "old-config":
+    print("Error: unknown configuration field `agents` for -c/--config.", file=sys.stderr)
+    sys.exit(1)
+emit({"type": "thread.started"}, item("error", message="Code Mode is unavailable"))
+emit({"type": "turn.started"})
+if mode == "incomplete":
+    fail("Incomplete response returned, reason: max_output_tokens")
+if mode == "schema":
+    fail('{"error":{"code":"invalid_json_schema","message":"private-detail"}}')
+if mode == "expired":
+    fail("unexpected status 401 Unauthorized: private-detail")
+if mode == "swap":
+    emit(item("error", message="model rerouted: swap -> something-else (Reason)"))
+if mode == "swap-other-wording":
+    emit(item("error", message="Model Rerouted: a -> b"))
+if mode == "swap-structured":
+    emit({"type": "model.rerouted", "to": "b"})
+if mode == "tools-u2028":
+    emit(item("command_execution", command="ls \u2028 \u0085 \u2029"))
+if mode == "tools-updated":
+    emit({"type": "item.updated", "item": {"id": "i", "type": "command_execution"}})
+if mode == "tools-novel":
+    emit({"type": "item.delta", "item": {"id": "i", "type": "mcp_tool_call"}})
+if mode == "broken-line":
+    print('{"type": "item.completed", "item": {"type": "command_execution"')
+if mode == "tools":
+    emit(item("command_execution", command="ls"))
+emit(item("agent_message", text="Let me look.", phase="commentary"))
+final = '{"ok": "a\u2028b\u0085c"}' if mode == "reply-u2028" else '{"ok": true}'
+emit(item("agent_message", text="An earlier draft.", phase="final_answer"))
+emit(item("agent_message", text=final, phase="final_answer"))
+if mode == "late-commentary":
+    emit(item("agent_message", text="All done.", phase="commentary"))
+if mode != "cut-off":
+    emit(
+        {
+            "type": "turn.completed",
+            "usage": {"input_tokens": 3, "cached_input_tokens": 1, "output_tokens": 4},
+        }
+    )

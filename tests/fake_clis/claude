@@ -1,0 +1,74 @@
+#!/usr/bin/env python3
+"""Imitates the parts of Claude Code the adapter uses. Shapes copied from version 2.1.358."""
+
+import sys
+
+from common import begin, emit, print_help
+
+if "--version" in sys.argv:
+    print("2.1.358 (Claude Code)")
+    sys.exit()
+if "--help" in sys.argv:
+    print_help(
+        "--print --output-format --verbose --system-prompt --json-schema --tools --restricted "
+        "--strict-mcp-config --setting-sources --disable-slash-commands --safe-mode --model "
+        "--no-session-persistence --permission-prompts --effort --fallback-model"
+    )
+    sys.exit()
+
+mode = begin()
+tools = ["StructuredOutput", "Bash"] if mode == "tools" else ["StructuredOutput"]
+servers = [{"name": "x", "status": "connected"}] if mode == "mcp" else []
+emit({"type": "system", "subtype": "init", "tools": tools, "mcp_servers": servers})
+if mode == "auth":
+    emit(
+        {
+            "type": "result",
+            "subtype": "success",
+            "is_error": True,
+            "api_error": "no_credential",
+            "result": "Not logged in · Please run /login",
+        }
+    )
+    sys.exit(1)
+if mode == "unknown-model":
+    emit({"type": "result", "subtype": "success", "is_error": True, "api_error_status": 404})
+    sys.exit(1)
+if mode == "late-init":
+    emit({"type": "system", "subtype": "init", "tools": ["Bash"], "mcp_servers": []})
+if mode == "broken-line":
+    print('{"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Bash"')
+full = {
+    "": "claude-default-9",
+    "haiku": "claude-haiku-5-5",
+    "opus": "claude-haiku-5-5",
+    "dated": "claude-dated-20260101",
+    "swap": "claude-something-else",
+}.get(mode, "claude-" + mode)
+used = {"other-tool": "Bash", "odd-tool": "StructuredOutput\u2028"}.get(mode, "StructuredOutput")
+kind = "mcp_tool_use" if mode == "mcp-tool" else "tool_use"
+if mode != "anonymous":
+    emit(
+        {
+            "type": "assistant",
+            "message": {"model": full, "content": [{"type": kind, "name": used, "input": {}}]},
+        }
+    )
+if mode == "nameless-message":
+    emit({"type": "assistant", "message": {"content": []}})
+if mode == "two-models":
+    emit({"type": "assistant", "message": {"model": "claude-two-models-20260101", "content": []}})
+emit(
+    {
+        "type": "result",
+        "subtype": "success",
+        "is_error": False,
+        "stop_reason": "refusal" if mode == "refuse" else "tool_use",
+        "result": '{"ok": true}',
+        "total_cost_usd": 0.5,
+        "usage": {"input_tokens": 3, "output_tokens": 4, "service_tier": "standard"},
+        "modelUsage": {}
+        if mode == "no-bill"
+        else {"claude-billed-other" if mode == "other-bill" else full: {}, "claude-helper-1": {}},
+    }
+)
