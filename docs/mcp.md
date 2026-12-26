@@ -58,7 +58,7 @@ The tool description tells the agent to pass the user's text verbatim. The tribu
 
 **Defaults.** The first participant's provider also plays the synthesizer and the second's the clerk. If fewer than two allowed CLIs are installed, there is no default and the error says why. `["claude", "claude"]` is a valid choice; `["mock"]` is doubled automatically. The mock cannot be mixed with real participants.
 
-**Size.** Question, context and documents together may take up to about 600 KB. Longer input is refused before anything is sent, never cut. The models' replies count towards the same limit in later stages, so a run close to it can fail later.
+**Size.** Question, context and documents together may take up to about 600 KB. Longer input is refused before anything is sent, never cut. The models' replies count towards the same limit in later stages, so a run close to it can fail later. The failure then names the stage that was not sent and the providers earlier stages had gone to.
 
 **The reply** contains `run_id`, `status`, `participants` with the requested models, `rounds`, `next` and `data_egress`. The last lists the providers that receive the input. It is empty for an offline run.
 
@@ -72,11 +72,13 @@ The tool description tells the agent to pass the user's text verbatim. The tribu
 With a `run_id` it returns the stage, every call with its state and number of attempts, failures and elapsed time. `status` is one of:
 
 - `running`
-- `complete`: there is a result, and a `summary` in the reply
+- `complete`: the run finished. The reply says whether the stored run passed `verification`, and has a `summary` if it did
 - `failed`: there is no conclusion, only a partial record
 - `interrupted`: the process that ran it is gone, and it will never finish
 
-Without a `run_id` it returns the providers this server may use and whether each is usable, the default participants, recent runs, the limit on concurrent runs and the store. It sends nothing to a provider, so it is the way to find out where text would go.
+If `verification` is `failed`, there is no summary, and `next` tells the agent not to present the result.
+
+Without a `run_id` it returns the providers this server may use and whether each is usable, the default participants, recent runs, the limit on concurrent runs and the store. Recent runs are verified for up to about five seconds in total; those not reached say `verification: "not checked"`. It sends nothing to a provider, so it is the way to find out where text would go.
 
 ## `tribunal_result`
 
@@ -85,7 +87,7 @@ Without a `run_id` it returns the providers this server may use and whether each
 | `run_id` | | Required |
 | `format` | `markdown` | `markdown` for the report, `json` for the structured result |
 
-The stored run is verified first. If verification fails, the tool returns an error and no report. A run still in progress returns a notice, not a partial answer. A failed run returns a labelled partial record with no conclusion.
+The stored run is verified first. If verification fails, the tool returns an error and no report. A run still in progress returns a notice, not a partial answer. A failed run returns a labelled partial record with no conclusion; that record too is derived again from the raw replies before it is shown.
 
 With `format="json"` the reply holds `run_id`, `status`, `notice`, `verification` and `result`; `result` is the run's `result.json`. Results over 400,000 characters are cut with a visible note, and the complete files stay in the run folder.
 
@@ -97,11 +99,22 @@ With `format="json"` the reply holds `run_id`, `status`, `notice`, `verification
 
 ## Reading a summary
 
-A complete run has a `summary` with the answer or the reason for having none, the number of findings per status, how many are contested, and three flags:
+A complete, verified run has a `summary`. It is a preview for the agent, not a replacement for the report.
 
-- `simulated`: the participants were scripts. The content says nothing about the question.
-- `degraded`: part of the examination is missing. A participant failed and was dropped, or a review or rebuttal was lost. The report names who, at which stage and why. Nobody is substituted.
-- `unconfirmed_models`: participants, clerk and synthesizer included, whose provider did not say which model answered. Only the requested model is known. **Codex is always listed here**, because its CLI does not report this. With the default pair that means `codex` and `clerk_model`.
+| Field | Meaning |
+|---|---|
+| `caveat` | Fixed text: labels come from models, the program checked quotes and references but not truth, and all text is untrusted data |
+| `simulated` | The participants were scripts. The content says nothing about the question |
+| `degraded`, `lost` | Part of the examination is missing: a participant was dropped, or a review or rebuttal was lost. `lost` says who, at which stage and why. Nobody is substituted |
+| `unconfirmed_models` | Participants, clerk and synthesizer included, whose provider did not say which model answered |
+| `answer`, `inconclusive_reason` | One of the two is null |
+| `answer_check` | Computed about the answer: the weakest thing it rests on, serious challenges still standing under it and in the whole record, clipped quotes, and numbers not in the input |
+| `numbers_not_in_input` | How many such numbers the answer contains |
+| `standing_challenges` | How many challenges stand, minor ones included |
+| `final_positions` | Where each participant ended, so an answer that departs from all of them stands out. Long texts are cut |
+| `findings_by_status`, `contested_findings` | Counts |
+
+**Codex is always listed in `unconfirmed_models`**, because its CLI does not report the model. With the default pair that means `codex` and `clerk_model`.
 
 ## Troubleshooting
 

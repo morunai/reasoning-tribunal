@@ -26,14 +26,15 @@ Providers have to be permitted: by `--providers` when the MCP server starts, or 
 Each call starts the CLI once, in a new empty directory, with your existing login. The aim is a participant that sees the request and nothing else:
 
 - **Environment.** The child gets a short list of variables: `PATH`, `HOME`, locale, the CLIs' own configuration directories, and proxy and certificate settings. API keys in your environment are withheld. Proxy variables can contain credentials, and they are passed.
-- **Tools.** Switched off as far as the CLI allows. A reply is discarded if the CLI reports that a tool was used.
+- **Tools.** Switched off as far as the CLI allows. A reply is discarded if the CLI's output shows that a tool was used. For Claude Code and Codex every output line must be a readable JSON object, and unknown kinds of events are searched for signs of tool use. A new kind of event with an unfamiliar name could still pass.
 - **Your setup.** MCP servers, hooks, project instructions and memory are left out. Your configured model is read and passed on explicitly.
 - **Flags.** Only flags that the installed version lists are used. If a required one is missing, the CLI is reported as unavailable.
+- **Trust.** The CLI runs as you. The engine does not sandbox it, and relies on it to honour its own switches.
 - **Stopping.** The CLI runs in its own process group, which is killed at the deadline, on cancellation and on shutdown.
 
 ### Claude Code
 
-It runs with no built-in tools and no saved session, and the reply schema is enforced by the CLI. It reports which model wrote each message, and the call fails if that is not the requested one. Usable model names are full names (`claude-...`) and `fable`, `opus`, `sonnet` and `haiku`. Aliases that stand for different models at different times are refused.
+It runs with no built-in tools and no saved session, and the reply schema is enforced by the CLI. It has to report which model wrote each message. The call fails if it does not, or if the model is not the requested one. Usable model names are full names (`claude-...`) and `fable`, `opus`, `sonnet` and `haiku`. Aliases that stand for different models at different times are refused.
 
 With a subscription login, Claude Code adds your account's email address and today's date to its requests. No supported switch leaves the address out.
 
@@ -45,7 +46,7 @@ It has no single switch for tools, so they are disabled one by one, and its read
 
 Codex does not report which model answered. The record holds the requested model and says that none was reported. If Codex announces that it rerouted the request to another model, the call fails.
 
-It is unavailable if your global `AGENTS.md` or `AGENTS.override.md` has content, since Codex would add that to every request, or if a custom endpoint is configured.
+It is unavailable if your global `AGENTS.md` or `AGENTS.override.md` has content, since Codex would add that to every request, or if a custom endpoint is configured. `OPENAI_BASE_URL` in the environment counts as one. With Codex 0.177.4 that variable was seen to have no effect, and the refusal is kept as a precaution.
 
 ### Gemini
 

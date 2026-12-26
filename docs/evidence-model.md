@@ -4,21 +4,21 @@ How the tribunal keeps track of where a claim comes from: the ledger of your inp
 
 ## The ledger
 
-The clerk lists what your input contains and sorts each passage into a kind. The kind decides what an item can support.
+The clerk lists what your input contains and sorts each passage into a kind. The kind decides how firm a conclusion resting on it can look.
 
-| Kind | Meaning | Needs a quote | Can ground an inference |
+| Kind | Meaning | Must quote | Counts as (floor) |
 |---|---|---|---|
-| `reported_event` | You say something happened or is the case | yes | yes |
-| `document_statement` | A statement in a supplied document | yes, from a document | yes |
-| `constraint` | A limit you say applies | yes | yes |
-| `stated_belief` | Your own interpretation, including what others think or intend | yes | no |
-| `stated_value` | A preference, priority, fear or wish | yes | no |
-| `implied_assumption` | Something your reasoning needs but never says | no | no |
-| `open_question` | Something you say you do not know | no | no |
+| `document_statement` | A statement in a supplied document | a document | `documented` |
+| `reported_event` | You say something happened or is the case | your own text | `user_reported` |
+| `constraint` | A limit you say applies | your own text | `user_reported` |
+| `stated_value` | A preference, priority, fear or wish | your own text | `value_judgment` |
+| `stated_belief` | Your own interpretation, including what others think or intend | your own text | `belief` |
+| `implied_assumption` | Something your reasoning needs but never says | nothing | `assumption` |
+| `open_question` | Something you say you do not know | nothing; a quote, if given, must be your own text | `unresolved` |
 
 "He went out to fix the gate" is an event. "He resents me" is a belief, and stays one however often it is quoted.
 
-The clerk is a model and can misclassify. The program cannot detect that, and everything computed later inherits the mistake. Participants see your raw text next to the ledger and are told that the text wins. The report prints the ledger in section A1 so you can check it.
+The program rejects a document's sentence listed as your own report. It cannot detect other mistakes, above all a belief listed as an event, and everything computed later inherits the mistake. Participants see your raw text next to the ledger and are told that the text wins. The report prints the ledger in section A1 so you can check it.
 
 ## Statuses
 
@@ -28,16 +28,16 @@ Every statement and finding has one status, chosen by the model that wrote it. T
 |---|---|
 | `documented` | Quotes a supplied document |
 | `user_reported` | Quotes your question or context |
-| `inference` | Reasoned from cited material that is itself grounded |
+| `inference` | Reasoned from something cited in the input, the ledger, the framing or a calculation. It may be about a belief |
 | `speculation` | Possible, without adequate support |
 | `value_judgment` | Depends on what someone wants |
 | `unresolved` | Cannot be settled from the input |
 
-`documented` means that the words are in the document. It does not mean the document is right, or that the statement follows from the quote.
+**`documented` means that the quoted words are in the document, and nothing more.** The document may be wrong, and the statement may not follow from the quote. It can even say the opposite: the program accepts "the system is safe" with a quote cut out of "It is not the case that the system is safe".
 
 ## Quotes
 
-The program finds each quote in the frozen input and records the source and line. Matching ignores case, whitespace and typographic quotes and dashes. When the quote is only part of a sentence, the report prints the whole sentence below it, so a dropped "not" is visible. The exact conditions are in [the protocol](protocol.md#v1-quotes).
+The program finds each quote in the frozen input and records the source and line. Matching ignores case, whitespace and typographic quotes and dashes. When the quote is only part of a sentence, the report prints the whole sentence first and then the part the model quoted, so a dropped "not" is visible to a reader who looks. The exact conditions are in [the protocol](protocol.md#v1-quotes).
 
 ## Trace and floor
 
@@ -61,7 +61,7 @@ The floor is a warning, not a score. A sound finding that cites one guess among 
 
 A packet is a JSON, YAML or Markdown file (with YAML front matter) in which you classify the evidence yourself. `tribunal run` accepts a packet file or a directory containing one. It is the only command-line route to the calculation engine; `ask` and the MCP tools have no argument for calculations. The canonical example is [`examples/queue-migration/packet.json`](../examples/queue-migration/packet.json).
 
-A packet becomes an ordinary inquiry: sources become documents, evidence becomes the ledger (so there is no clerk call), numeric evidence becomes calculation inputs, and the alternatives are appended to the question. Participants are not limited to those alternatives.
+The original packet file is kept in the run, and verification repeats its conversion. A packet becomes an ordinary inquiry: sources become documents, evidence becomes the ledger (so there is no clerk call), numeric evidence becomes calculation inputs, and the alternatives are appended to the question. Participants are not limited to those alternatives.
 
 | Packet kind | Becomes | May hold a number |
 |---|---|---|

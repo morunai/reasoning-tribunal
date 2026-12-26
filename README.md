@@ -32,14 +32,15 @@ Your agent passes your words and the letter to the tribunal, waits, and relays a
 
 This excerpt is from the [offline example](examples/crossroads/README.md). **It is simulated:** the participants are scripts, so it shows the form of a report and says nothing about the question.
 
-> **F2.** SIMULATED: what the scripted readings inferred.
+> **F2**
 >
-> - Label: **inference**
-> - Weakest thing underneath (computed): **speculation (mock_b.S2)**
+> SIMULATED: what the scripted readings inferred.
+>
+> - Label (by a model): **inference** | Weakest thing underneath (computed): **speculation (mock_b.S2)**
 > - Contested. Dissent, in the synthesizer's words: SIMULATED: a scripted challenge to this still stands.
 > - Standing serious challenges anywhere underneath: 3 (mock_a.X1, mock_b.X1, mock_b.r1.X1)
 
-So a model called F2 an inference, but one leg of it is a guess, and three serious objections to what lies beneath it were never settled. The [full simulated report](examples/crossroads/expected-report.md) also lists what each participant changed its mind about, the open questions, and every challenge and reply.
+So a model called F2 an inference, but one leg of it is a guess, and three serious objections to what lies beneath it were never settled. Under the answer, the report also shows where each participant ended, the serious challenges still standing in the whole record, and any number that does not occur in your input. The [full simulated report](examples/crossroads/expected-report.md) has the rest.
 
 ## Install
 
@@ -108,7 +109,7 @@ uv run tribunal ask "Is our plan to split the monolith sound?" \
   --participants claude,codex --allow-remote
 ```
 
-It prints a run ID. Then:
+It prints the run ID, whether the stored run verifies, and what is missing if part of the examination failed (`degraded`, `lost`). Then:
 
 ```sh
 uv run tribunal report run-<id>
@@ -121,7 +122,7 @@ uv run tribunal status            # recent runs
 ## Where your text goes
 
 - **To every participant.** Each one receives your whole question, context and documents. Two further roles, the clerk that reads the input first and the synthesizer that consolidates, are played by the same providers. Nothing is shortened or redacted for you.
-- **Through your existing logins.** The Claude Code and Codex adapters run your installed CLIs, so your text goes to their vendors under your account and counts against your usage. A standard run with two participants makes 8 model calls, more if a reply has to be retried or corrected.
+- **Through your existing logins.** The Claude Code and Codex adapters run your installed CLIs, so your text goes to their vendors under your account and counts against your usage. A standard run with two participants makes 8 model calls, more if a reply has to be retried or corrected (up to two corrections each).
 - **With your email address, in one case.** With a subscription login, Claude Code itself adds your account's email address and the date to its requests, and we found no supported way to turn that off. A reply containing an email address that is not in your input is rejected, but the rejected text stays in the run folder.
 - **Onto your disk, unencrypted.** Each run is a folder under `~/.reasoning-tribunal/runs` (or `$TRIBUNAL_HOME/runs`) with your full input and every model reply. Files are readable by your user only. Delete a run by deleting its folder.
 
@@ -129,18 +130,20 @@ Your agent has already read what you typed into it. The tribunal adds the provid
 
 ## What is checked, and what is not
 
-The program checks where words came from and what a claim leans on. It cannot check whether a claim is right.
+> **The program cannot tell whether a statement follows from its quote.** A model can quote half a sentence, drop the "not", and label the opposite claim as documented. That passes. The report prints the whole sentence next to such a quote so that you can catch it. Read the quotes under any finding you intend to rely on.
 
-| Checked by the program | Still needs you |
-|---|---|
-| Every quote occurs in your input; its location is shown, and its full sentence when the quote is partial | Whether the source is true, and whether the statement follows from the quote |
-| A statement labelled as documented or as reported by you has such a quote | Whether the clerk was right to call something an event rather than a belief |
-| An inference leads down to something reported, documented, given as a constraint or calculated | Whether the inference is a good one |
-| Every reference exists, and nothing final rests on a retracted statement | Whether the critique is sharp and the synthesis fair |
-| Rewording a statement does not settle a serious challenge; retracting or weakening it does | Whether an open challenge matters |
-| Digits in quoted statements and in the synthesizer's prose come from the input, a calculation or, for the answer and next steps, a finding they cite | Digits inside findings that are inferences or weaker, numbers written as words, and whether a number is attached to the right thing |
-| First readings are made from identical requests and sealed before anyone sees another's | Whether models trained on similar data think independently |
-| A stored run is consistent with itself | Whether someone rewrote the whole folder consistently |
+What the program does is check where words came from and compute what a claim leans on. Some things get a reply rejected, others are only shown to you:
+
+| Enforced: the reply is rejected | Computed and shown, not enforced | Still needs you |
+|---|---|---|
+| Every quote occurs in your input | The whole sentence, when the quote is only part of it | Whether the statement follows from the quote, and whether the source is true |
+| A claim labelled as documented quotes a document; one labelled as reported by you quotes your own text | The weakest thing underneath each finding and the answer | Whether the clerk was right to call something an event rather than a belief |
+| An inference leads to something besides the models' own speculation | That an inference rests only on your belief or an assumption | Whether the inference is a good one |
+| Every reference exists; no finding rests on a retracted statement | Serious challenges still standing, under the answer and in the whole record | Whether the critique is sharp and an open challenge matters |
+| A claimed revision or retraction is real | Where each participant ended and what it changed | Whether the synthesis is fair. It can claim that "the majority agreed" |
+| Calculation results are copied exactly | Numbers written in digits that do not occur in your input | Numbers written as words, and whether a number is attached to the right thing |
+
+First readings are made from identical requests and sealed before anyone sees another's. That does not make models trained on similar data think independently.
 
 <img src="docs/assets/assumption-promoted.jpg" alt="An estimate on a sticky note is passed between three robots until the last one pins a medal on it" width="100%">
 
@@ -175,7 +178,7 @@ Calculations are declared as data and evaluated with decimal arithmetic and unit
 
 ```sh
 uv sync --extra dev --locked
-uv run pytest                              # 625 passed, 2 skipped (they need real accounts)
+uv run pytest                              # 806 passed, 2 skipped (they need real accounts)
 uv run ruff check .
 uv run ruff format --check .
 uv run python scripts/check_demo.py        # both offline examples against committed output
@@ -187,8 +190,9 @@ CI is configured to run these on Python 3.12, 3.13 and 3.14. See [CONTRIBUTING.m
 ## Limits
 
 - Everything computed about a finding depends on the clerk's reading of your input, and the clerk is a model. Check section A1 of the report.
-- A text you supply can contain instructions aimed at the models. They are told to ignore them and are given no usable tools, but they can still be swayed.
+- A text you supply can contain instructions aimed at the models. They are told to ignore them and are given no usable tools, but they can still be swayed, and so can the agent that reads the report.
 - The clerk and the synthesizer use the same providers as the participants. The report says so each time.
+- The model CLIs run as you and are trusted. This program does not sandbox them.
 - `verify` shows that a run is consistent with itself. It does not prove which model wrote a reply.
 - Killing the server with `SIGKILL` can leave a model CLI running.
 
