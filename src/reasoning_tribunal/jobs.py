@@ -28,6 +28,11 @@ except ImportError:  # pragma: no cover - no advisory locks: other processes are
 
 RUN_ID = re.compile(r"run-[0-9a-f]{32}")
 # The names people type, for provider names used by the contracts.
+LISTING_SECONDS = 5  # spent on verifying runs for a list; the rest are marked
+NOT_CHECKED = {
+    "verification": "not checked",
+    "note": "May be degraded or damaged; ask for the status of this run to find out",
+}
 MAX_BUDGET = 8_000_000  # the most Settings accepts
 GUARD = "REASONING_TRIBUNAL_DEPTH"
 KNOWN = ("claude", "codex", "gemini", "mock", "openai", "anthropic")
@@ -156,6 +161,28 @@ def unusable(store: Path, exc: OSError) -> TribunalError:
         f"The run store {store} is not a usable, writable directory ({reason}). "
         "Set another with --store or TRIBUNAL_HOME"
     )
+
+
+# ---------------------------------------------------------------- what was completed
+
+
+def unconfirmed(result: dict) -> list[str]:
+    """Participants (clerk and synthesizer included) that answered as an unnamed model."""
+    found = set()
+    for call in result.get("calls") or []:
+        if call.get("outcome") == "accepted" and not call.get("reported_model"):
+            found.add((call.get("spec") or {}).get("id") or "unknown")
+    return sorted(found)
+
+
+def shortfalls(result: dict) -> dict:
+    """What "complete" hides. Goes with that word wherever a run is shown."""
+    keys = ("participant", "provider", "stage", "round", "effect", "kind", "message")
+    return {
+        "degraded": result.get("degraded"),
+        "lost": [{k: f[k] for k in keys if k in f} for f in result.get("failures") or []],
+        "unconfirmed_models": unconfirmed(result),
+    }
 
 
 # -------------------------------------------------------------------------- runs
@@ -415,16 +442,29 @@ class JobManager:
                     found.append((path.stat().st_mtime, path.name))
             except OSError:
                 continue
-        rows = []
+        rows, began = [], time.monotonic()
         for modified, run_id in sorted(found, reverse=True)[:limit]:
             try:
                 status = self.status(run_id)
                 row = {k: status[k] for k in ("status", "stage") if k in status}
+                if row.get("status") == "complete":
+                    # Replaying a run with a long input takes about a second.
+                    late = time.monotonic() - began > LISTING_SECONDS
+                    row |= NOT_CHECKED if late else self.checked(run_id)
             except Exception as exc:
                 row = {"status": "unreadable", "error": describe_error(exc)}
             when = datetime.fromtimestamp(modified, UTC).isoformat(timespec="seconds")
             rows.append({"run_id": run_id, **row, "last_activity": when})
         return rows
+
+    def checked(self, run_id: str) -> dict:
+        from .protocol import load_result
+
+        try:
+            result = load_result(existing_folder(self.store, run_id))
+        except TribunalError as exc:
+            return {"verification": "failed", "error": str(exc)}
+        return {"verification": "verified"} | shortfalls(result)
 
     def shutdown(self, seconds: float, *, exiting: bool = False) -> None:
         """Cancel everything and give the runs `seconds` to seal their records.

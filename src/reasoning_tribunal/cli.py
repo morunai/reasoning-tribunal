@@ -23,7 +23,7 @@ from .jobs import (
     signals_to,
     specs,
 )
-from .mcp_server import DEFAULT_ALLOWED, DEPTH_ROUNDS, parse_providers
+from .mcp_server import DEFAULT_ALLOWED, DEPTH_ROUNDS, inspect_run, parse_providers
 
 app = typer.Typer(
     no_args_is_help=True,
@@ -42,7 +42,9 @@ RunParticipants = Annotated[
 ]
 Store = Annotated[
     Path | None,
-    typer.Option(help="Run folder store. Default: $TRIBUNAL_HOME/runs or ~/.reasoning-tribunal."),
+    typer.Option(
+        help="Run folder store. Default: $TRIBUNAL_HOME/runs or ~/.reasoning-tribunal/runs."
+    ),
 ]
 ModeOption = Annotated[Mode, typer.Option(help="Emphasis of the examination.")]
 Depth = Annotated[
@@ -133,7 +135,11 @@ def execute(case, allowed, settings, store):
         raise typer.Exit(128 + caught[0])
     if status["status"] != "complete":
         raise TribunalError(f"{run_id} failed: {status['error']['message']}")
-    emit({"status": "complete", "run_id": run_id, "report": str(store / run_id / "report.md")})
+    checked = manager.checked(run_id)
+    if checked["verification"] != "verified":
+        raise TribunalError(f"{run_id} failed verification: {checked['error']}")
+    done = {"status": "complete", "run_id": run_id, "report": str(store / run_id / "report.md")}
+    emit(done | checked)
 
 
 def text_of(path):
@@ -252,7 +258,7 @@ def status(run_id: Annotated[str | None, typer.Argument()] = None, store: Store 
 
     def action():
         manager = JobManager(store_path(store), frozenset())
-        emit(manager.status(run_id) if run_id else {"recent_runs": manager.recent(20)})
+        emit(inspect_run(manager, run_id) if run_id else {"recent_runs": manager.recent(20)})
 
     guard(action)
 
