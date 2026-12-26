@@ -95,22 +95,12 @@ def safe_source(base: Path, relative: str) -> Path:
     return path
 
 
-def load_packet(path: Path) -> tuple[Packet, dict[str, bytes], list[dict]]:
-    if path.is_dir():
-        candidates = [
-            p
-            for name in ("packet.yaml", "packet.yml", "packet.json", "packet.md")
-            if (p := path / name).exists()
-        ]
-        if len(candidates) != 1:
-            raise TribunalError("Input directory must contain exactly one packet file")
-        path = candidates[0]
-    raw = read_bounded(path)
+def parse_packet(name: str, raw: bytes) -> Packet:
     try:
         text = raw.decode("utf-8")
     except UnicodeDecodeError as exc:
         raise TribunalError("Packet must be UTF-8") from exc
-    suffix = path.suffix.lower()
+    suffix = Path(name).suffix.lower()
     if suffix == ".md":
         lines = text.splitlines(keepends=True)
         if not lines or lines[0].strip() != "---":
@@ -123,7 +113,21 @@ def load_packet(path: Path) -> tuple[Packet, dict[str, bytes], list[dict]]:
         data = structured(text, suffix)
     else:
         raise TribunalError("Expected Markdown, JSON or YAML")
-    packet = Packet.model_validate(data)
+    return Packet.model_validate(data)
+
+
+def load_packet(path: Path) -> tuple[Packet, dict[str, bytes], list[dict]]:
+    if path.is_dir():
+        candidates = [
+            p
+            for name in ("packet.yaml", "packet.yml", "packet.json", "packet.md")
+            if (p := path / name).exists()
+        ]
+        if len(candidates) != 1:
+            raise TribunalError("Input directory must contain exactly one packet file")
+        path = candidates[0]
+    raw = read_bounded(path)
+    packet = parse_packet(path.name, raw)
     files = {path.name: raw}
     source_records = []
     reserved = {path.name}

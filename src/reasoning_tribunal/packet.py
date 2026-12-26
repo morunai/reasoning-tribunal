@@ -1,12 +1,13 @@
 """Turn a 0.1 evidence packet into a Case. All packet checks run first (evidence.py)."""
 
 import re
+import tempfile
 from pathlib import Path
 
-from pydantic import ValidationError
+from pydantic import Field, ValidationError
 
 from .contracts import RESERVED_IDS, Case, Document, Ledger, LedgerItem, Quantity
-from .evidence import TribunalError, excerpt_numbers, load_packet
+from .evidence import TribunalError, digest, excerpt_numbers, load_packet, parse_packet, safe_source
 from .quoting import Source, normalize
 
 # A packet's assumptions stay assumptions: they can never ground an inference.
@@ -16,6 +17,16 @@ KINDS = {
     "preference": "stated_value",
     "constraint": "constraint",
 }
+# These are the packet author's own classification, so they are quoted from the packet notes, not
+# from the document they were found in.
+FROM_THE_AUTHOR = frozenset({"unknown", "preference", "constraint"})
+
+
+class PacketCase(Case):
+    """A Case that remembers the packet it came from, so that a run can keep it."""
+
+    packet_name: str = Field(exclude=True)
+    packet_bytes: bytes = Field(exclude=True, repr=False)
 
 
 def _document_names(sources) -> dict[str, str]:
@@ -43,8 +54,8 @@ def _notes(packet, names) -> str:
             f"- {names[source.id]}: {source.description}"
             + (f" (derived from {parents}; not independent)" if parents else "")
         )
-    if bare := [e for e in packet.evidence if not e.locators]:
-        lines.append("Statements supplied without a source:")
+    if bare := [e for e in packet.evidence if not e.locators or e.kind in FROM_THE_AUTHOR]:
+        lines.append("Statements by the author of the packet:")
         lines += [f"- {e.id}: {e.statement}" for e in bare]
     return "\n".join(lines)
 
@@ -73,6 +84,24 @@ def load_case(path: Path) -> Case:
         raise TribunalError(f"The packet does not fit the inquiry input ({where})") from exc
 
 
+def check_packet(name: str, raw: bytes, case: Case):
+    """Repeat the conversion from the kept packet and documents, and compare."""
+    packet = parse_packet(name, raw)
+    names, texts = _document_names(packet.sources), {d.name: d.text for d in case.documents}
+    with tempfile.TemporaryDirectory() as temporary:
+        base = Path(temporary)
+        for source in packet.sources:
+            path = safe_source(base, source.path)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(texts.get(names[source.id], "").encode())
+        original = base / (digest(raw) + Path(name).suffix)
+        original.write_bytes(raw)
+        again = load_case(original)
+    # The mode is the caller's choice, not the packet's.
+    if again.model_dump(exclude={"mode"}) != case.model_dump(exclude={"mode"}):
+        raise TribunalError("The case is not what its packet converts to")
+
+
 def _convert(packet, files) -> Case:
     names = _document_names(packet.sources)
     texts = {source.id: files[source.path].decode("utf-8") for source in packet.sources}
@@ -87,6 +116,8 @@ def _convert(packet, files) -> Case:
     items, quantities = [], []
     for number, evidence in enumerate(packet.evidence, 1):
         quotes = [_excerpt(locator, texts) for locator in evidence.locators]
+        if evidence.kind in FROM_THE_AUTHOR:
+            quotes = []
         kind = KINDS.get(evidence.kind) or (
             # Without a source it is somebody's say-so, not a reported event.
             "document_statement" if quotes else "stated_belief"
@@ -122,7 +153,9 @@ def _convert(packet, files) -> Case:
                 )
             )
     options = [f"- {a.id}: {a.description}" for a in packet.alternatives]
-    return Case(
+    return PacketCase(
+        packet_name="packet" + Path(packet_name).suffix.lower(),
+        packet_bytes=raw,
         question="\n".join([packet.question, "", "Alternatives the user listed:", *options]),
         context=_notes(packet, names),
         documents=documents,

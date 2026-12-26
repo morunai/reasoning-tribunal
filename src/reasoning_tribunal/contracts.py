@@ -377,7 +377,7 @@ class Settings(StrictModel):
     call_timeout_seconds: float = Field(default=600, ge=1, le=3600)
     run_deadline_seconds: float = Field(default=3600, ge=1, le=6 * 3600)
     # One repair = the same participant is shown the validation error and asked again.
-    max_repairs: int = Field(default=1, ge=0, le=2)
+    max_repairs: int = Field(default=2, ge=0, le=2)
     # Retries of a call that produced no usable response at all (timeout, transport).
     transport_retries: int = Field(default=1, ge=0, le=2)
     parallel: bool = True
