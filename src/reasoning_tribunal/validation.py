@@ -27,7 +27,7 @@ from .contracts import (
     Synthesis,
 )
 from .evidence import TribunalError, canonical, structured
-from .quoting import SENTENCE, Sources, letters, normalize, numbers, strangers, substantial
+from .quoting import Sources, letters, normalize, numbers, strangers, substantial
 
 MAX_PROBLEMS = 20
 
@@ -79,6 +79,10 @@ STANDING = frozenset({"open", "unanswered", "defended", "qualified", UNEXAMINED,
 ASSERTED = EVIDENCE_STATUSES | {"inference"}
 
 
+# Whose words an evidence status claims to quote: a document's (True) or the user's (False).
+ORIGIN = {"documented": True, "user_reported": False}
+
+
 def weakest(levels) -> str | None:
     return max(levels, key=FLOOR_ORDER.index, default=None)
 
@@ -92,6 +96,8 @@ class Member:
     answer: Answer | None
     inconclusive_reason: str | None
     retracted: frozenset[str] = frozenset()
+    # (statement ID or "answer", its words) for every version that was replaced or taken back.
+    past: frozenset[tuple[str, str]] = frozenset()
 
     @classmethod
     def of(cls, value: Assessment):
@@ -99,9 +105,16 @@ class Member:
             value, {s.id: s for s in value.statements}, value.answer, value.inconclusive_reason
         )
 
+    def words(self, name: str) -> str | None:
+        if name == "answer":
+            return letters(self.answer.text) if self.answer else None
+        return letters(self.statements[name].text) if name in self.statements else None
+
     def after(self, value: Rebuttal):
+        changed = {s.id for s in value.revised_statements} | set(value.retracted) | {"answer"}
         return replace(
             self,
+            past=self.past | {(name, words) for name in changed if (words := self.words(name))},
             statements={**self.statements, **{s.id: s for s in value.revised_statements}},
             retracted=self.retracted | set(value.retracted),
             answer=value.answer,
@@ -119,6 +132,7 @@ class Entry:
     challenge: object
     action: str | None = None
     reply: str | None = None
+    words: str | None = None  # what the target said when it was challenged
     hedged: bool = False  # the revision turned an assertion into a hedge
 
     @property
@@ -173,7 +187,11 @@ class Record:
 
     def with_review(self, pid: str, number: int, value: Review):
         prefix = f"{pid}.r{number}."
-        entries = {prefix + c.id: Entry(prefix + c.id, pid, number, c) for c in value.challenges}
+        entries = {}
+        for item in value.challenges:
+            owner, _, name = item.target.rpartition(".")
+            words = self.members[owner].words(name) if owner in self.members else None
+            entries[prefix + item.id] = Entry(prefix + item.id, pid, number, item, words=words)
         return self._with(entries={**self.entries, **entries})
 
     def with_rebuttal(self, pid: str, value: Rebuttal):
@@ -275,29 +293,44 @@ class Record:
         return self.is_retracted(target)
 
     def heirs(self, target: str) -> list[str]:
-        """Live statements that repeat, word for word, one the same participant took back."""
-        if not self.is_retracted(target):
+        """Where words that a participant took back live on in that participant's position."""
+        if not self.gone(target):
             return []
         pid, name = target.split(".")
         member = self.members[pid]
-        versions = [member.statements[name]]
-        versions += [s for s in member.initial.statements if s.id == name]
-        taken_back = {letters(s.text) for s in versions}
+        return self._holders(pid, {words for past, words in member.past if past == name})
+
+    def _holders(self, pid: str, words: set) -> list[str]:
+        member = self.members[pid]
+        names = [name for name in member.statements if name not in member.retracted]
+        return [f"{pid}.{n}" for n in [*names, "answer"] if member.words(n) in words]
+
+    def moved_to(self, entry: Entry) -> list[str]:
+        """Other places where a claim lives on although its challenge was met by conceding it."""
+        if self.gone(entry.target):
+            return self.heirs(entry.target)
+        if not entry.hedged:
+            return []
+        # The challenged statement was hedged. The same words asserted elsewhere were not.
+        pid = entry.target.split(".")[0]
         return [
-            f"{pid}.{s.id}"
-            for s in member.statements.values()
-            if s.id not in member.retracted and letters(s.text) in taken_back
+            ref
+            for ref in self._holders(pid, {entry.words})
+            if ref != entry.target
+            and (ref.endswith(".answer") or self.statement(ref).status in ASSERTED)
         ]
 
     def bears_on(self, entry: Entry) -> list[str]:
         """What a challenge is about now: its target, and wherever that claim has moved to."""
-        return [entry.target, *self.heirs(entry.target)]
+        return [entry.target, *self.moved_to(entry)]
 
     def resolution(self, entry: Entry) -> str:
         if any(e.target == entry.ref and e.action == "retract" for e in self.entries.values()):
             return "withdrawn"
+        if self.moved_to(entry):
+            return REINSTATED
         if self.gone(entry.target):
-            return REINSTATED if self.heirs(entry.target) else "retracted"
+            return "retracted"
         if entry.action == "retract":
             return REINSTATED  # settled by taking the target back, and the target is here again
         if entry.action == "revise":
@@ -374,10 +407,44 @@ class Record:
         return "assumption" if item.kind == "assumption" else "user_reported"
 
     def quote_level(self, quotes) -> str | None:
+        """The user's own text counts first: words it shares with a document are still the user's."""
         places = [place for quote in quotes for place in self.sources.locate(quote)]
         if not places:
             return None
-        return "documented" if any(p["document"] for p in places) else "user_reported"
+        return "documented" if all(p["document"] for p in places) else "user_reported"
+
+    def quoted(self, kind: str, ref: str) -> list[tuple[str, bool | None]]:
+        """An entry's quotes, each with whose words it is offered as (see Sources.verdict)."""
+        if kind == "ledger":
+            item = self.ledger[ref]
+            origin = {"document_statement": True, "implied_assumption": None}.get(item.kind, False)
+            return [(quote, origin) for quote in item.quotes]
+        if kind == "challenge":
+            return [(quote, None) for quote in self.entries[ref].challenge.quotes]
+        if kind in {"statement", "finding"}:
+            item = self.statement(ref) if kind == "statement" else self.findings[ref]
+            return [(quote, ORIGIN.get(item.status)) for quote in item.quotes]
+        return []
+
+    def warnings(self, nodes) -> dict:
+        """What the program noticed in anything among these entries, counted once per quote."""
+        quotes = dict.fromkeys(pair for node in nodes for pair in self.quoted(*node))
+        verdicts = [self.sources.verdict(*pair) for pair in quotes]
+        foreign = {}
+        for kind, ref in nodes:
+            text = {
+                "ledger": lambda r: self.ledger[r].text,
+                "statement": lambda r: self.statement(r).text,
+                "finding": lambda r: self.findings[r].text,
+                "answer": lambda r: self.members[r.split(".")[0]].answer.text,
+            }.get(kind)
+            if text:
+                foreign |= dict.fromkeys(strangers(text(ref), self.known_numbers()))
+        return {
+            "numbers_not_in_input": list(foreign),
+            "clipped_quotes": sum(v["clipped"] for v in verdicts),
+            "altered_quotes": sum(v["altered"] for v in verdicts),
+        }
 
     def grounded(self, nodes, quotes=()) -> bool:
         """Is there anything underneath but the models' own guesses, wishes and bare answers?
@@ -453,7 +520,7 @@ class _Check:
         for number, quote in enumerate(quotes, 1):
             places = self.record.sources.locate(quote)
             if not places:
-                self.fail(f"{where}: quote {number} {_unbound(quote)}")
+                self.fail(f"{where}: quote {number} {_unbound(quote, self.record.sources)}")
             found |= {"document" if p["document"] else "user" for p in places}
         return found
 
@@ -516,7 +583,7 @@ class _Check:
 # ---------------------------------------------------------------- per-role validation
 
 
-def _unbound(quote: str) -> str:
+def _unbound(quote: str, sources: Sources) -> str:
     """Why a quote was not accepted, so that a repair can fix the right thing."""
     if re.search(r"\.\.|…|[\[\]]", quote):
         return (
@@ -524,10 +591,10 @@ def _unbound(quote: str) -> str:
             "one contiguous passage, or use two quotes"
         )
     needle = normalize(quote)
-    if not substantial(needle) or not substantial(needle, SENTENCE):
+    if not substantial(needle) and any(needle in source.text for source in sources.items):
         return (
-            "is too short: give at least three words and six letters or digits, or one complete "
-            "sentence of the input"
+            "is too short to tell which passage is meant: give at least three words, or a complete "
+            "sentence or line of the input exactly as it stands (that may be a single word)"
         )
     return (
         "was not found in the input; copy whole words verbatim from the question, the context or a "
@@ -695,7 +762,6 @@ def check_rebuttal(record: Record, pid: str, number: int, value: Rebuttal):
     aimed = {e.ref: e for e in record.aimed_at(pid, number)}
     replies = {reply.challenge: reply for reply in value.replies}
     revised, retracted = {s.id for s in value.revised_statements}, set(value.retracted)
-    challenged = {e.target.rpartition(".")[2] for e in aimed.values()}
     check = _Check(record, pid)
     if len(replies) != len(value.replies):
         check.fail("Each challenge gets one reply")
@@ -733,15 +799,8 @@ def check_rebuttal(record: Record, pid: str, number: int, value: Rebuttal):
         if _essence(old) == _essence(item):
             check.fail(f"{item.id} is listed as revised but is unchanged")
         raised = item.status in ASSERTED and old.status not in ASSERTED
-        lowered = old.status in ASSERTED and item.status not in ASSERTED
         if raised:
             check.fail(f"{item.id}: a revision cannot turn {old.status} into {item.status}")
-        # Otherwise a challenged claim could move to an unchallenged ID and shed its challenge.
-        if item.id not in challenged and not lowered:
-            check.fail(
-                f"{item.id} was not challenged in this round; you may only weaken it to speculation, "
-                "value_judgment or unresolved, or retract it"
-            )
     check.done()
 
     trial = record.with_rebuttal(pid, value)
@@ -812,6 +871,12 @@ def trace(record: Record, value: Synthesis) -> dict:
             "floor_source": source,
             "serious_challenges": record.serious_underneath(nodes),
             "numbers": record.item_numbers(item, item.derived_from),
+            **{
+                key: value
+                for key, value in record.warnings([("finding", item.id)]).items()
+                if key != "numbers_not_in_input"
+            },
+            "underneath": record.warnings(nodes),
             "ledger": [
                 {"ref": r, "kind": record.ledger[r].kind} for k, r in nodes if k == "ledger"
             ],
@@ -834,13 +899,13 @@ def trace(record: Record, value: Synthesis) -> dict:
                     "severity": e.challenge.severity,
                     "resolution": record.resolution(e),
                     "standing": record.standing(e),
-                    "moved_to": record.heirs(e.target),
+                    "moved_to": record.moved_to(e),
                     "cited": e.ref in refs,
                 }
                 for e in record.entries.values()
                 if e.ref in refs or refs.intersection(record.bears_on(e))
             ],
-            "quotes": locations(record, item.quotes),
+            "quotes": locations(record, item.quotes, ORIGIN.get(item.status)),
         }
     answer = _answer_check(record, value)
     order = {"critical": 0, "significant": 1, "note": 2}
@@ -860,11 +925,6 @@ def trace(record: Record, value: Synthesis) -> dict:
     }
 
 
-def clipped(record: Record, quotes) -> int:
-    """How many quotes leave out part of their sentence wherever they occur."""
-    return sum(all(place["sentence"] for place in record.sources.locate(q)) for q in quotes)
-
-
 def _answer_check(record: Record, value: Synthesis) -> dict:
     """What the program can say about the answer, whether or not one was given."""
     basis = value.answer.basis if value.answer else []
@@ -872,6 +932,7 @@ def _answer_check(record: Record, value: Synthesis) -> dict:
     levels = [(record.level(*node), node[1]) for node in nodes]
     floor, source = _floor(levels) if levels else (None, None)
     text = value.answer.text if value.answer else value.inconclusive_reason
+    own, beneath = strangers(text, record.known_numbers()), record.warnings(nodes)
     return {
         "given": value.answer is not None,
         "basis": basis,
@@ -882,8 +943,11 @@ def _answer_check(record: Record, value: Synthesis) -> dict:
         "serious_challenges_in_record": [
             e.ref for e in record.entries.values() if e.serious and record.standing(e)
         ],
-        "clipped_quotes": sum(clipped(record, record.findings[ref].quotes) for ref in basis),
-        "numbers_not_in_input": strangers(text, record.known_numbers()),
+        # Over everything it rests on, so that no summary built from this can miss a warning
+        # that sits on a finding further down.
+        "numbers_not_in_input": list(dict.fromkeys([*own, *beneath.pop("numbers_not_in_input")])),
+        "numbers_in_its_own_text": own,
+        **beneath,
     }
 
 
@@ -907,5 +971,22 @@ def _floor(levels) -> tuple[str, str]:
     return floor, next(ref for level, ref in levels if level == floor)
 
 
-def locations(record: Record, quotes) -> list[dict]:
-    return [{"quote": quote, "found": record.sources.locate(quote)} for quote in quotes]
+def locations(record: Record, quotes, document: bool | None = None) -> list[dict]:
+    """Quotes for display: the source's own words at every occurrence.
+
+    What the model typed appears only where it differs from the source.
+    """
+    shown = []
+    for quote in quotes:
+        found = record.sources.locate(quote)
+        own = [p for p in found if document is None or p["document"] is document] or found
+        best = min(own, key=lambda p: (p["altered"], bool(p["sentence"])))
+        shown.append(
+            {
+                "quote": best["text"],
+                "model_wrote": quote if any(p["altered"] for p in found) else None,
+                **record.sources.verdict(quote, document),
+                "found": found,
+            }
+        )
+    return shown
