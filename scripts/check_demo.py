@@ -1,49 +1,92 @@
-"""Verify the full offline demonstration against committed, explicitly synthetic expectations."""
+"""Verify the offline demonstrations against committed, explicitly synthetic expectations."""
 
 import argparse
 import json
 import tempfile
 from pathlib import Path
 
-from reasoning_tribunal.engine import run, verify
+from reasoning_tribunal.contracts import Case, Document, ParticipantSpec, Settings
 from reasoning_tribunal.evidence import canonical
+from reasoning_tribunal.mock import MockProvider
+from reasoning_tribunal.packet import load_case
+from reasoning_tribunal.protocol import load_result, run_inquiry, verify_run
 
-ROOT = Path(__file__).resolve().parents[1]
+EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
+
+
+def mock(pid, model):
+    return ParticipantSpec(id=pid, provider="mock", model=model)
+
+
+SETTINGS = Settings(
+    participants=[mock("mock_a", "mock-for"), mock("mock_b", "mock-against")],
+    clerk=mock("clerk", "mock"),
+    synthesizer=mock("synthesizer", "mock"),
+)
+
+
+def crossroads() -> Case:
+    folder = EXAMPLES / "crossroads"
+    return Case(
+        question=(folder / "question.md").read_text(encoding="utf-8"),
+        context=(folder / "context.md").read_text(encoding="utf-8"),
+        documents=[
+            Document(name=path.name, text=path.read_text(encoding="utf-8"))
+            for path in sorted((folder / "documents").iterdir())
+        ],
+        synthetic=True,
+    )
+
+
+def examine(case: Case, store: Path) -> tuple[dict, str]:
+    folder = run_inquiry(case, SETTINGS, store, providers=lambda spec: MockProvider())
+    if verify_run(folder)["status"] != "verified":
+        raise SystemExit("The demonstration run does not verify")
+    report = (folder / "report.md").read_text(encoding="utf-8")
+    return load_result(folder), report.replace(folder.name, "run-SYNTHETIC-EXAMPLE")
+
+
+def summary(result: dict) -> dict:
+    return {
+        "synthetic": result["synthetic_input"],
+        "simulated": result["simulated"],
+        "degraded": result["degraded"],
+        "ledger_kinds": [item["kind"] for item in result["ledger"]["items"]],
+        "calculations": {
+            c["id"]: {"value": c["value"], "unit": c["unit"]} for c in result["calculations"]
+        },
+        "positions": {p["id"]: p["answer"] and p["answer"]["text"] for p in result["participants"]},
+        "findings": {
+            key: {"status": item["status"], "floor": item["floor"]}
+            for key, item in result["trace"]["findings"].items()
+        },
+        "standing_challenges": result["trace"]["standing_challenges"],
+        "answer": result["synthesis"]["answer"],
+    }
 
 
 def check(update=False):
-    example = ROOT / "examples/queue-migration"
-    with tempfile.TemporaryDirectory() as temporary:
-        folder = run(example, Path(temporary) / "runs")
-        assert verify(folder)["status"] == "verified"
-        report = json.loads((folder / "report.json").read_text())
-        expected = {
-            "synthetic": report["evidence"]["packet"]["synthetic"],
-            "mock": report["mock"],
-            "evidence_count": len(report["evidence"]["packet"]["evidence"]),
-            "calculations": {
-                c["id"]: {"value": c["value"], "unit": c["unit"]} for c in report["calculations"]
-            },
-            "fixture_choices": [
-                a["assessment"]["recommended_alternative"] for a in report["assessments"]
-            ],
-            "recommendation": report["synthesis"]["recommendation"],
+    cases = {"queue-migration": load_case(EXAMPLES / "queue-migration"), "crossroads": crossroads()}
+    for name, case in cases.items():
+        with tempfile.TemporaryDirectory() as temporary:
+            result, report = examine(case, Path(temporary) / "runs")
+        produced = {
+            "expected.json": canonical(summary(result)) + "\n",
+            "expected-report.md": report,
         }
-        normalized = (
-            (folder / "report.md").read_text().replace(folder.name, "run-SYNTHETIC-EXAMPLE")
-        )
-        # The evidence hash is stable for a fixed source packet and source bytes.
-        if update:
-            (example / "expected.json").write_text(canonical(expected) + "\n")
-            (example / "expected-report.md").write_text(normalized)
-        else:
-            assert expected == json.loads((example / "expected.json").read_text())
-            assert normalized == (example / "expected-report.md").read_text()
+        for file, content in produced.items():
+            path = EXAMPLES / name / file
+            if update:
+                path.write_text(content, encoding="utf-8")
+            elif path.read_text(encoding="utf-8") != content:
+                raise SystemExit(f"{name}/{file} differs from what the demo now produces")
+        if result["synthesis"]["answer"] is not None:
+            raise SystemExit("Scripted participants must never produce an answer")
         print(
-            f"Offline demo verified: {expected['evidence_count']} evidence entries, "
-            f"{len(expected['calculations'])} calculations, fixture choices "
-            f"{'/'.join(map(str, expected['fixture_choices']))}, "
-            f"recommendation {expected['recommendation'] or 'inconclusive'}."
+            f"{name}: offline run verified, {len(result['ledger']['items'])} ledger items, "
+            f"{len(result['calculations'])} calculations, "
+            f"{len(json.loads(produced['expected.json'])['standing_challenges'])} standing challenges, "
+            "inconclusive."
         )
 
 

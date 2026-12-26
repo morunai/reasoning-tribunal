@@ -1,4 +1,5 @@
 {
+  "answer": null,
   "calculations": {
     "K_build_annual": {
       "unit": "USD",
@@ -81,12 +82,51 @@
       "value": "144"
     }
   },
-  "evidence_count": 16,
-  "fixture_choices": [
-    "B",
-    "C"
+  "degraded": false,
+  "findings": {
+    "F1": {
+      "floor": "documented",
+      "status": "documented"
+    },
+    "F2": {
+      "floor": "speculation",
+      "status": "inference"
+    },
+    "F3": {
+      "floor": "assumption",
+      "status": "value_judgment"
+    }
+  },
+  "ledger_kinds": [
+    "document_statement",
+    "document_statement",
+    "document_statement",
+    "implied_assumption",
+    "implied_assumption",
+    "implied_assumption",
+    "implied_assumption",
+    "implied_assumption",
+    "implied_assumption",
+    "implied_assumption",
+    "open_question",
+    "stated_value",
+    "document_statement",
+    "implied_assumption",
+    "implied_assumption",
+    "constraint"
   ],
-  "mock": true,
-  "recommendation": null,
+  "positions": {
+    "mock_a": "SIMULATED: a scripted lean in favour of what the question proposes.",
+    "mock_b": "SIMULATED: a scripted lean against what the question proposes."
+  },
+  "simulated": true,
+  "standing_challenges": [
+    "mock_a.X1",
+    "mock_b.X1",
+    "mock_b.r1.X1",
+    "mock_a.X2",
+    "mock_b.X2",
+    "mock_b.r1.X2"
+  ],
   "synthetic": true
 }

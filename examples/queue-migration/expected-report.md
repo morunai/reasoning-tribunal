@@ -1,164 +1,284 @@
-# Reasoning Tribunal — decision review
+# Reasoning Tribunal
 
-**SIMULATED OFFLINE OUTPUT — not genuine independent model reasoning.**
+**SIMULATED OFFLINE OUTPUT - scripted text, not model reasoning. It says nothing about the question.**
 
-## Decision question
+Synthetic input: the case is invented.
 
-Should the fictional SaaS retain its legacy background-job system, migrate to a managed queue, or build a replacement in-house?
+Not independent: the synthesizer uses the same provider as mock\_a (mock, different or unreported model); mock\_b (mock, different or unreported model).
 
-## Alternatives
+## Question
 
-- A: Retain and maintain the legacy background-job system.
-- B: Migrate to a managed queue with invented pricing and unmeasured reliability.
-- C: Build and operate a replacement in-house; scope and delivery are uncertain.
+> Should the fictional SaaS retain its legacy background-job system, migrate to a managed queue, or build a replacement in-house?
+>
+> Alternatives the user listed:
+>
+> \- A: Retain and maintain the legacy background-job system.
+>
+> \- B: Migrate to a managed queue with invented pricing and unmeasured reliability.
+>
+> \- C: Build and operate a replacement in-house; scope and delivery are uncertain.
 
-## Evidence inventory
+## Answer
 
-Synthetic input: True
+**Inconclusive.**
 
-- E\_jobs [source\_fact]: The fictional SaaS processes 4,000,000 background jobs per month. — S1:L3-L3
-- E\_legacy\_host [source\_fact]: Legacy hosting costs 900 USD per month. — S1:L4-L4
-- E\_legacy\_hours [supplied\_claim]: Legacy operations require 18 engineer-hours per month. — S1:L5-L5
-- E\_rate [assumption]: An engineer-hour is valued at an assumed 75 USD, not an observed cash expense. — S1:L6-L6
-- E\_managed\_host [assumption]: The managed queue quote is an invented 650 USD per month. — S1:L7-L7
-- E\_managed\_hours [assumption]: Managed operations are estimated at 6 engineer-hours per month. — S1:L8-L8
-- E\_build\_host [assumption]: The proposed replacement would cost 500 USD per month to host. — S1:L9-L9
-- E\_build\_hours [assumption]: Replacement operations are estimated at 10 engineer-hours per month. — S1:L10-L10
-- E\_managed\_migration [assumption]: Migration to managed queue is estimated at 160 engineer-hours. — S1:L11-L11
-- E\_build\_effort [assumption]: In-house replacement is estimated at 600 engineer-hours. — S1:L12-L12
-- E\_reliability [unknown]: No representative load test has measured latency or delivery reliability for either replacement. — S1:L13-L13
-- E\_preferences [preference]: The fictional team values operational simplicity but also wants portable job semantics. — S1:L14-L14
-- E\_burden [supplied\_claim]: The existing system works, but its operational attention is a reported burden in this fictional memo. — S1:L15-L15
-- E\_horizon [assumption]: The planning horizon is 12 months; no discounting or inflation is modeled. — S2:L5-L5
-- E\_stress [assumption]: Synthetic stress multiplier, not a probability.
-- E\_deadline [constraint]: No hard migration deadline is imposed in this fictional case. — S2:L7-L7
+> SIMULATED: scripted text cannot support an answer, whether or not the scripts agree.
 
-Source bytes and SHA-256 fingerprints are retained in inputs/ and evidence.json.
+Written by a model. The program checked only that its numbers occur in the input.
 
-## Verified calculations
+## Findings
 
-Arithmetic is verified; input assumptions are not.
+The label is **assigned by a model**. The program checked that quotes occur in the input and that references exist, not that a finding is true or follows from its quote. The weakest thing underneath is computed.
 
-- K\_legacy\_labor: 1350 USD\*month^-1; inputs: E\_legacy\_hours \(supplied\_claim\), E\_rate \(assumption\)
-- K\_managed\_labor: 450 USD\*month^-1; inputs: E\_managed\_hours \(assumption\), E\_rate \(assumption\)
-- K\_build\_labor: 750 USD\*month^-1; inputs: E\_build\_hours \(assumption\), E\_rate \(assumption\)
-- K\_managed\_transition: 12000 USD; inputs: E\_managed\_migration \(assumption\), E\_rate \(assumption\)
-- K\_build\_transition: 45000 USD; inputs: E\_build\_effort \(assumption\), E\_rate \(assumption\)
-- K\_legacy\_annual\_hours: 216 hour; inputs: E\_horizon \(assumption\), E\_legacy\_hours \(supplied\_claim\)
-- K\_managed\_annual\_hours: 72 hour; inputs: E\_horizon \(assumption\), E\_managed\_hours \(assumption\)
-- K\_legacy\_monthly: 2250 USD\*month^-1; inputs: E\_legacy\_host \(source\_fact\), E\_legacy\_hours \(supplied\_claim\), E\_rate \(assumption\)
-- K\_managed\_monthly: 1100 USD\*month^-1; inputs: E\_managed\_host \(assumption\), E\_managed\_hours \(assumption\), E\_rate \(assumption\)
-- K\_build\_monthly: 1250 USD\*month^-1; inputs: E\_build\_host \(assumption\), E\_build\_hours \(assumption\), E\_rate \(assumption\)
-- K\_managed\_stress\_transition: 24000 USD; inputs: E\_managed\_migration \(assumption\), E\_rate \(assumption\), E\_stress \(assumption\)
-- K\_operations\_hours\_released: 144 hour; inputs: E\_horizon \(assumption\), E\_legacy\_hours \(supplied\_claim\), E\_managed\_hours \(assumption\)
-- K\_legacy\_annual: 27000 USD; inputs: E\_horizon \(assumption\), E\_legacy\_host \(source\_fact\), E\_legacy\_hours \(supplied\_claim\), E\_rate \(assumption\)
-- K\_managed\_annual: 13200 USD; inputs: E\_horizon \(assumption\), E\_managed\_host \(assumption\), E\_managed\_hours \(assumption\), E\_rate \(assumption\)
-- K\_build\_annual: 15000 USD; inputs: E\_build\_host \(assumption\), E\_build\_hours \(assumption\), E\_horizon \(assumption\), E\_rate \(assumption\)
-- K\_managed\_monthly\_saving: 1150 USD\*month^-1; inputs: E\_legacy\_host \(source\_fact\), E\_legacy\_hours \(supplied\_claim\), E\_managed\_host \(assumption\), E\_managed\_hours \(assumption\), E\_rate \(assumption\)
-- K\_managed\_first\_year: 25200 USD; inputs: E\_horizon \(assumption\), E\_managed\_host \(assumption\), E\_managed\_hours \(assumption\), E\_managed\_migration \(assumption\), E\_rate \(assumption\)
-- K\_build\_first\_year: 60000 USD; inputs: E\_build\_effort \(assumption\), E\_build\_host \(assumption\), E\_build\_hours \(assumption\), E\_horizon \(assumption\), E\_rate \(assumption\)
-- K\_managed\_stress\_year: 37200 USD; inputs: E\_horizon \(assumption\), E\_managed\_host \(assumption\), E\_managed\_hours \(assumption\), E\_managed\_migration \(assumption\), E\_rate \(assumption\), E\_stress \(assumption\)
-- K\_managed\_break\_even: 10.43478260869565217391304348 month; inputs: E\_legacy\_host \(source\_fact\), E\_legacy\_hours \(supplied\_claim\), E\_managed\_host \(assumption\), E\_managed\_hours \(assumption\), E\_managed\_migration \(assumption\), E\_rate \(assumption\)
+**F1.** SIMULATED: a passage found in the input.
 
-## Independent assessments
+- Label: **quotes a supplied document**
+- Weakest thing underneath (computed): **a quote from a supplied document (mock\_a.S1)**
+- Quote: "Every number and statement in this file is invented for demonstration; no real company is described." (sources-operations.md, line 2)
+  - Only part of: "\# SYNTHETIC operations memo Every number and statement in this file is invented for demonstration; no real company is described."
+- Standing serious challenges anywhere underneath: 0
 
-### cost
+**F2.** SIMULATED: what the scripted readings inferred.
 
-Choice: B; confidence: low.
+- Label: **inference**
+- Weakest thing underneath (computed): **speculation (mock\_b.S2)**
+- Contested. Dissent, in the synthesizer's words: SIMULATED: a scripted challenge to this still stands.
+- Standing serious challenges anywhere underneath: 3 (mock\_a.X1, mock\_b.X1, mock\_b.r1.X1)
 
-SIMULATED FIXTURE: this scripted choice demonstrates disagreement; it is not an evaluated recommendation.
+**F3.** SIMULATED: the choice depends on priorities.
 
-Supporting evidence: E\_jobs, E\_legacy\_host
+- Label: **value judgment**
+- Weakest thing underneath (computed): **only the way the question is posed**
+- Standing serious challenges anywhere underneath: 0
 
-Assumptions: E\_rate, E\_managed\_host, E\_managed\_hours, E\_build\_host, E\_build\_hours, E\_managed\_migration, E\_build\_effort, E\_horizon, E\_stress
+## Disagreements
 
-Strongest counterargument: Migration effort and future workload estimates may be wrong; retaining the existing system may be better.
+Written by the synthesizer about the participants. Not checked against what they said, and not a vote count.
 
-Material uncertainties:
+- SIMULATED: the scripted readings lean different ways. (interpretive)
+  - mock\_a: SIMULATED: a scripted lean in favour of what the question proposes.
+  - mock\_b: SIMULATED: a scripted lean against what the question proposes.
 
-- No real workload, vendor quote or load test exists in this synthetic case.
+## Standing challenges
 
-Reversal conditions:
+Selected by the program, whether or not the synthesizer mentioned them. The wording is the participants'.
 
-- A measured workload or a different control preference changes the trade-off.
+### Against your premises and framing
 
-Limitations:
+- **mock\_a.X1** against C4 (significant, hidden assumption): SIMULATED: a scripted challenge to a premise.
+- **mock\_b.X1** against C4 (significant, hidden assumption): SIMULATED: a scripted challenge to a premise.
 
-- Deterministic mock; no LLM was called.
+### Between participants
 
-### control
+- **mock\_b.r1.X1** against mock\_a.S2 (significant, status inflation - answered, not conceded): SIMULATED: a scripted objection to a statement held as inference.
 
-Choice: C; confidence: low.
+3 minor standing challenge(s) are listed in the appendix.
 
-SIMULATED FIXTURE: this scripted choice demonstrates disagreement; it is not an evaluated recommendation.
+## What each participant changed
 
-Supporting evidence: E\_jobs, E\_legacy\_host
+Computed by comparing before and after.
 
-Assumptions: E\_rate, E\_managed\_host, E\_managed\_hours, E\_build\_host, E\_build\_hours, E\_managed\_migration, E\_build\_effort, E\_horizon, E\_stress
+- **mock\_a**: nothing.
+- **mock\_b**:
+  - S2 revised (inference to speculation, round 1): SIMULATED: the inference, conceded to be a guess.
+  - S3 retracted (round 1)
 
-Strongest counterargument: Migration effort and future workload estimates may be wrong; retaining the existing system may be better.
+## Open questions
 
-Material uncertainties:
+Written by the synthesizer. The program checked only that numbers occur in the input.
 
-- No real workload, vendor quote or load test exists in this synthetic case.
+- SIMULATED: the question itself remains open.
 
-Reversal conditions:
+## What would change this
 
-- A measured workload or a different control preference changes the trade-off.
+Written by the synthesizer. The program checked only that numbers occur in the input.
 
-Limitations:
+- SIMULATED: a run with real participants.
 
-- Deterministic mock; no LLM was called.
+## Possible next steps
 
-## Agreements and disagreements
+Suggestions written by the synthesizer.
 
-Synthesizer's comparison; not a vote tally.
+- SIMULATED: run it with real participants. (from F1)
 
-- Both fixtures use the same frozen evidence and deterministic calculation results.
+---
 
-- Scripted fixture choices differ: B, C
+# Appendix
 
-## Adversarial findings
+## A1. How the input was read
 
-- [warning/shared\_bias] SIMULATED: both assessments share invented inputs; fixture agreement would not corroborate them. (target: shared; evidence: E\_jobs)
-- [warning/values] SIMULATED: cost and operational control have no agreed priority; arithmetic alone cannot select an alternative. (target: shared; evidence: none cited)
-- [info/arithmetic] SIMULATED: deterministic costs exclude unpriced incidents and engineering opportunity cost. (target: shared; evidence: none cited)
+It was supplied with the case. The classification decides what may support an inference, so check it: an interpretation listed as an event would be a mistake.
 
-Reviewer limits:
+Question as understood: Should the fictional SaaS retain its legacy background-job system, migrate to a managed queue, or build a replacement in-house?
 
-- Scripted critique, not independent adversarial reasoning.
+- **C1** (document statement) E\_jobs (source fact): The fictional SaaS processes 4,000,000 background jobs per month.
+  - Quote: "The fictional SaaS processes 4,000,000 background jobs per month." (sources-operations.md, line 3)
+- **C2** (document statement) E\_legacy\_host (source fact): Legacy hosting costs 900 USD per month.
+  - Quote: "Legacy hosting costs 900 USD per month." (sources-operations.md, line 4)
+- **C3** (document statement) E\_legacy\_hours (supplied claim): Legacy operations require 18 engineer-hours per month.
+  - Quote: "Legacy operations require 18 engineer-hours per month." (sources-operations.md, line 5)
+- **C4** (implied assumption) E\_rate (assumption): An engineer-hour is valued at an assumed 75 USD, not an observed cash expense.
+  - Quote: "An engineer-hour is valued at an assumed 75 USD, not an observed cash expense." (sources-operations.md, line 6)
+- **C5** (implied assumption) E\_managed\_host (assumption): The managed queue quote is an invented 650 USD per month.
+  - Quote: "The managed queue quote is an invented 650 USD per month." (sources-operations.md, line 7)
+- **C6** (implied assumption) E\_managed\_hours (assumption): Managed operations are estimated at 6 engineer-hours per month.
+  - Quote: "Managed operations are estimated at 6 engineer-hours per month." (sources-operations.md, line 8)
+- **C7** (implied assumption) E\_build\_host (assumption): The proposed replacement would cost 500 USD per month to host.
+  - Quote: "The proposed replacement would cost 500 USD per month to host." (sources-operations.md, line 9)
+- **C8** (implied assumption) E\_build\_hours (assumption): Replacement operations are estimated at 10 engineer-hours per month.
+  - Quote: "Replacement operations are estimated at 10 engineer-hours per month." (sources-operations.md, line 10)
+- **C9** (implied assumption) E\_managed\_migration (assumption): Migration to managed queue is estimated at 160 engineer-hours.
+  - Quote: "Migration to managed queue is estimated at 160 engineer-hours." (sources-operations.md, line 11)
+- **C10** (implied assumption) E\_build\_effort (assumption): In-house replacement is estimated at 600 engineer-hours.
+  - Quote: "In-house replacement is estimated at 600 engineer-hours." (sources-operations.md, line 12)
+- **C11** (open question) E\_reliability (unknown): No representative load test has measured latency or delivery reliability for either replacement.
+  - Quote: "No representative load test has measured latency or delivery reliability for either replacement." (sources-operations.md, line 13)
+- **C12** (stated value) E\_preferences (preference): The fictional team values operational simplicity but also wants portable job semantics.
+  - Quote: "The fictional team values operational simplicity but also wants portable job semantics." (sources-operations.md, line 14)
+- **C13** (document statement) E\_burden (supplied claim): The existing system works, but its operational attention is a reported burden in this fictional memo.
+  - Quote: "The existing system works, but its operational attention is a reported burden in this fictional memo." (sources-operations.md, line 15)
+- **C14** (implied assumption) E\_horizon (assumption): The planning horizon is 12 months; no discounting or inflation is modeled.
+  - Quote: "The planning horizon is 12 months; no discounting or inflation is modeled." (sources-review.md, line 5)
+- **C15** (implied assumption) E\_stress (assumption): Synthetic stress multiplier, not a probability.
+  - Quote: "E\_stress: Synthetic stress multiplier, not a probability." (context, line 11)
+    - Only part of: "Sources: - sources-operations.md: Synthetic operations memo - sources-review.md: Synthetic review memo Statements supplied without a source: - E\_stress: Synthetic stress multiplier, not a probability."
+- **C16** (constraint) E\_deadline (constraint): No hard migration deadline is imposed in this fictional case.
+  - Quote: "No hard migration deadline is imposed in this fictional case." (sources-review.md, line 7)
 
-## Final recommendation
+Ambiguities:
 
-Inconclusive
+- The listed alternatives may not be the only ones.
 
-SIMULATED: these scripted fixtures do not establish a justified decision. No majority-vote selection is performed.
+### Calculations
 
-## Strongest unresolved counterargument
+The arithmetic was done by a program. Its inputs are not verified.
 
-The legacy system may remain adequate; new development and vendor risks are unmeasured.
+- K\_legacy\_labor: 1350 USD\*month^-1; inputs: E\_legacy\_hours (supplied), E\_rate (assumption)
+- K\_managed\_labor: 450 USD\*month^-1; inputs: E\_managed\_hours (assumption), E\_rate (assumption)
+- K\_build\_labor: 750 USD\*month^-1; inputs: E\_build\_hours (assumption), E\_rate (assumption)
+- K\_managed\_transition: 12000 USD; inputs: E\_managed\_migration (assumption), E\_rate (assumption)
+- K\_build\_transition: 45000 USD; inputs: E\_build\_effort (assumption), E\_rate (assumption)
+- K\_legacy\_annual\_hours: 216 hour; inputs: E\_horizon (assumption), E\_legacy\_hours (supplied)
+- K\_managed\_annual\_hours: 72 hour; inputs: E\_horizon (assumption), E\_managed\_hours (assumption)
+- K\_legacy\_monthly: 2250 USD\*month^-1; inputs: E\_legacy\_host (quoted), E\_legacy\_hours (supplied), E\_rate (assumption)
+- K\_managed\_monthly: 1100 USD\*month^-1; inputs: E\_managed\_host (assumption), E\_managed\_hours (assumption), E\_rate (assumption)
+- K\_build\_monthly: 1250 USD\*month^-1; inputs: E\_build\_host (assumption), E\_build\_hours (assumption), E\_rate (assumption)
+- K\_managed\_stress\_transition: 24000 USD; inputs: E\_managed\_migration (assumption), E\_rate (assumption), E\_stress (assumption)
+- K\_operations\_hours\_released: 144 hour; inputs: E\_horizon (assumption), E\_legacy\_hours (supplied), E\_managed\_hours (assumption)
+- K\_legacy\_annual: 27000 USD; inputs: E\_horizon (assumption), E\_legacy\_host (quoted), E\_legacy\_hours (supplied), E\_rate (assumption)
+- K\_managed\_annual: 13200 USD; inputs: E\_horizon (assumption), E\_managed\_host (assumption), E\_managed\_hours (assumption), E\_rate (assumption)
+- K\_build\_annual: 15000 USD; inputs: E\_build\_host (assumption), E\_build\_hours (assumption), E\_horizon (assumption), E\_rate (assumption)
+- K\_managed\_monthly\_saving: 1150 USD\*month^-1; inputs: E\_legacy\_host (quoted), E\_legacy\_hours (supplied), E\_managed\_host (assumption), E\_managed\_hours (assumption), E\_rate (assumption)
+- K\_managed\_first\_year: 25200 USD; inputs: E\_horizon (assumption), E\_managed\_host (assumption), E\_managed\_hours (assumption), E\_managed\_migration (assumption), E\_rate (assumption)
+- K\_build\_first\_year: 60000 USD; inputs: E\_build\_effort (assumption), E\_build\_host (assumption), E\_build\_hours (assumption), E\_horizon (assumption), E\_rate (assumption)
+- K\_managed\_stress\_year: 37200 USD; inputs: E\_horizon (assumption), E\_managed\_host (assumption), E\_managed\_hours (assumption), E\_managed\_migration (assumption), E\_rate (assumption), E\_stress (assumption)
+- K\_managed\_break\_even: 10.43478260869565217391304348 month; inputs: E\_legacy\_host (quoted), E\_legacy\_hours (supplied), E\_managed\_host (assumption), E\_managed\_hours (assumption), E\_managed\_migration (assumption), E\_rate (assumption)
 
-## Reversal conditions
+## A2. Everything underneath each finding
 
-- Measure workload and incident costs; explicitly decide the value of operational control.
+Computed from the references.
 
-## Known limitations
+- **F1** cites mock\_a.S1
+  - Everything underneath: mock\_a.S1 \[documented\]
+- **F2** cites mock\_a.S2, mock\_b.S2
+  - Everything underneath: C1 \[document statement\]; C4 \[implied assumption\]; mock\_a.S2 \[inference\]; mock\_a.S1 \[documented\]; mock\_b.S2 \[speculation\]; mock\_b.S1 \[documented\]
+  - Standing challenges underneath: mock\_a.X1 against C4 (significant); mock\_b.X1 against C4 (significant); mock\_b.r1.X1 against mock\_a.S2 (significant)
+- **F3** cites mock\_a.S4
+  - Everything underneath: mock\_a.S4 \[value judgment\]; framing
+  - Standing challenges underneath: mock\_a.X2 against framing (note); mock\_b.X2 against framing (note)
 
-- All numbers and reports are synthetic.
-- Cost horizon excludes unpriced failure, onboarding, tax and contract risks.
-- A source-backed fact here means only that an invented memo contains the statement, not that it was measured.
-- No genuine model assessment or decision-quality experiment was performed.
-- Matching excerpts and hashes establish byte provenance, not external truth or neutral selection.
-- Stateless request isolation is enforced in this process; shared training, provider-side state and prompt injection remain risks.
-- The context admission check is a conservative byte heuristic, not a model-specific token guarantee.
-- Numeric-claim validation covers structured claims only; unsupported numbers or causal claims in prose need human review.
-- A synthesizer can misunderstand evidence or privilege consensus despite instructions; no objective correctness proof is provided.
-- Artifacts are access-controlled local files, not encrypted, signed or protected from their owner.
+## A3. The participants' readings
 
-## Audit metadata
+Each wrote its first reading from the same request, without seeing the others. Shown as they stand after the last round.
+
+### mock\_a
+
+- mock; model requested: mock-for; model reported: mock-for
+- Confidence it stated: low
+- Position: SIMULATED: a scripted lean in favour of what the question proposes.
+- **S1** (quotes a supplied document) SIMULATED: a passage found in the input.
+  - Quote: "Every number and statement in this file is invented for demonstration; no real company is described." (sources-operations.md, line 2)
+    - Only part of: "\# SYNTHETIC operations memo Every number and statement in this file is invented for demonstration; no real company is described."
+- **S2** (inference) SIMULATED: a scripted step from the input (for). (cites S1, C1, C4)
+- **S3** (speculation) SIMULATED: a scripted guess with nothing behind it.
+- **S4** (value judgment) SIMULATED: the choice depends on priorities. (cites framing)
+
+Other readings it took seriously:
+
+- SIMULATED: the opposite reading was not examined.
+
+### mock\_b
+
+- mock; model requested: mock-against; model reported: mock-against
+- Confidence it stated: low
+- Position: SIMULATED: a scripted lean against what the question proposes.
+- **S1** (quotes a supplied document) SIMULATED: a passage found in the input.
+  - Quote: "Every number and statement in this file is invented for demonstration; no real company is described." (sources-operations.md, line 2)
+    - Only part of: "\# SYNTHETIC operations memo Every number and statement in this file is invented for demonstration; no real company is described."
+- **S2** (speculation) SIMULATED: the inference, conceded to be a guess. (cites S1, C1, C4)
+- **S3** (speculation, retracted) SIMULATED: a scripted guess with nothing behind it.
+- **S4** (value judgment) SIMULATED: the choice depends on priorities. (cites framing)
+- Before round 1, S2 (inference): SIMULATED: a scripted step from the input (against).
+- Before round 1, S3 (speculation): SIMULATED: a scripted guess with nothing behind it.
+
+Other readings it took seriously:
+
+- SIMULATED: the opposite reading was not examined.
+
+### Blind spots the reviewers say everyone shared
+
+- SIMULATED: every scripted reading used the same input. (mock\_a, round 1)
+- SIMULATED: every scripted reading used the same input. (mock\_b, round 1)
+
+## A4. Every challenge and reply
+
+- **mock\_a.X1** against C4 (significant, hidden assumption): SIMULATED: a scripted challenge to a premise.
+  - Outcome: standing; no participant can answer it; it is for you to weigh
+- **mock\_a.X2** against framing (note, scope or framing): SIMULATED: the question may leave out options.
+  - Outcome: standing; no participant can answer it; it is for you to weigh
+- **mock\_b.X1** against C4 (significant, hidden assumption): SIMULATED: a scripted challenge to a premise.
+  - Outcome: standing; no participant can answer it; it is for you to weigh
+- **mock\_b.X2** against framing (note, scope or framing): SIMULATED: the question may leave out options.
+  - Outcome: standing; no participant can answer it; it is for you to weigh
+- **mock\_a.r1.X1** against mock\_b.S2 (significant, status inflation): SIMULATED: a scripted objection to a statement held as inference.
+  - Outcome: settled; conceded by weakening the statement
+  - Reply (revise): SIMULATED: a scripted reply (revise).
+- **mock\_a.r1.X2** against mock\_b.S3 (note, unsupported premise): SIMULATED: a scripted objection to a statement held as speculation.
+  - Outcome: settled; conceded by retraction
+  - Reply (retract): SIMULATED: a scripted reply (retract).
+- **mock\_b.r1.X1** against mock\_a.S2 (significant, status inflation): SIMULATED: a scripted objection to a statement held as inference.
+  - Outcome: standing; answered, not conceded
+  - Reply (defend): SIMULATED: a scripted reply (defend).
+- **mock\_b.r1.X2** against mock\_a.S3 (note, unsupported premise): SIMULATED: a scripted objection to a statement held as speculation.
+  - Outcome: standing; answered, not conceded
+  - Reply (defend): SIMULATED: a scripted reply (defend).
+
+## A5. Calls, and where your input went
+
+- Your input was sent nowhere. No provider outside this machine was called.
+
+7 calls, 7 attempts, 0.0 s of model time. Tokens in, cached ones included: not reported; out: not reported. Attempts that reported no usage: 7.
+
+- 001-assessment-mock\_a: accepted, 1 attempt(s), 0.0 s, model reported: mock-for
+- 002-assessment-mock\_b: accepted, 1 attempt(s), 0.0 s, model reported: mock-against
+- 003-review-mock\_a-r1: accepted, 1 attempt(s), 0.0 s, model reported: mock-for
+- 004-review-mock\_b-r1: accepted, 1 attempt(s), 0.0 s, model reported: mock-against
+- 005-rebuttal-mock\_a-r1: accepted, 1 attempt(s), 0.0 s, model reported: mock-for
+- 006-rebuttal-mock\_b-r1: accepted, 1 attempt(s), 0.0 s, model reported: mock-against
+- 007-synthesis-synthesizer: accepted, 1 attempt(s), 0.0 s, model reported: mock
+
+## A6. Limitations
+
+- Labels are assigned by models. The program checked that quotes occur in the input and that references exist, not that any statement is true or follows from its quote.
+- A quote can be verbatim and still misleading. Where a quote leaves out part of its sentence, the sentence is shown.
+- What counts as an event, a belief or an assumption in your input was decided by the clerk, which is a model unless the ledger was supplied. A wrong classification there makes everything computed from it wrong.
+- Numbers are checked when written as digits. A number that occurs in the input can still be attached to the wrong thing.
+- Requests were isolated in this process. Shared training data, provider-side state and prompt injection remain possible; agreement between participants is not confirmation.
+- The synthesizer is a fallible model. The answer, the dissents, the disagreements and the suggestions are its own prose.
+- Artifacts are access-controlled local files. They are not encrypted or signed.
+
+## A7. Audit
 
 Run ID: run-SYNTHETIC-EXAMPLE
 
-Frozen evidence SHA-256: 8ac0b239953afa0ddcccc693915985dade996903ae73d9204f8ec56d5e21fa32
-
-Full request snapshots, configuration, code fingerprint, response hashes and input hashes are retained in this run. Checksums detect changes against the retained manifest, not malicious replacement of the entire run.
+Every request, raw reply (rejected ones included), hash and event is kept in the run folder. Verification replays the protocol from them without calling a model. It detects files that do not fit together. It does not detect a rewrite of the whole folder that does fit together, and it does not prove which model, if any, wrote a reply.

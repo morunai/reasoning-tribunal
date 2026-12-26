@@ -13,8 +13,8 @@ uv run tribunal verify run-<32 hexadecimal characters>
 uv run tribunal report run-<32 hexadecimal characters>
 ```
 
-The default makes zero network requests and needs no credentials. It runs two fixed assessment fixtures, one fixed critique and one fixed inconclusive synthesis. They demonstrate orchestration and disagreement; they do not assess which architecture is best.
+The default makes zero network requests and needs no credentials. The packet is converted into an inquiry: its two memos become documents, its evidence a caller-supplied ledger, its numbers inputs to the calculation engine. Two scripted participants then read it, challenge each other and answer; a scripted synthesis stays inconclusive. This demonstrates the protocol, not which architecture is best.
 
-See `expected.json` for stable calculations, fixture choices and final status. `scripts/check_demo.py` asserts these expectations against a fresh run in a temporary directory. Real run artifacts are ignored; a normalized generated report is included as `expected-report.md`, labeled simulated throughout. Both can be regenerated with `scripts/check_demo.py --update` after intentional behavior changes.
+`expected.json` holds the stable calculations, positions and standing challenges, and `expected-report.md` the generated report with its run ID normalized. `scripts/check_demo.py` compares both with a fresh run in a temporary directory; regenerate them with `scripts/check_demo.py --update` after an intentional change.
 
 Cost scope: annual modeled operating cost includes hosting plus valued engineering attention; first-year managed/in-house totals also include transition effort. Existing payroll is not charged a second time. Unpriced incidents, taxes, switching contracts and real performance are unknown. None of these totals is a vendor benchmark.
