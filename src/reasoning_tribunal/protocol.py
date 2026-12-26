@@ -10,6 +10,7 @@ import datetime
 import json
 import os
 import platform
+import re
 import threading
 import time
 import unicodedata
@@ -32,6 +33,7 @@ from .artifacts import (
     inventory,
     load,
     manifest_of,
+    moment,
     private_dir,
     read,
     replace_file,
@@ -61,7 +63,12 @@ from .validation import Record, Rejected, known_emails, redacted
 MAX_REPLY_BYTES = 2_000_000
 # How long a provider may take to clean up after its deadline before it is abandoned.
 GRACE_SECONDS = 2.0
+# How far a duration reported by a provider may exceed what was measured here.
+MARGIN_SECONDS = 5.0
 PACKET_NAMES = ("packet.json", "packet.yaml", "packet.yml", "packet.md")
+LEFTOVER = re.compile(
+    r"calls/(?P<call>.+?)(?:-a[2-9])?\.(?:request\.json|response\.txt|meta\.json)"
+)
 # A run that stopped for one of these reasons may have stopped anywhere.
 INTERRUPTED = frozenset({"cancelled", "deadline", "internal"})
 
@@ -120,13 +127,20 @@ class _Reply:
 class _Live:
     replaying = False
 
-    def __init__(self, folder: Path, settings: Settings, providers, cancel: threading.Event):
+    def __init__(self, folder: Path, settings: Settings, providers, cancel, begun):
         self.folder, self.settings, self.providers = folder, settings, providers
         self.cancel = cancel
         self.deadline = time.monotonic() + settings.run_deadline_seconds
         self.held: dict[str, bytes] | None = None
         self.calls: dict[str, dict] = {}
         self.lock = threading.Lock()
+        self.latest = begun
+
+    def now(self) -> datetime.datetime:
+        """The time of day, never earlier than before: clocks are set back, runs do not go back."""
+        with self.lock:
+            self.latest = max(self.latest, datetime.datetime.now(datetime.UTC))
+            return self.latest
 
     def put(self, name: str, data: bytes):
         with self.lock:
@@ -169,7 +183,7 @@ class _Live:
         return self.stopped() is None
 
     def ask(self, name: str, spec: ParticipantSpec, request: Request) -> _Reply:
-        started_at = datetime.datetime.now(datetime.UTC).isoformat()
+        started_at = self.now().isoformat()
         start = time.monotonic()
         text, failure, done = None, None, None
         try:
@@ -196,8 +210,9 @@ class _Live:
         # Metadata is decoration. Whatever a provider puts there, a good reply stays good.
         reported = getattr(done, "reported_model", None)
         seconds = getattr(done, "seconds", None)
-        if not _plain_number(seconds) or seconds < 0:
-            seconds = time.monotonic() - start
+        measured = time.monotonic() - start
+        if not _plain_number(seconds) or not 0 <= seconds <= measured + MARGIN_SECONDS:
+            seconds = measured
         facts = {
             "started_at": started_at,
             "reported_model": (_clean(reported, 200) or None) if type(reported) is str else None,
@@ -255,8 +270,8 @@ class _Live:
 class _Replay:
     replaying = True
 
-    def __init__(self, folder: Path, terminal: str | None = None, interrupted: bool = False):
-        self.folder, self.seen = folder, set()
+    def __init__(self, folder: Path, manifest: dict, terminal: str | None, interrupted: bool):
+        self.folder, self.manifest, self.seen = folder, manifest, set()
         self.terminal, self.interrupted = terminal, interrupted
 
     def _read(self, name: str) -> bytes:
@@ -299,6 +314,13 @@ class _Replay:
         facts = {k: meta[k] for k in ("started_at", "reported_model", "usage", "seconds")}
         # The parser reads fractions as Decimal; these were written as plain JSON numbers.
         facts["seconds"] = float(facts["seconds"])
+        begun, ended = (moment(self.manifest[key]) for key in ("started_at", "finished_at"))
+        longest = float(self.manifest["wall_seconds"]) + MARGIN_SECONDS
+        if (
+            not begun <= moment(facts["started_at"]) <= ended
+            or not 0 <= facts["seconds"] <= longest
+        ):
+            raise TribunalError(f"Call {name} did not take place within the run it belongs to")
         if facts["usage"]:
             facts["usage"] = {
                 k: v if isinstance(v, int) else float(v) for k, v in facts["usage"].items()
@@ -336,6 +358,7 @@ class _Inquiry:
         self.events = self.sequence = 0
         self.stage = "freeze"
         self.outcomes: list[_Outcome] = []
+        self.planned: set[str] = set()
         self.failures: list[dict] = []
         self.changes: list[dict] = []
         self.blind_spots: list[dict] = []
@@ -343,10 +366,10 @@ class _Inquiry:
     # ------------------------------------------------------------ plumbing
 
     def event(self, stage: str, status: str, **detail):
-        self.stage = stage
         self.events += 1
         record = {"sequence": self.events, "stage": stage, "status": status, **detail}
         self.port.put(f"events/{self.events:03}.json", encode(record))
+        self.stage = stage
 
     def save(self, name: str, value):
         self.port.put(name, encode(value))
@@ -355,6 +378,7 @@ class _Inquiry:
         # Numbered here, in participant order, so arrival order leaves no trace.
         self.sequence += 1
         name = f"{self.sequence:03}-{role}-{spec.id}" + (f"-r{round_}" if round_ else "")
+        self.planned.add(name)
         return _Job(name, role, spec, request, check, round_)
 
     def batch(self, stage: str, jobs: list[_Job], round_: int | None = None) -> list[_Outcome]:
@@ -376,6 +400,8 @@ class _Inquiry:
                 except BaseException:
                     self.port.cancel.set()  # do not leave the other calls running
                     raise
+        elif self.port.replaying:
+            outcomes = self.replay_calls(jobs)
         else:
             outcomes = [self.call(job) for job in jobs]
         self.outcomes += outcomes
@@ -387,6 +413,18 @@ class _Inquiry:
         stop = self.port.stopped()
         if stop and (stop.kind == "cancelled" or any(o.failure for o in outcomes)):
             raise stop
+        return outcomes
+
+    def replay_calls(self, jobs: list[_Job]) -> list[_Outcome]:
+        """Follow every call as far as it got, also when an earlier one was cut short."""
+        outcomes, ended = [], None
+        for job in jobs:
+            try:
+                outcomes.append(self.call(job))
+            except _Exhausted as exc:
+                ended = exc
+        if ended:
+            raise ended
         return outcomes
 
     def already_sent(self, stage: str) -> str:
@@ -492,7 +530,13 @@ class _Inquiry:
         self.save("settings.json", settings.model_dump(mode="json"))
         record = _record(case)
         self.save("calculations.json", record.calculations)
-        self.event("freeze", "complete", case_sha256=digest(encode(case.model_dump(mode="json"))))
+        self.event(
+            "freeze",
+            "complete",
+            case_sha256=digest(encode(case.model_dump(mode="json"))),
+            # Says that there was a packet, so that it cannot quietly go missing.
+            packet_sha256=digest(self.packet[1]) if self.packet else None,
+        )
 
         ledger = self.read_ledger(record)
         record = record.with_ledger(ledger)
@@ -739,13 +783,11 @@ def run_inquiry(
         "code_fingerprint": code_fingerprint(),
     }
     write_new(folder / "run.json", encode(started))
-    port = _Live(folder, settings, providers, cancel)
+    port = _Live(folder, settings, providers, cancel, begun)
     inquiry = _Inquiry(case, settings, run_id, port, packet)
 
     def close(status: str, failure: dict | None):
         (folder / PROGRESS).unlink(missing_ok=True)
-        # The clock may have been set back in the meantime.
-        finished = max(begun, datetime.datetime.now(datetime.UTC))
         manifest = {
             **started,
             "status": status,
@@ -753,7 +795,7 @@ def run_inquiry(
             "simulated": inquiry.simulated,
             "failures": inquiry.failures,
             "dropped": [f["participant"] for f in inquiry.failures if f["stage"] == "assess"],
-            "finished_at": finished.isoformat(),
+            "finished_at": port.now().isoformat(),
             "wall_seconds": round(time.monotonic() - start, 3),
             "artifacts": inventory(folder),
         }
@@ -827,7 +869,7 @@ def _verify(folder: Path, manifest: dict) -> dict:
         check_packet(*packet, case)
     failed = manifest["status"] == "failed"
     interrupted = failed and manifest["failure"]["kind"] in INTERRUPTED
-    port = _Replay(folder, last if failed else None, interrupted)
+    port = _Replay(folder, manifest, last if failed else None, interrupted)
     port.seen.add("run.json")
     inquiry = _Inquiry(case, settings, manifest["run_id"], port, packet)
     if manifest["simulated"] != inquiry.simulated:
@@ -909,13 +951,17 @@ def _replay_failed(inquiry: _Inquiry, manifest: dict, last: str):
         known = inquiry.failures[: len(manifest["failures"])]
     else:
         known = inquiry.failures
-        if ended != failure:
+        if ended is None or ended != failure:
             raise TribunalError("The recorded failure is not what the stored replies lead to")
     if known != manifest["failures"]:
         raise TribunalError("The manifest does not match the run")
+    if inquiry.stage != failure["stage"]:
+        raise TribunalError("The run did not stop in the stage its failure names")
     for name in manifest["artifacts"].keys() - inquiry.port.seen - {last}:
-        # Calls of the interrupted stage are kept as they are; they are no part of any record.
-        if not name.startswith("calls/"):
+        # A call that was cut short may leave a file that replay did not get to. It is no part of any
+        # record, but it has to belong to a call the protocol planned.
+        match = LEFTOVER.fullmatch(name)
+        if not match or match["call"] not in inquiry.planned:
             raise TribunalError(f"Artifact the protocol does not produce: {name}")
 
 

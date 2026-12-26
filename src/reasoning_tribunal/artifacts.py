@@ -70,6 +70,14 @@ class Manifest(RunInfo):
         return self
 
 
+def moment(value) -> datetime.datetime:
+    """A timestamp with a zone, or a ValueError."""
+    parsed = datetime.datetime.fromisoformat(value)
+    if parsed.tzinfo is None:
+        raise ValueError("A timestamp needs a zone")
+    return parsed
+
+
 def checked_manifest(folder: Path) -> dict:
     """The manifest and run.json, in exactly their shapes and in agreement with each other."""
     try:
@@ -82,7 +90,8 @@ def checked_manifest(folder: Path) -> dict:
         unknown = error["type"] == "extra_forbidden"  # then the name is not ours to repeat
         where = "unknown key" if unknown else str((error["loc"] or ("contents",))[0])
         raise TribunalError(f"{exc.title}: the audit metadata is malformed ({where})") from None
-    manifest = load(folder / MANIFEST)  # also rejects duplicate keys
+    manifest = load(folder / MANIFEST)  # unlike the shapes above, this rejects duplicate keys
+    load(folder / "run.json")
     if any(manifest[key] != value for key, value in started.model_dump().items()):
         raise TribunalError("The manifest does not match run.json")
     if manifest["run_id"] != folder.resolve().name:

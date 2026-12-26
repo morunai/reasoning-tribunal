@@ -33,7 +33,9 @@ shared. Choose the weaker status when in doubt.
 
 QUOTES must be copied verbatim from the question, the context or a document, never from the ledger or
 from another participant: whole words, one contiguous passage, no ellipses, no inserted words, no
-paraphrase. Give at least three words, or one complete sentence if the input has a shorter one. Do not
+paraphrase. Copy capitals and punctuation exactly: "5 mW" is not "5 MW", and a question without its
+question mark becomes a claim. The reader is shown the source's own words, and every difference from
+them. Give at least three words, or a complete sentence or line if the input has a shorter one. Do not
 cut a quote so that a negation or a condition disappears; the text around it is shown to the reader.
 
 NUMBERS. The program lists every number you write in digits that does not occur in the input, in public,
@@ -129,9 +131,9 @@ What this does to the record:
   a replacement that moves the statement from asserted to hedged. Any other rewording is recorded,
   but the challenge stays open.
 - A replacement may not move a statement from hedged to asserted.
-- You may revise a statement that is challenged in this round. Any other statement of yours may only be
-  moved from asserted to hedged, or retracted.
-- A retracted claim that comes back, under another ID or as an answer, brings its challenge back.
+- You may also correct a statement nobody challenged.
+- A claim you took back or hedged that lives on in the same words, in another statement or in your
+  answer, brings its challenge back.
 - Changes of case, spacing or punctuation do not count as a revision.
 In the basis of your statements and of your answer cite ONLY your own material: ledger items,
 calculations, framing and your own statements, written as S2. Never cite another participant's
