@@ -19,7 +19,8 @@ _TYPOGRAPHY = str.maketrans(
         **dict.fromkeys("‐‑‒–—―−", "-"),
     }
 )
-MIN_WORDS, MIN_CHARACTERS = 3, 6
+# What a fragment needs to identify a passage, and what a complete sentence needs ("Tôi sợ.").
+FRAGMENT, SENTENCE = (3, 6), (2, 4)
 
 
 def _holds_digits(char: str) -> bool:
@@ -68,10 +69,10 @@ def _spaced(char: str) -> bool:
     return ord(char) < 0x0E00 or 0x1E00 <= ord(char) <= 0x1FFF
 
 
-def substantial(needle: str) -> bool:
-    """Enough real content to identify a passage: not dashes, not "on Friday."."""
+def substantial(needle: str, minimum: tuple[int, int] = FRAGMENT) -> bool:
+    """Enough words, and letters or digits, to identify a passage: not dashes, not "on Friday."."""
     words = sum(1 if all(map(_spaced, word)) else len(word) for word in re.findall(r"\w+", needle))
-    return words >= MIN_WORDS and sum(map(str.isalnum, needle)) >= MIN_CHARACTERS
+    return words >= minimum[0] and sum(map(str.isalnum, needle)) >= minimum[1]
 
 
 def _splits_token(text: str, cut: int) -> bool:
@@ -103,19 +104,37 @@ _NUMBER = re.compile(
     rf"|\b(?P<tens>{'|'.join(_TENS)})[- ](?P<unit>{'|'.join(_ONES[1:10])})\b"
     r"|\b(?P<vtens>hai|ba|bốn|năm|sáu|bảy|bẩy|tám|chín) mươi(?: (?P<vunit>mốt|một|hai|ba|bốn|tư|lăm|sáu|bảy|tám|chín))?\b"
     r"|\bmười (?P<vteen>một|hai|ba|bốn|lăm|sáu|bảy|tám|chín)\b"
-    rf"|\b(?P<word>{'|'.join([*_ENGLISH, *_VIET])})\b"
+    rf"|\b(?P<word>{'|'.join([*_ENGLISH, *(w for w in _VIET if w != 'năm')])})\b"
+    # "năm" usually means "year"; it is five only in front of something counted.
+    r"|\b(?P<five>năm)(?= ?%| (?:phần trăm|trăm|nghìn|ngàn|triệu|tỷ|tỉ|năm|tháng|tuần|ngày|giờ|tiếng|phút"
+    r"|giây|người|đứa|lần|cái|con|chiếc|đồng|căn|cuốn|câu|bước|điểm|lý do)\b)"
 )
 _PERCENT = re.compile(r" ?(?:%|(?:percent|percentage|per cent|phần trăm|pct)\b)")
 _SCALES = {
     "hundred": 100, "trăm": 100,
-    "thousand": 10**3, "k": 10**3, "nghìn": 10**3, "ngàn": 10**3,
+    "thousand": 10**3, "nghìn": 10**3, "ngàn": 10**3,
     "million": 10**6, "mn": 10**6, "triệu": 10**6, "tr": 10**6,
     "billion": 10**9, "bn": 10**9, "tỷ": 10**9, "tỉ": 10**9,
     "trillion": 10**12,
 }  # fmt: skip
 _CJK_SCALES = {"千": 10**3, "万": 10**4, "萬": 10**4, "亿": 10**8, "億": 10**8}
-_SCALE = re.compile(rf" ?(?:(?P<word>{'|'.join(_SCALES)})s?\b|(?P<cjk>[{''.join(_CJK_SCALES)}]))")
+_SCALE = re.compile(
+    rf"(?P<k>k)\b| ?(?:(?P<word>{'|'.join(_SCALES)})s?\b|(?P<cjk>[{''.join(_CJK_SCALES)}]))"
+)
 _LETTER = re.compile(r"(?P<letter>[mb])\b")  # "5m": five million, or five metres
+
+
+# "USD500" is an amount. Any other digits glued to preceding letters belong to a name: IPv6, k8s.
+_AMOUNT = re.compile(r"(?<![^\W_])(?:usd|eur|gbp|vnd|jpy|cny|aud|cad|chf|sgd|rs|us)$")
+# Names joined by a hyphen or slash, recognizable by their capitals: GPT-4, HTTP/2, COVID-19.
+_NAME = re.compile(r"[\"'(\[]*(?=[^\W\d_]*[A-Z][^\W\d_]*[A-Z])[^\W\d_]+[-/]\d[\w.]*[\"')\].,;:!?]*")
+
+
+def _in_a_name(text: str, start: int, end: int) -> bool:
+    before = text[max(0, start - 5) : start]
+    if not before or not (before[-1].isalpha() or before[-1] == "_"):
+        return False
+    return not _AMOUNT.search(before) and not _PERCENT.match(text, end)
 
 
 def _readings(literal: str) -> set:
@@ -159,20 +178,20 @@ def _values(match: re.Match) -> set:
         }
     if found["vteen"]:
         return {Decimal(10 + (extra | _VIET)[found["vteen"]])}
-    word = found["word"]
+    word = found["word"] or found["five"]
     return {Decimal((_ENGLISH | _VIET)[word])}
 
 
 def scan_numbers(text: str) -> list[tuple[int, int, frozenset, bool]]:
     """(start, end, readings, written in digits) for each number in NORMALIZED text.
 
-    A reading is (value, tag). "5%" and "5 million" are not readings of a bare 5.
+    Digits that are part of a name are left out. A reading is (value, tag). "5%" and "5 million" are not readings of a bare 5.
     """
     result, position = [], 0
     while match := _NUMBER.search(text, position):
         values, end, tags = _values(match), match.end(), [""]
         while scale := _SCALE.match(text, end):
-            factor = _SCALES.get(scale["word"]) or _CJK_SCALES[scale["cjk"]]
+            factor = 1000 if scale["k"] else _SCALES.get(scale["word"]) or _CJK_SCALES[scale["cjk"]]
             values = {v * factor if isinstance(v, Decimal) else f"{v}*{factor}" for v in values}
             end = scale.end()
         readings = set()
@@ -185,19 +204,39 @@ def scan_numbers(text: str) -> list[tuple[int, int, frozenset, bool]]:
             end, tags = percent.end(), ["%"]
         readings |= {(value, tag) for value in values for tag in tags}
         digits = bool(match["digits"] or match["alone"])
-        result.append((match.start(), end, frozenset(readings), digits))
         position = end
+        if match["digits"] and _in_a_name(text, match.start(), match.end()):
+            continue
+        result.append((match.start(), end, frozenset(readings), digits))
     return result
 
 
 def numbers(text: str) -> set:
     """Every reading of every number in a text, including small numbers written as words."""
-    return {r for _, _, readings, _ in scan_numbers(normalize(text)) for r in readings}
+    return {r for _, _, readings, _ in Source("", False, text).numbers for r in readings}
+
+
+def strangers(text: str, known: set) -> list[str]:
+    """Numbers written in digits that are not among the known readings, as they are written."""
+    source = Source("", False, text)
+    return list(
+        dict.fromkeys(
+            source.text[start:end].replace("^", " ").strip()
+            for start, end, readings, digits in source.numbers
+            if digits and not readings & known
+        )
+    )
 
 
 # ---------------------------------------------------------------- sources
 
-_SENTENCE_END = re.compile(r"""[.!?。！？…]["'”’»)\]]*$""")
+_SENTENCE_END = re.compile(r"""[.!?。！？]["'”’»)\]]*$""")
+_NOT_AN_END = re.compile(
+    r"""(?:\.\.|…)["'”’»)\]]*$"""  # an ellipsis
+    r"""|^["'“‘(\[]*(?:[^\W\d_]|dr|mr|mrs|ms|prof|st|jr|sr|vs|etc|cf|no|fig|sec|approx|ths|ts|gs|bs|tp"""
+    r"""|e\.g|i\.e|a\.m|p\.m|u\.s)\.$""",
+    re.IGNORECASE,
+)
 _CONTEXT_WORDS = 40
 _CONTEXT_CHARACTERS = 600
 
@@ -208,6 +247,7 @@ class Source:
     def __init__(self, name: str, is_document: bool, text: str):
         self.name, self.is_document = name, is_document
         self.starts, self.words, self.lines, parts, offset = [], [], [], [], 0
+        names = []
         for number, line in enumerate(text.split("\n"), 1):
             for word in line.split():
                 if part := normalize(word):
@@ -215,18 +255,48 @@ class Source:
                     self.words.append(word)
                     self.lines.append(number)
                     parts.append(part)
+                    if _NAME.fullmatch(word):
+                        names.append(range(offset, offset + len(part)))
                     offset += len(part) + 1
         self.text = " ".join(parts)
-        self.numbers = scan_numbers(self.text)
+        named = {at for span in names for at in span}
+        self.numbers = [n for n in scan_numbers(self.text) if n[0] not in named]
 
     def spans(self, needle: str) -> list[tuple[int, int]]:
-        found, start = [], self.text.find(needle) if substantial(needle) else -1
+        if not substantial(needle, SENTENCE):
+            return []
+        found, start, enough = [], self.text.find(needle), substantial(needle)
         while start >= 0:
             end = start + len(needle)
-            if not _splits_token(self.text, start) and not _splits_token(self.text, end):
+            whole = not _splits_token(self.text, start) and not _splits_token(self.text, end)
+            if whole and (enough or self._is_sentence(start, end)):
                 found.append((start, end))
             start = self.text.find(needle, start + 1)
         return found
+
+    def _words(self, span) -> tuple[int, int]:
+        return bisect_right(self.starts, span[0]) - 1, bisect_right(self.starts, span[1] - 1) - 1
+
+    def _is_sentence(self, start: int, end: int) -> bool:
+        first, last = self._words((start, end))
+        stop = self.starts[last] + len(normalize(self.words[last]))
+        return (
+            start == self.starts[first]
+            and (first == 0 or self._ends(first - 1))
+            and self._ends(last)
+            and not any(char.isalnum() for char in self.text[end:stop])
+        )
+
+    def _ends(self, i: int) -> bool:
+        """Does word i end a sentence? Before a blank line and at the end of the text it does."""
+        if i + 1 >= len(self.words) or self.lines[i + 1] > self.lines[i] + 1:
+            return True
+        if not _SENTENCE_END.search(self.words[i]) or _NOT_AN_END.search(self.words[i]):
+            return False
+        following = next((c for c in self.words[i + 1] if c.isalnum()), "")
+        return self.lines[i + 1] > self.lines[i] or (
+            following.isalpha() and not following.islower()
+        )
 
     def numbers_in(self, span) -> set:
         """Numbers that lie wholly inside a passage: "about 5" does not cover "5 million"."""
@@ -238,24 +308,29 @@ class Source:
         }
 
     def place(self, span: tuple[int, int]) -> dict:
-        first = bisect_right(self.starts, span[0]) - 1
-        last = bisect_right(self.starts, span[1] - 1) - 1
+        first, last = self._words(span)
         return {
             "source": self.name,
             "document": self.is_document,
             "first_line": self.lines[first],
             "last_line": self.lines[last],
             "sentence": self._sentence(first, last, span),
+            "before": self._before(first),
         }
+
+    def _before(self, first: int) -> str | None:
+        """The end of the previous line, when the quote opens a paragraph after a blank line."""
+        if first == 0 or self.lines[first] <= self.lines[first - 1] + 1:
+            return None
+        low = first - 1
+        while low > 0 and self.lines[low - 1] == self.lines[first - 1] and first - low < 30:
+            low -= 1
+        cut = low > 0 and self.lines[low - 1] == self.lines[first - 1]
+        return ("[...] " if cut else "") + " ".join(self.words[low:first])[-_CONTEXT_CHARACTERS:]
 
     def _sentence(self, first: int, last: int, span) -> str | None:
         """The whole sentence when the quote leaves part of it out, else None."""
-
-        def ends(i):  # a sentence ends at its punctuation or at a blank line
-            return bool(_SENTENCE_END.search(self.words[i])) or (
-                i + 1 < len(self.words) and self.lines[i + 1] > self.lines[i] + 1
-            )
-
+        ends = self._ends
         low, high = first, last
         while low > 0 and first - low < _CONTEXT_WORDS and not ends(low - 1):
             low -= 1

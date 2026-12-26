@@ -17,7 +17,6 @@ from .calculations import units
 from .contracts import (
     EVIDENCE_STATUSES,
     GROUNDING_KINDS,
-    UNQUOTED_KINDS,
     Answer,
     Assessment,
     Case,
@@ -28,7 +27,7 @@ from .contracts import (
     Synthesis,
 )
 from .evidence import TribunalError, canonical, structured
-from .quoting import Sources, letters, normalize, numbers, scan_numbers, substantial
+from .quoting import SENTENCE, Sources, letters, normalize, numbers, strangers, substantial
 
 MAX_PROBLEMS = 20
 
@@ -44,8 +43,9 @@ class Rejected(TribunalError):
         super().__init__("".join(c for c in text if unicodedata.category(c)[0] != "C"))
 
 
-_REF_TOKEN = re.compile(r"\b(?:calc:[A-Za-z][\w-]*|(?:[a-z]\w*\.)?(?:r\d\.)?[CSXF]\d{1,3})\b")
-_EMAIL = re.compile(r"(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+_EMAIL = re.compile(
+    r"(?<![\w.+-])(?!git@)[\w.+-]+@(?:[\w-]+\.)+(?:xn--[\w-]+|[^\W\d_]{2,})(?![\w-])", re.IGNORECASE
+)
 
 
 # ---------------------------------------------------------------- the record
@@ -72,12 +72,11 @@ _LEDGER_LEVEL = {
     "open_question": "unresolved",
 }
 UNEXAMINED = "revised, not re-examined"
-STANDING = frozenset({"open", "unanswered", "defended", "qualified", UNEXAMINED})
-
-
-def strength(status: str) -> int:
-    """Lower is stronger."""
-    return FLOOR_ORDER.index(status)
+REINSTATED = "reinstated"
+STANDING = frozenset({"open", "unanswered", "defended", "qualified", UNEXAMINED, REINSTATED})
+# Two tiers decide what a revision concedes. Moving between "you said it" and "I infer it" keeps
+# asserting; only a hedge gives something up.
+ASSERTED = EVIDENCE_STATUSES | {"inference"}
 
 
 def weakest(levels) -> str | None:
@@ -120,7 +119,7 @@ class Entry:
     challenge: object
     action: str | None = None
     reply: str | None = None
-    weakened: bool = False  # the revision gave the statement a strictly weaker status
+    hedged: bool = False  # the revision turned an assertion into a hedge
 
     @property
     def target(self):
@@ -145,6 +144,7 @@ class Record:
 
     def __post_init__(self):
         self.results = {f"calc:{item['id']}": item for item in self.calculations}
+        self._known = None
         self.beliefs = []  # (ledger id, source, spans) of quoted items that ground nothing
 
     # ------------------------------------------------------------ state changes
@@ -182,11 +182,13 @@ class Record:
         for reply in value.replies:
             entry = entries[reply.challenge]
             name = entry.target.rpartition(".")[2]
-            weakened = name in revised and strength(revised[name].status) > strength(
-                before.statements[name].status
+            hedged = (
+                name in revised
+                and before.statements[name].status in ASSERTED
+                and revised[name].status not in ASSERTED
             )
             entries[entry.ref] = replace(
-                entry, action=reply.action, reply=reply.text, weakened=weakened
+                entry, action=reply.action, reply=reply.text, hedged=hedged
             )
         members = {**self.members, pid: self.members[pid].after(value)}
         return self._with(members=members, entries=entries)
@@ -251,19 +253,6 @@ class Record:
                         found["ledger", ref] = None
         return list(found)
 
-    def quote_grounds(self, quote: str) -> bool:
-        """Does a quote show anything beyond passages the ledger holds to be beliefs or wishes?"""
-        for source, spans in self.sources.spans(quote):
-            held = [span for _, where, items in self.beliefs if where is source for span in items]
-            for start, end in spans:
-                rest = "".join(
-                    " " if any(a <= at < b for a, b in held) else source.text[at]
-                    for at in range(start, end)
-                )
-                if substantial(rest):
-                    return True
-        return False
-
     def closure(self, nodes) -> list[tuple[str, str]]:
         seen, stack = {}, list(reversed(nodes))
         while stack:
@@ -285,18 +274,37 @@ class Record:
             return self.members[pid].answer is None
         return self.is_retracted(target)
 
+    def heirs(self, target: str) -> list[str]:
+        """Live statements that repeat, word for word, one the same participant took back."""
+        if not self.is_retracted(target):
+            return []
+        pid, name = target.split(".")
+        member = self.members[pid]
+        versions = [member.statements[name]]
+        versions += [s for s in member.initial.statements if s.id == name]
+        taken_back = {letters(s.text) for s in versions}
+        return [
+            f"{pid}.{s.id}"
+            for s in member.statements.values()
+            if s.id not in member.retracted and letters(s.text) in taken_back
+        ]
+
+    def bears_on(self, entry: Entry) -> list[str]:
+        """What a challenge is about now: its target, and wherever that claim has moved to."""
+        return [entry.target, *self.heirs(entry.target)]
+
     def resolution(self, entry: Entry) -> str:
         if any(e.target == entry.ref and e.action == "retract" for e in self.entries.values()):
             return "withdrawn"
         if self.gone(entry.target):
-            return "retracted"
+            return REINSTATED if self.heirs(entry.target) else "retracted"
+        if entry.action == "retract":
+            return REINSTATED  # settled by taking the target back, and the target is here again
         if entry.action == "revise":
-            # A new wording that claims as much as the old one has not met the objection.
-            return "revised" if entry.weakened or not entry.serious else UNEXAMINED
+            # A new wording that still asserts something has not met the objection.
+            return "revised" if entry.hedged or not entry.serious else UNEXAMINED
         if entry.action:
-            return {"defend": "defended", "qualify": "qualified", "retract": "retracted"}[
-                entry.action
-            ]
+            return {"defend": "defended", "qualify": "qualified"}[entry.action]
         return "unanswered" if entry.target.split(".")[0] in self.members else "open"
 
     def standing(self, entry: Entry) -> bool:
@@ -314,7 +322,7 @@ class Record:
         return [
             e.ref
             for e in self.entries.values()
-            if e.target == ref and e.serious and self.standing(e)
+            if e.serious and ref in self.bears_on(e) and self.standing(e)
         ]
 
     def dispute(self, nodes) -> list[str]:
@@ -341,7 +349,7 @@ class Record:
         return [
             e.ref
             for e in self.entries.values()
-            if e.target in refs and e.serious and self.standing(e)
+            if e.serious and refs.intersection(self.bears_on(e)) and self.standing(e)
         ]
 
     # ------------------------------------------------------------ strength
@@ -372,24 +380,57 @@ class Record:
         return "documented" if any(p["document"] for p in places) else "user_reported"
 
     def grounded(self, nodes, quotes=()) -> bool:
-        """Is there anything but beliefs, assumptions and guesses at the bottom?"""
+        """Is there anything underneath but the models' own guesses, wishes and bare answers?
+
+        Beliefs and assumptions of the user count: reasoning about them is the point, and the
+        computed floor says what they are.
+        """
         for kind, ref in self.closure(nodes):
-            if kind == "calculation" or (
-                kind == "ledger" and self.ledger[ref].kind in GROUNDING_KINDS
+            if kind in {"ledger", "calculation", "framing"}:
+                return True
+            if kind == "statement" and (
+                self.statement(ref).quotes or self.statement(ref).status in EVIDENCE_STATUSES
             ):
                 return True
-            if kind == "statement":
-                quotes = [*quotes, *self.statement(ref).quotes]
-            if kind == "finding":
-                quotes = [*quotes, *self.findings[ref].quotes]
-        return any(map(self.quote_grounds, dict.fromkeys(quotes)))
+            if (kind == "finding" and self.findings[ref].quotes) or (
+                kind == "challenge" and self.entries[ref].challenge.quotes
+            ):
+                return True
+        return bool(quotes)
 
-    def carries(self, kind: str, ref: str) -> bool:
-        """May citing this directly lift a finding to "inference"? (V7)"""
-        if kind in {"statement", "finding"}:
-            firm = self.level(kind, ref) in EVIDENCE_STATUSES | {"inference"}
-            return firm and self.grounded([(kind, ref)])
-        return kind in {"ledger", "calculation"} and self.grounded([(kind, ref)])
+    # ------------------------------------------------------------ numbers
+
+    def known_numbers(self) -> set:
+        """Everything the caller supplied and everything a program calculated from it."""
+        if self._known is None:
+            case = self.case
+            supplied = [q.statement for q in case.quantities]
+            supplied += [item.text for item in case.ledger.items] if case.ledger else []
+            self._known = (
+                self.sources.all_numbers()
+                | {(q.value, "") for q in case.quantities}
+                | {(Decimal(item["value"]), "") for item in self.calculations}
+                | {reading for text in supplied for reading in numbers(text)}
+            )
+        return self._known
+
+    def odd_numbers(self, text: str, quotes=None, nodes=()) -> dict:
+        """Numbers a text states that are not in the input or, for evidence, not in its quotes."""
+        foreign = strangers(text, self.known_numbers())
+        found = {"not_in_input": foreign, "not_in_quotes": []}
+        if quotes is not None:
+            own = self.sources.numbers_in(quotes) | {
+                (Decimal(self.results[ref]["value"]), "")
+                for kind, ref in nodes
+                if kind == "calculation"
+            }
+            found["not_in_quotes"] = [n for n in strangers(text, own) if n not in foreign]
+        return found
+
+    def item_numbers(self, item, refs=(), own=None) -> dict:
+        evidence = item.status in EVIDENCE_STATUSES
+        nodes = [node for ref in refs if (node := self.resolve(ref, own))]
+        return self.odd_numbers(item.text, item.quotes if evidence else None, nodes)
 
 
 # ---------------------------------------------------------------- shared checks
@@ -412,13 +453,12 @@ class _Check:
         for number, quote in enumerate(quotes, 1):
             places = self.record.sources.locate(quote)
             if not places:
-                self.fail(
-                    f"{where}: quote {number} does not occur in the input, or is too short; copy at "
-                    "least three whole words and six letters or digits verbatim from one passage, or "
-                    "drop the quote and lower the status"
-                )
+                self.fail(f"{where}: quote {number} {_unbound(quote)}")
             found |= {"document" if p["document"] else "user" for p in places}
         return found
+
+    def by_the_user(self, quote: str) -> bool:
+        return any(not place["document"] for place in self.record.sources.locate(quote))
 
     def refs(self, where: str, refs) -> list[tuple[str, str]]:
         """V3: every reference resolves, to something this role may cite."""
@@ -439,30 +479,6 @@ class _Check:
                 nodes.append(node)
         return nodes
 
-    def numbers(self, where: str, text: str, allowed: set, source: str):
-        """V2: a number written in digits has to come from somewhere."""
-        known = {normalize(pid) for pid in self.record.members}
-        prose = _REF_TOKEN.sub(
-            lambda m: " " if self.names_something(m.group()) else m.group(), text
-        )
-        prose = re.sub(r"\w+", lambda m: " " if normalize(m.group()) in known else m.group(), prose)
-        prose = normalize(prose)
-        for start, end, readings, digits in scan_numbers(prose):
-            if digits and not readings & allowed:
-                self.fail(f"{where}: the number {prose[start:end][:40]} is in neither {source}")
-
-    def names_something(self, token: str) -> bool:
-        """An ID in prose is not a number. The synthesis may say "S2" without a participant."""
-        owners = [self.own] if self.own else [None, *self.record.members]
-        return any(self.record.resolve(token, owner) for owner in owners)
-
-    def calculated(self, nodes) -> set:
-        return {
-            (Decimal(self.record.results[ref]["value"]), "")
-            for kind, ref in nodes
-            if kind == "calculation"
-        }
-
     def claim(self, where: str, item, refs) -> list[tuple[str, str]]:
         """V1-V4 for anything that carries a status."""
         found = self.quotes(where, item.quotes)
@@ -471,9 +487,10 @@ class _Check:
             self.fail(f"{where}: documented needs a quote from a supplied document")
         if item.status == "user_reported" and "user" not in found:
             self.fail(f"{where}: user_reported needs a quote from the question or context")
-        if item.status in EVIDENCE_STATUSES:
-            allowed = self.record.sources.numbers_in(item.quotes) | self.calculated(nodes)
-            self.numbers(where, item.text, allowed, "its quotes nor a cited calculation")
+        elif item.status == "user_reported" and not all(map(self.by_the_user, item.quotes)):
+            self.fail(
+                f"{where}: user_reported may only quote the question or context, not a document"
+            )
         return nodes
 
     def statements(self, statements):
@@ -483,9 +500,9 @@ class _Check:
                 self.fail(f"{item.id}: its basis leads back to itself")
             if item.status == "inference" and not self.record.grounded(nodes, item.quotes):
                 self.fail(
-                    f"{item.id}: an inference needs a quote or a reference that leads to something "
-                    "reported, documented or calculated; what it rests on is only belief, assumption, "
-                    "value or guess, so call it speculation"
+                    f"{item.id}: an inference needs a quote or a reference that leads to something in "
+                    "the input or a calculation; what it rests on is only your own speculation or "
+                    "values, so call it speculation or cite what it is about"
                 )
 
     def challenges(self, challenges, kinds=None):
@@ -497,6 +514,25 @@ class _Check:
 
 
 # ---------------------------------------------------------------- per-role validation
+
+
+def _unbound(quote: str) -> str:
+    """Why a quote was not accepted, so that a repair can fix the right thing."""
+    if re.search(r"\.\.|…|[\[\]]", quote):
+        return (
+            "does not occur in the input as written: it contains an ellipsis or inserted words; copy "
+            "one contiguous passage, or use two quotes"
+        )
+    needle = normalize(quote)
+    if not substantial(needle) or not substantial(needle, SENTENCE):
+        return (
+            "is too short: give at least three words and six letters or digits, or one complete "
+            "sentence of the input"
+        )
+    return (
+        "was not found in the input; copy whole words verbatim from the question, the context or a "
+        "document (not from the ledger), or drop the quote and lower the status"
+    )
 
 
 def _shown(ref: str, number: int) -> str:
@@ -527,11 +563,17 @@ def _strings(data) -> list[str]:
     return found
 
 
+def _plain(text: str) -> str:
+    """As a reader would see it: no invisible characters, no compatibility variants."""
+    kept = "".join(char for char in text if unicodedata.category(char) != "Cf")
+    return unicodedata.normalize("NFKC", kept)
+
+
 def _emails(data) -> set[str]:
     return {
         match.group().casefold().lstrip(".+-")
         for text in _strings(data)
-        for match in _EMAIL.finditer(unicodedata.normalize("NFKC", text))
+        for match in _EMAIL.finditer(_plain(text))
     }
 
 
@@ -548,7 +590,7 @@ def redacted(raw: str, known) -> str:
     if not _emails(data) - known:
         return raw
     text = data if isinstance(data, str) else json.dumps(data, ensure_ascii=False)
-    return _EMAIL.sub("[address removed]", unicodedata.normalize("NFKC", text))
+    return _EMAIL.sub("[address removed]", _plain(text))
 
 
 def parse_reply(raw: str, model, known: frozenset = frozenset()):
@@ -562,12 +604,9 @@ def parse_reply(raw: str, model, known: frozenset = frozenset()):
         raise Rejected(["The reply is not one valid JSON object with unique keys"]) from None
     if not isinstance(data, dict):
         raise Rejected(["The reply is not a JSON object"])
-    if emails := _emails(data) - known:
+    if _emails(data) - known:
         raise Rejected(
-            [
-                f"The reply contains {len(emails)} e-mail address(es) that are not in the input; "
-                "leave out any address you were not given in the input"
-            ]
+            ["The reply contains an email address that is not in the input; leave it out"]
         )
     findings = data.get("findings")
     for number, item in enumerate(findings if isinstance(findings, list) else []):
@@ -584,20 +623,25 @@ def parse_reply(raw: str, model, known: frozenset = frozenset()):
     return value
 
 
-def check_ledger(record: Record, value: Ledger, *, from_clerk: bool):
+def check_ledger(record: Record, value: Ledger):
     check = _Check(record)
     for item in value.items:
-        found = check.quotes(item.id, item.quotes)
-        if item.kind == "document_statement" and "document" not in found:
-            check.fail(f"{item.id}: document_statement needs a quote from a supplied document")
-        # Ledger items can ground conclusions, so a clerk's invented number must not pass.
-        if from_clerk and item.kind not in UNQUOTED_KINDS:
-            check.numbers(
-                item.id,
-                item.text,
-                record.sources.numbers_in(item.quotes),
-                "its quotes nor elsewhere",
-            )
+        check.quotes(item.id, item.quotes)
+        for number, quote in enumerate(item.quotes, 1):
+            # Unlocated quotes were reported above; an unstated assumption may rest on any text.
+            if not (places := record.sources.locate(quote)) or item.kind == "implied_assumption":
+                continue
+            document = any(place["document"] for place in places)
+            if item.kind == "document_statement" and not document:
+                check.fail(
+                    f"{item.id}: document_statement needs a quote from a supplied document, but quote "
+                    f"{number} is the user's own text"
+                )
+            if item.kind != "document_statement" and not check.by_the_user(quote):
+                check.fail(
+                    f"{item.id}: quote {number} is only in a document, so it cannot be the user's "
+                    f"{item.kind}; use document_statement"
+                )
     check.done()
 
 
@@ -651,6 +695,7 @@ def check_rebuttal(record: Record, pid: str, number: int, value: Rebuttal):
     aimed = {e.ref: e for e in record.aimed_at(pid, number)}
     replies = {reply.challenge: reply for reply in value.replies}
     revised, retracted = {s.id for s in value.revised_statements}, set(value.retracted)
+    challenged = {e.target.rpartition(".")[2] for e in aimed.values()}
     check = _Check(record, pid)
     if len(replies) != len(value.replies):
         check.fail("Each challenge gets one reply")
@@ -687,8 +732,16 @@ def check_rebuttal(record: Record, pid: str, number: int, value: Rebuttal):
             continue
         if _essence(old) == _essence(item):
             check.fail(f"{item.id} is listed as revised but is unchanged")
-        if strength(item.status) < strength(old.status):
-            check.fail(f"{item.id}: a revision cannot raise the status above {old.status}")
+        raised = item.status in ASSERTED and old.status not in ASSERTED
+        lowered = old.status in ASSERTED and item.status not in ASSERTED
+        if raised:
+            check.fail(f"{item.id}: a revision cannot turn {old.status} into {item.status}")
+        # Otherwise a challenged claim could move to an unchallenged ID and shed its challenge.
+        if item.id not in challenged and not lowered:
+            check.fail(
+                f"{item.id} was not challenged in this round; you may only weaken it to speculation, "
+                "value_judgment or unresolved, or retract it"
+            )
     check.done()
 
     trial = record.with_rebuttal(pid, value)
@@ -715,15 +768,11 @@ def check_synthesis(record: Record, value: Synthesis):
         for _, ref in trial.closure(nodes):
             if trial.is_retracted(ref):
                 check.fail(f"{item.id} rests on retracted statement {ref}")
-        if (
-            item.status == "inference"
-            and not any(map(trial.quote_grounds, item.quotes))
-            and not any(trial.carries(*node) for node in nodes)
-        ):
+        if item.status == "inference" and not trial.grounded(nodes, item.quotes):
             check.fail(
-                f"{item.id}: nothing it is derived from can support an inference (only beliefs, "
-                "assumptions, values, speculation, challenges, bare answers, or inferences that lead "
-                "to nothing else); lower the status"
+                f"{item.id}: nothing it is derived from leads to the input or a calculation (only "
+                "speculation, values, bare answers or challenges); lower the status or cite what it "
+                "is about"
             )
         if not item.contested and (disputed := trial.dispute(nodes)):
             check.fail(f"{item.id} must be contested: standing challenge {', '.join(disputed[:4])}")
@@ -740,58 +789,7 @@ def check_synthesis(record: Record, value: Synthesis):
         names = [p.participant for p in item.positions]
         if set(names) - trial.members.keys() or len(set(names)) != len(names):
             check.fail(f"disagreement {number}: positions must name distinct participants")
-    _check_prose(check, record, value)
     check.done()
-
-
-def _check_prose(check: _Check, record: Record, value: Synthesis):
-    """Free text has no quote of its own, so its numbers must be in the input or a result."""
-    case = record.case
-    allowed = record.sources.all_numbers() | check.calculated(
-        ("calculation", ref) for ref in record.results
-    )
-    allowed |= {(q.value, "") for q in case.quantities}
-    supplied = [q.statement for q in case.quantities] + (
-        [item.text for item in case.ledger.items] if case.ledger else []
-    )
-    for text in supplied:
-        allowed |= numbers(text)
-    findings = {f.id: f for f in value.findings}
-
-    def cited(basis) -> set:
-        return {r for ref in basis if ref in findings for r in numbers(findings[ref].text)}
-
-    source = "the input nor a calculation"
-    if value.answer:
-        check.numbers(
-            "answer",
-            value.answer.text,
-            allowed | cited(value.answer.basis),
-            source + " nor a finding it cites",
-        )
-    for number, step in enumerate(value.next_steps, 1):
-        check.numbers(
-            f"next step {number}",
-            step.text,
-            allowed | cited(step.basis),
-            source + " nor a finding it cites",
-        )
-    rest = [("inconclusive_reason", value.inconclusive_reason)]
-    rest += [(f"{f.id} dissent", f.dissent) for f in value.findings]
-    for number, item in enumerate(value.disagreements, 1):
-        rest.append((f"disagreement {number}", item.topic))
-        rest += [
-            (
-                f"disagreement {number}, {p.participant if p.participant in record.members else '?'}",
-                p.text,
-            )
-            for p in item.positions
-        ]
-    for name in ("open_questions", "change_conditions"):
-        rest += [(f"{name} {n}", text) for n, text in enumerate(getattr(value, name), 1)]
-    for where, text in rest:
-        if text:
-            check.numbers(where, text, allowed, source)
 
 
 # ---------------------------------------------------------------- derived, never asked
@@ -813,6 +811,7 @@ def trace(record: Record, value: Synthesis) -> dict:
             "floor": floor,
             "floor_source": source,
             "serious_challenges": record.serious_underneath(nodes),
+            "numbers": record.item_numbers(item, item.derived_from),
             "ledger": [
                 {"ref": r, "kind": record.ledger[r].kind} for k, r in nodes if k == "ledger"
             ],
@@ -835,32 +834,71 @@ def trace(record: Record, value: Synthesis) -> dict:
                     "severity": e.challenge.severity,
                     "resolution": record.resolution(e),
                     "standing": record.standing(e),
+                    "moved_to": record.heirs(e.target),
                     "cited": e.ref in refs,
                 }
                 for e in record.entries.values()
-                if e.ref in refs or e.target in refs
+                if e.ref in refs or refs.intersection(record.bears_on(e))
             ],
             "quotes": locations(record, item.quotes),
         }
-    answer = None
-    if value.answer:
-        nodes = record.closure([("finding", ref) for ref in value.answer.basis])
-        floor, source = _floor([(record.level(*node), node[1]) for node in nodes])
-        answer = {
-            "basis": value.answer.basis,
-            "floor": floor,
-            "floor_source": source,
-            "serious_challenges": record.serious_underneath(nodes),
-        }
+    answer = _answer_check(record, value)
     order = {"critical": 0, "significant": 1, "note": 2}
     standing = [e for e in record.entries.values() if record.standing(e)]
     return {
         "findings": findings,
         "answer": answer,
+        # Every free text of the synthesis that states a number the input does not contain.
+        "prose_numbers": [
+            {"where": where, "not_in_input": odd}
+            for where, text in _prose(value)
+            if text and (odd := strangers(text, record.known_numbers()))
+        ],
         "standing_challenges": [
             e.ref for e in sorted(standing, key=lambda e: order[e.challenge.severity])
         ],
     }
+
+
+def clipped(record: Record, quotes) -> int:
+    """How many quotes leave out part of their sentence wherever they occur."""
+    return sum(all(place["sentence"] for place in record.sources.locate(q)) for q in quotes)
+
+
+def _answer_check(record: Record, value: Synthesis) -> dict:
+    """What the program can say about the answer, whether or not one was given."""
+    basis = value.answer.basis if value.answer else []
+    nodes = record.closure([("finding", ref) for ref in basis])
+    levels = [(record.level(*node), node[1]) for node in nodes]
+    floor, source = _floor(levels) if levels else (None, None)
+    text = value.answer.text if value.answer else value.inconclusive_reason
+    return {
+        "given": value.answer is not None,
+        "basis": basis,
+        "floor": floor,
+        "floor_source": source,
+        "serious_challenges": record.serious_underneath(nodes),
+        # The synthesizer chooses what to cite, so the whole record is counted as well.
+        "serious_challenges_in_record": [
+            e.ref for e in record.entries.values() if e.serious and record.standing(e)
+        ],
+        "clipped_quotes": sum(clipped(record, record.findings[ref].quotes) for ref in basis),
+        "numbers_not_in_input": strangers(text, record.known_numbers()),
+    }
+
+
+def _prose(value: Synthesis) -> list[tuple[str, str | None]]:
+    texts = [
+        ("answer", value.answer and value.answer.text),
+        ("inconclusive_reason", value.inconclusive_reason),
+        *((f"{f.id} dissent", f.dissent) for f in value.findings),
+    ]
+    for number, item in enumerate(value.disagreements, 1):
+        texts.append((f"disagreement {number}", item.topic))
+        texts += [(f"disagreement {number}, {p.participant}", p.text) for p in item.positions]
+    texts += [(f"open question {n}", text) for n, text in enumerate(value.open_questions, 1)]
+    texts += [(f"change condition {n}", text) for n, text in enumerate(value.change_conditions, 1)]
+    return texts + [(f"next step {n}", step.text) for n, step in enumerate(value.next_steps, 1)]
 
 
 def _floor(levels) -> tuple[str, str]:
