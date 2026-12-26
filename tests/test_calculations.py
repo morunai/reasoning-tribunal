@@ -7,8 +7,13 @@ from reasoning_tribunal.evidence import TribunalError
 from reasoning_tribunal.models import Packet
 
 
+def from_packet(data):
+    packet = Packet.model_validate(data)
+    return calculate([e for e in packet.evidence if e.value is not None], packet.calculations)
+
+
 def test_synthetic_costs(data):
-    results = {r["id"]: r for r in calculate(Packet.model_validate(data))}
+    results = {r["id"]: r for r in from_packet(data)}
     assert Decimal(results["K_legacy_annual"]["value"]) == 27000
     assert Decimal(results["K_managed_first_year"]["value"]) == 25200
     assert Decimal(results["K_build_first_year"]["value"]) == 60000
@@ -54,7 +59,7 @@ def test_invalid_arithmetic(data, mutation):
     else:
         data["evidence"][0]["value"] = "1e40"
     with pytest.raises(TribunalError):
-        calculate(Packet.model_validate(data))
+        from_packet(data)
 
 
 @pytest.mark.parametrize("nested", [False, True])
@@ -73,10 +78,10 @@ def test_double_counting(data, nested):
         }
     )
     with pytest.raises(TribunalError, match="double counting"):
-        calculate(Packet.model_validate(data))
+        from_packet(data)
 
 
 def test_shared_rate_not_double_counted(data):
     # Distinct costs can legitimately use the same engineering-hour valuation.
-    results = calculate(Packet.model_validate(data))
+    results = from_packet(data)
     assert any(r["id"] == "K_managed_first_year" for r in results)

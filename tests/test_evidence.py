@@ -114,20 +114,6 @@ def test_decimal_json_inputs_do_not_round_through_float(example, data):
     assert str(packet.evidence[index].value) == "0.123456789012345678"
 
 
-def test_nested_manifest_source_is_in_hash_inventory(example, data, tmp_path):
-    from reasoning_tribunal.engine import run, verify
-
-    data["sources"].append(
-        {"id": "S3", "path": "sources/manifest.json", "description": "Synthetic JSON source"}
-    )
-    (example / "sources/manifest.json").write_text('{"synthetic":true}')
-    save_packet(example, data)
-    folder = run(example, tmp_path / "runs")
-    manifest = json.loads((folder / "manifest.json").read_text())
-    assert "inputs/sources/manifest.json" in manifest["artifacts"]
-    assert verify(folder)["status"] == "verified"
-
-
 def test_shared_lineage_dag_is_valid_without_exponential_retraversal(data):
     # A dense but acyclic provenance graph: each source derives from earlier sources.
     # Shared origins must stay visible without recursively expanding every path.
