@@ -43,6 +43,7 @@ The label is **assigned by a model**. The program checked that quotes occur in t
 
 - Label (by a model): **quotes a supplied document** | Weakest thing underneath (computed): **a quote from a supplied document (mock\_a.S1)**
 - "\# SYNTHETIC operations memo Every number and statement in this file is invented for demonstration; no real company is described." (the model quoted only: "Every number and statement in this file is invented for demonstration; no real company is described.") (sources-operations.md, line 2)
+- In what it rests on (computed): quotes that leave out part of a sentence: 1
 - Standing serious challenges anywhere underneath: 0
 
 **F2**
@@ -50,6 +51,7 @@ The label is **assigned by a model**. The program checked that quotes occur in t
 > SIMULATED: what the scripted readings inferred.
 
 - Label (by a model): **inference** | Weakest thing underneath (computed): **speculation (mock\_b.S2)**
+- In what it rests on (computed): quotes that leave out part of a sentence: 1
 - Contested. Dissent, in the synthesizer's words: SIMULATED: a scripted challenge to this still stands.
 - Standing serious challenges anywhere underneath: 3 (mock\_a.X1, mock\_b.X1, mock\_b.r1.X1)
 
