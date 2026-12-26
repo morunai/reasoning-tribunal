@@ -10,7 +10,7 @@ from .contracts import RESERVED_IDS, Case, Document, Ledger, LedgerItem, Quantit
 from .evidence import TribunalError, digest, excerpt_numbers, load_packet, parse_packet, safe_source
 from .quoting import Source, normalize
 
-# A packet's assumptions stay assumptions: they can never ground an inference.
+# A packet's assumptions stay assumptions: whatever rests on one shows it as its weakest support.
 KINDS = {
     "assumption": "implied_assumption",
     "unknown": "open_question",

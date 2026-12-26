@@ -48,7 +48,7 @@ LedgerKind = Literal[
     "open_question",  # something the user says they do not know
     "document_statement",  # a statement found in a supplied document
 ]
-# Ledger kinds that may lift a conclusion above speculation.
+# Ledger kinds that count as firm ground when the weakest support of a conclusion is computed.
 GROUNDING_KINDS = frozenset({"reported_event", "document_statement", "constraint"})
 # Ledger kinds the clerk may record without quoting the input.
 UNQUOTED_KINDS = frozenset({"implied_assumption", "open_question"})
@@ -103,7 +103,7 @@ FindingId = Annotated[str, Field(pattern=r"^F[0-9]{1,3}$")]
 Ref = Annotated[str, Field(pattern=r"^[A-Za-z][A-Za-z0-9_.:-]{0,95}$")]
 # Copied verbatim from the frozen input. Matching ignores case, whitespace runs and
 # typographic variants of quotes and dashes; nothing else.
-QuoteText = Annotated[str, Field(min_length=6, max_length=2000)]
+QuoteText = Annotated[str, Field(min_length=2, max_length=2000)]
 Line = Annotated[str, Field(min_length=1, max_length=4000)]
 DocumentName = Annotated[str, Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")]
 
