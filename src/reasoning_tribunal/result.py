@@ -1,17 +1,18 @@
 """The structured result: everything the report shows, derived from the sealed record."""
 
 from . import validation
-from .contracts import REMOTE_PROVIDERS, SCHEMA_VERSION, ParticipantSpec
+from .contracts import REMOTE_PROVIDERS, SCHEMA_VERSION, UNQUOTED_KINDS, ParticipantSpec
 from .evidence import digest
 from .validation import Record
 
 LIMITATIONS = [
     "Labels are assigned by models. The program checked that quotes occur in the input and that references exist, not that any statement is true or follows from its quote.",
-    "A quote can be verbatim and still misleading. Where a quote leaves out part of its sentence, the sentence is shown.",
+    "The program cannot tell whether a statement follows from its quote, not even when the quote drops a negation. That is why the whole sentence is shown whenever a quote leaves part of it out.",
     "What counts as an event, a belief or an assumption in your input was decided by the clerk, which is a model unless the ledger was supplied. A wrong classification there makes everything computed from it wrong.",
-    "Numbers are checked when written as digits. A number that occurs in the input can still be attached to the wrong thing.",
+    'Numbers are not a reason to reject a reply. The program lists numbers written in digits that it could not find in the input. It does not detect numbers written as words ("ninety percent") or in other numeral systems, does not check challenges and replies, and cannot tell whether a number that does occur is attached to the right thing.',
     "Requests were isolated in this process. Shared training data, provider-side state and prompt injection remain possible; agreement between participants is not confirmation.",
     "The synthesizer is a fallible model. The answer, the dissents, the disagreements and the suggestions are its own prose.",
+    "Participant programs on this machine run as you, and the engine does not sandbox them. Replies of a stage are written only when all of its calls have ended, but a local program is trusted not to read other files, such as earlier runs.",
     "Artifacts are access-controlled local files. They are not encrypted or signed.",
 ]
 CACHE_KEYS = ("cache_creation_input_tokens", "cache_read_input_tokens")
@@ -54,6 +55,9 @@ def build(run, record: Record, ledger, synthesis, trace) -> dict:
                     "kind": item.kind,
                     "text": item.text,
                     "quotes": validation.locations(record, item.quotes),
+                    "numbers": record.odd_numbers(
+                        item.text, None if item.kind in UNQUOTED_KINDS else item.quotes
+                    ),
                 }
                 for item in ledger.items
             ],
@@ -72,6 +76,7 @@ def build(run, record: Record, ledger, synthesis, trace) -> dict:
                 "reply": entry.reply,
                 "resolution": record.resolution(entry),
                 "standing": record.standing(entry),
+                "moved_to": record.heirs(entry.target),
             }
             for entry in record.entries.values()
         ],
@@ -105,11 +110,15 @@ def _participant(run, record: Record, spec: ParticipantSpec) -> dict:
         "initial_answer": member.initial.answer and member.initial.answer.text,
         "answer": member.answer and member.answer.model_dump(mode="json"),
         "inconclusive_reason": member.inconclusive_reason,
+        "answer_numbers": record.odd_numbers(
+            member.answer.text if member.answer else member.inconclusive_reason
+        ),
         "statements": [
             {
                 **item.model_dump(mode="json"),
                 "quotes": validation.locations(record, item.quotes),
                 "retracted": item.id in member.retracted,
+                "numbers": record.item_numbers(item, item.basis, spec.id),
             }
             for item in member.statements.values()
         ],
@@ -133,8 +142,12 @@ def _shared_roles(run) -> list[dict]:
             "role": role,
             "participant": other.id,
             "provider": spec.provider,
-            "same_model": spec.model == other.model
-            or bool(reported.get(spec.id, set()) & reported.get(other.id, set())),
+            "same_requested_model": spec.model == other.model,
+            "requested_model": spec.model,
+            # None: at least one of the two was never named by the provider.
+            "same_reported_model": bool(reported[spec.id] & reported[other.id])
+            if reported.get(spec.id) and reported.get(other.id)
+            else None,
         }
         for role, spec in roles
         for other in run.settings.participants

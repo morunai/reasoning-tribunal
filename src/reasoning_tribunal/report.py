@@ -40,8 +40,9 @@ RESOLUTION = {
     "unanswered": "never answered",
     "defended": "answered, not conceded",
     "qualified": "partly conceded",
-    "revised, not re-examined": "reworded at the same strength; nobody checked whether that meets it",
-    "revised": "conceded by weakening the statement",
+    "revised, not re-examined": "reworded but still asserted; nobody checked whether that meets it",
+    "reinstated": "its target was taken back, but the claim is back on the record",
+    "revised": "conceded by turning an assertion into a hedge",
     "retracted": "conceded by retraction",
     "withdrawn": "withdrawn by the participant who raised it",
 }
@@ -100,12 +101,21 @@ def _where(place: dict) -> str:
 
 
 def _quotes(quotes, indent="") -> list[str]:
+    """The whole sentence comes first whenever the model left part of it out."""
     lines = []
     for quote in quotes:
-        places = "; ".join(map(_where, quote["found"]))
-        lines.append(f'{indent}- Quote: "{text(quote["quote"])}" ({text(places)})')
-        sentences = dict.fromkeys(p["sentence"] for p in quote["found"] if p["sentence"])
-        lines += [f'{indent}  - Only part of: "{text(sentence)}"' for sentence in sentences]
+        said, found = text(quote["quote"]), quote["found"]
+        cut = [place for place in found if place["sentence"]]
+        if cut and len(cut) == len(found):
+            for sentence in dict.fromkeys(place["sentence"] for place in cut):
+                places = "; ".join(_where(p) for p in cut if p["sentence"] == sentence)
+                lines.append(
+                    f'{indent}- "{text(sentence)}" (the model quoted only: "{said}") ({text(places)})'
+                )
+        else:
+            lines.append(f'{indent}- Quote: "{said}" ({text("; ".join(map(_where, found)))})')
+        before = dict.fromkeys(p["before"] for p in found if p["before"])
+        lines += [f'{indent}  - Opens a paragraph, after: "{text(line)}"' for line in before]
     return lines
 
 
@@ -125,6 +135,32 @@ def _floor(result: dict, traced: dict) -> str:
     return f"{FLOOR[floor]} ({text(source)})"
 
 
+NOT_FOUND = "Numbers that do not occur in the input (computed)"
+
+
+def _numbers(found: dict, indent="") -> list[str]:
+    lines = []
+    if found["not_in_input"]:
+        lines.append(f"{indent}- {NOT_FOUND}: **{refs(found['not_in_input'])}**")
+    if found["not_in_quotes"]:
+        lines.append(
+            f"{indent}- Numbers in the input but not in the quotes given (computed): "
+            f"{refs(found['not_in_quotes'])}"
+        )
+    return lines
+
+
+def _prose_numbers(result: dict, *prefixes: str) -> list[str]:
+    """One line per section of free text, only when there is something to report."""
+    found = [x for x in result["trace"]["prose_numbers"] if x["where"].startswith(prefixes)]
+    if not found:
+        return []
+    if len(found) == 1 and found[0]["where"] in prefixes:
+        return [f"{NOT_FOUND}: **{refs(found[0]['not_in_input'])}**", ""]
+    listed = "; ".join(f"{text(x['where'])}: **{refs(x['not_in_input'])}**" for x in found)
+    return [f"{NOT_FOUND}: {listed}", ""]
+
+
 def _serious(traced: dict) -> str:
     found = traced["serious_challenges"]
     listed = f" ({refs(found)})" if found else ""
@@ -132,6 +168,15 @@ def _serious(traced: dict) -> str:
 
 
 # ---------------------------------------------------------------- the part to read
+
+
+def _same_model(item: dict) -> str:
+    if item["same_reported_model"] is not None:
+        return ("same" if item["same_reported_model"] else "different") + " reported model"
+    if not item["same_requested_model"]:
+        return "different requested models"
+    asked = "same requested model" if item["requested_model"] else "both on the provider's default"
+    return asked + "; provider did not report which model answered"
 
 
 def _banner(result: dict) -> list[str]:
@@ -154,41 +199,53 @@ def _banner(result: dict) -> list[str]:
         lines += ["", "Nobody was substituted.", ""]
     for role in dict.fromkeys(item["role"] for item in result["shared_roles"]):
         shared = [x for x in result["shared_roles"] if x["role"] == role]
-        who = "; ".join(
-            f"{x['participant']} ({x['provider']}, "
-            + ("same model)" if x["same_model"] else "different or unreported model)")
-            for x in shared
-        )
+        who = "; ".join(f"{x['participant']} ({x['provider']}; {_same_model(x)})" for x in shared)
         lines += [f"Not independent: the {role} uses the same provider as {text(who)}.", ""]
     return lines
 
 
+CANNOT_TELL = (
+    "It cannot tell whether a statement follows from its quote, even when the quote drops a "
+    "negation; that is why whole sentences are shown."
+)
+
+
 def _answer(result: dict) -> list[str]:
     final, traced = result["synthesis"], result["trace"]["answer"]
-    if not traced:
-        return [
-            "## Answer",
-            "",
-            "**Inconclusive.**",
-            "",
-            *paragraphs(final["inconclusive_reason"]),
-            "",
-            "Written by a model. The program checked only that its numbers occur in the input.",
-            "",
+    everywhere = traced["serious_challenges_in_record"]
+    if traced["given"]:
+        lines = ["## Answer", "", *paragraphs(final["answer"]["text"]), ""]
+        lines += _prose_numbers(result, "answer")
+        lines += [
+            f"Written by a model. The program checked only which findings it cites. {CANNOT_TELL}"
         ]
-    return [
-        "## Answer",
+        lines += [
+            "",
+            f"- Cites: {refs(traced['basis'])}",
+            f"- Weakest thing among what it cites (computed): {_floor(result, traced)}",
+            f"- Quotes in the cited findings that leave out part of a sentence: "
+            f"{traced['clipped_quotes']}",
+            _serious(traced),
+        ]
+    else:
+        lines = ["## Answer", "", "**Inconclusive.**", ""]
+        lines += [*paragraphs(final["inconclusive_reason"]), ""]
+        lines += _prose_numbers(result, "inconclusive_reason")
+        lines += [f"Written by a model and not checked by the program. {CANNOT_TELL}", ""]
+    lines += [
+        f"- Standing serious challenges in the whole record: {len(everywhere)}"
+        + (f" ({refs(everywhere)})" if everywhere else ""),
         "",
-        *paragraphs(final["answer"]["text"]),
-        "",
-        "Written by a model. The program checked only which findings it cites and that its numbers "
-        "occur in the input.",
-        "",
-        f"- Cites: {refs(traced['basis'])}",
-        f"- Weakest thing among what it cites (computed): {_floor(result, traced)}",
-        _serious(traced),
+        "Where each participant ended (computed):",
         "",
     ]
+    for item in result["participants"]:
+        if item["status"] == "dropped":
+            position = "dropped, no usable first reading"
+        else:
+            position = short(item["answer"]["text"]) if item["answer"] else "no answer"
+        lines.append(f"- {text(item['id'])}: {position}")
+    return [*lines, ""]
 
 
 def _findings(result: dict) -> list[str]:
@@ -196,17 +253,21 @@ def _findings(result: dict) -> list[str]:
         "## Findings",
         "",
         "The label is **assigned by a model**. The program checked that quotes occur in the input and "
-        "that references exist, not that a finding is true or follows from its quote. The weakest "
-        "thing underneath is computed.",
+        "that references exist, not that a finding is true or follows from its quote. An inference may "
+        "rest on nothing firmer than a belief: the weakest thing underneath, which is computed, says "
+        "so.",
         "",
     ]
     for item in result["synthesis"]["findings"]:
         traced = result["trace"]["findings"][item["id"]]
         lines += [
-            f"**{text(item['id'])}.** {text(item['text'])}",
+            f"**{text(item['id'])}**",
             "",
-            f"- Label: **{STATUS[item['status']]}**",
-            f"- Weakest thing underneath (computed): **{_floor(result, traced)}**",
+            *paragraphs(item["text"]),
+            "",
+            f"- Label (by a model): **{STATUS[item['status']]}** | Weakest thing underneath "
+            f"(computed): **{_floor(result, traced)}**",
+            *_numbers(traced["numbers"]),
             *_quotes(traced["quotes"]),
         ]
         if item["contested"]:
@@ -214,6 +275,7 @@ def _findings(result: dict) -> list[str]:
                 f"- Contested. Dissent, in the synthesizer's words: {text(item['dissent'])}"
             )
         lines += [_serious(traced), ""]
+        lines += _prose_numbers(result, f"{item['id']} dissent")
     return lines
 
 
@@ -224,6 +286,7 @@ def _disagreements(result: dict) -> list[str]:
         "Written by the synthesizer about the participants. Not checked against what they said, and "
         "not a vote count.",
         "",
+        *_prose_numbers(result, "disagreement "),
     ]
     for item in result["synthesis"]["disagreements"]:
         lines.append(f"- {text(item['topic'])} ({text(item['kind'])})")
@@ -231,6 +294,11 @@ def _disagreements(result: dict) -> list[str]:
     if not result["synthesis"]["disagreements"]:
         lines.append("- None recorded. Agreement is not confirmation.")
     return [*lines, ""]
+
+
+def _target(item: dict) -> str:
+    moved = f", now {refs(item['moved_to'])}" if item["moved_to"] else ""
+    return text(item["target"]) + moved
 
 
 def _standing(result: dict) -> list[str]:
@@ -252,7 +320,7 @@ def _standing(result: dict) -> list[str]:
         for item in group:
             outcome = "" if item["resolution"] == "open" else f" - {RESOLUTION[item['resolution']]}"
             lines.append(
-                f"- **{text(item['ref'])}** against {text(item['target'])} "
+                f"- **{text(item['ref'])}** against {_target(item)} "
                 f"({text(item['severity'])}, {words(item['issue'])}{outcome}): {short(item['text'])}"
             )
         lines += [*([] if group else ["- None."]), ""]
@@ -285,10 +353,19 @@ def _changed(result: dict) -> list[str]:
 
 def _open_ends(result: dict) -> list[str]:
     final = result["synthesis"]
-    note = "Written by the synthesizer. The program checked only that numbers occur in the input."
-    lines = ["## Open questions", "", note, "", *bullets(final["open_questions"]), ""]
-    lines += ["## What would change this", "", note, "", *bullets(final["change_conditions"]), ""]
+    note = "Written by the synthesizer and not checked by the program."
+    lines = ["## Open questions", "", note, "", *_prose_numbers(result, "open question ")]
+    lines += [*bullets(final["open_questions"]), ""]
+    lines += [
+        "## What would change this",
+        "",
+        note,
+        "",
+        *_prose_numbers(result, "change condition "),
+    ]
+    lines += [*bullets(final["change_conditions"]), ""]
     lines += ["## Possible next steps", "", "Suggestions written by the synthesizer.", ""]
+    lines += _prose_numbers(result, "next step ")
     lines += [f"- {text(x['text'])} (from {refs(x['basis'])})" for x in final["next_steps"]]
     return [*lines, *([] if final["next_steps"] else ["- None recorded."]), ""]
 
@@ -306,15 +383,15 @@ def _ledger(result: dict) -> list[str]:
     lines = [
         "## A1. How the input was read",
         "",
-        f"{source} The classification decides what may support an inference, so check it: an "
-        "interpretation listed as an event would be a mistake.",
+        f'{source} The computed "weakest thing underneath" lines depend on this classification, so '
+        "check it: an interpretation listed as an event would be a mistake.",
         "",
         f"Question as understood: {text(ledger['restated_question'])}",
         "",
     ]
     for item in ledger["items"]:
         lines.append(f"- **{text(item['id'])}** ({words(item['kind'])}) {text(item['text'])}")
-        lines += _quotes(item["quotes"], "  ")
+        lines += [*_numbers(item["numbers"], "  "), *_quotes(item["quotes"], "  ")]
     lines += ["", "Ambiguities:", "", *bullets(ledger["ambiguities"]), ""]
     if result["calculations"]:
         lines += [
@@ -378,6 +455,7 @@ def _readings(result: dict) -> list[str]:
             f"- Confidence it stated: {text(item['confidence'])}",
             "- Position: "
             + (text(position) if position else "no answer. " + text(item["inconclusive_reason"])),
+            *_numbers(item["answer_numbers"], "  "),
         ]
         for statement in item["statements"]:
             state = ", retracted" if statement["retracted"] else ""
@@ -386,7 +464,7 @@ def _readings(result: dict) -> list[str]:
                 f"- **{text(statement['id'])}** ({STATUS[statement['status']]}{state}) "
                 f"{text(statement['text'])}{basis}"
             )
-            lines += _quotes(statement["quotes"], "  ")
+            lines += [*_numbers(statement["numbers"], "  "), *_quotes(statement["quotes"], "  ")]
         for change in item["changes"]:
             if before := change["before"]:
                 was = before["text"] if isinstance(before, dict) else before
@@ -411,7 +489,7 @@ def _exchange(result: dict) -> list[str]:
     for item in result["challenges"]:
         state = "standing" if item["standing"] else "settled"
         lines += [
-            f"- **{text(item['ref'])}** against {text(item['target'])} "
+            f"- **{text(item['ref'])}** against {_target(item)} "
             f"({text(item['severity'])}, {words(item['issue'])}): {text(item['text'])}",
             *_quotes(item["quotes"], "  "),
             f"  - Outcome: {state}; {RESOLUTION[item['resolution']]}",
@@ -446,7 +524,12 @@ def _calls(result: dict) -> list[str]:
     ]
     lines += [
         f"- {text(c['name'])}: {text(c['outcome'])}, {len(c['attempts'])} attempt(s), {c['seconds']} s, "
-        f"model reported: {text(c['reported_model'] or 'not reported')}"
+        + (
+            f"model requested: {text(c['requested_model'])}; "
+            if c["requested_model"] and c["requested_model"] != c["reported_model"]
+            else ""
+        )
+        + f"model reported: {text(c['reported_model'] or 'not reported')}"
         for c in result["calls"]
     ]
     return [*lines, ""]
