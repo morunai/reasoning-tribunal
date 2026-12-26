@@ -34,6 +34,7 @@ def engine(monkeypatch):
     stub = types.ModuleType("reasoning_tribunal.protocol")
     stub.new_run_id = lambda: "run-" + uuid.uuid4().hex
     stub.read_status = read_status
+    stub.load_result = lambda folder: {}
     monkeypatch.setitem(sys.modules, "reasoning_tribunal.protocol", stub)
     return stub
 
@@ -313,3 +314,33 @@ def caught_name():
         Document(name="bad name", text="x")
     except ValueError as exc:
         return exc
+
+
+def test_a_long_listing_marks_what_it_did_not_check(tmp_path, engine, monkeypatch):
+    monkeypatch.setattr("reasoning_tribunal.jobs.LISTING_SECONDS", 0.05)
+    engine.load_result = lambda folder: time.sleep(0.1) or {}
+    for digit in "678":
+        write(tmp_path, "run-" + digit * 32, status="complete")
+    rows = manager(tmp_path, Runner()).recent()
+    assert [r["verification"] for r in rows] == ["verified", "not checked", "not checked"]
+    assert "May be degraded" in rows[1]["note"]
+
+
+def test_listing_shows_what_a_complete_run_lost(tmp_path, engine):
+    good, bad = ("run-" + digit * 32 for digit in "45")
+    for run_id in (good, bad):
+        write(tmp_path, run_id, status="complete")
+    failure = {"participant": "b", "stage": "assess", "message": "Too slow", "call": "003"}
+
+    def load_result(folder):  # verifies, by default
+        if folder.name == bad:
+            raise TribunalError("Artifact hash mismatch")
+        calls = [{"spec": {"id": "a"}, "outcome": "accepted", "reported_model": None}]
+        return {"degraded": True, "failures": [failure], "calls": calls}
+
+    engine.load_result = load_result
+    rows = {row["run_id"]: row for row in manager(tmp_path, Runner()).recent()}
+    assert rows[good]["verification"] == "verified" and rows[good]["degraded"] is True
+    assert rows[good]["unconfirmed_models"] == ["a"]
+    assert rows[good]["lost"] == [{"participant": "b", "stage": "assess", "message": "Too slow"}]
+    assert rows[bad]["verification"] == "failed" and "degraded" not in rows[bad]

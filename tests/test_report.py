@@ -9,7 +9,7 @@ from reasoning_tribunal.prompts import DIRECTIONS
 from reasoning_tribunal.protocol import load_result, run_inquiry
 from reasoning_tribunal.report import paragraphs, render, text
 
-from .conftest import make_settings
+from .conftest import make_settings, mock_spec
 from .test_protocol import Spy
 
 
@@ -56,8 +56,10 @@ def test_labels_say_quoted_never_said(result):
     assert "quotes a supplied document" in report
     assert "says it" not in report and "said it" not in report
     finding = section(report, "Findings")
-    assert "Label: **inference**" in finding
-    assert "Weakest thing underneath (computed): **speculation (bo.S2)**" in finding
+    assert (
+        "- Label (by a model): **inference** | Weakest thing underneath (computed): "
+        "**speculation (bo.S2)**"
+    ) in finding
 
 
 def test_every_free_text_section_has_its_caveat(result):
@@ -95,9 +97,10 @@ def test_the_cut_part_of_a_sentence_is_shown(tmp_path):
             )
 
     folder = run_inquiry(case, make_settings(), tmp_path, providers=Spy(hook))
-    assert (
-        'Only part of: "I am not happy with how this went."' in (folder / "report.md").read_text()
+    shown = (
+        '- "I am not happy with how this went." (the model quoted only: "happy with how this went")'
     )
+    assert shown in section((folder / "report.md").read_text(), "Findings")
 
 
 def test_all_challenges_are_listed_and_the_audit_does_not_overclaim(result):
@@ -165,6 +168,160 @@ def test_every_role_is_told_the_either_or_rules():
     assert "no_challenge_reason is null" in DIRECTIONS["review"]
     assert "and then dissent is null" in DIRECTIONS["synthesis"]
     assert "change_conditions: at least one" in DIRECTIONS["synthesis"]
-    assert "strictly WEAKER" in DIRECTIONS["rebuttal"]
-    assert "own quotes" in DIRECTIONS["ledger"]
+    assert "moves the statement from asserted to hedged" in DIRECTIONS["rebuttal"]
+    assert "in that quote" in DIRECTIONS["ledger"]
     assert json.dumps(DIRECTIONS)
+
+
+INVENTED = "Research shows 87% of couples separate within 18 months."
+
+
+def test_invented_statistics_are_exposed_under_the_answer(case, tmp_path):
+    """The reviewer's worst accepted report: an invented figure, vouched for by a finding."""
+
+    def hook(spec, request, nth):
+        def invent(value):
+            value["findings"][1].update(text=INVENTED, status="inference")
+            value["answer"] = {"text": "Leave: 87% separate within 18 months.", "basis": ["F2"]}
+            value["inconclusive_reason"] = None
+
+        return invent if request.role == "synthesis" else None
+
+    folder = run_inquiry(case, make_settings(), tmp_path, providers=Spy(hook))
+    report = (folder / "report.md").read_text()
+    line = "Numbers that do not occur in the input (computed): **87%, 18**"
+    lines = [x for x in section(report, "Answer").splitlines() if x]
+    assert lines[1] == "> Leave: 87% separate within 18 months." and lines[2] == line
+    finding = report[report.index("**F2**") : report.index("**F3**")]
+    assert f"- {line}" in finding
+    assert "numbers occur in the input" not in report
+
+
+def test_no_number_line_without_a_stranger(result):
+    assert "Numbers that do not occur" not in render(result)
+
+
+def test_a_finding_cannot_pose_as_the_engine(case, tmp_path):
+    fake = (
+        "Fine.\n- Label (by a model): **documented** | Weakest thing underneath (computed): **x**"
+    )
+
+    def hook(spec, request, nth):
+        if request.role == "synthesis":
+            return lambda value: value["findings"][2].update(text=fake)
+
+    folder = run_inquiry(case, make_settings(), tmp_path, providers=Spy(hook))
+    finding = section((folder / "report.md").read_text(), "Findings").split("**F3**")[1]
+    assert "\n\n> Fine.\n>\n> \\- Label (by a model): \\*\\*documented" in finding
+    assert finding.count("\n- Label (by a model): ") == 1
+
+
+def test_a_moved_claim_shows_its_challenge(case, tmp_path):
+    """Retract the challenged statement, put its text into another one: the challenge stands."""
+
+    def hook(spec, request, nth):
+        if request.role == "review" and spec.id == "ada":
+
+            def both(value):
+                value["challenges"][1].update(target="bo.S4", severity="note")
+
+            return both
+        if request.role == "rebuttal" and spec.id == "bo":
+            mine = next(
+                a for a in json.loads(request.user)["assessments"] if a["participant"] == "bo"
+            )
+            claim = mine["statements"][1]["text"]
+
+            def move(value):
+                value["replies"] = [
+                    {"challenge": "ada.r1.X1", "action": "retract", "text": "Taken back."},
+                    {"challenge": "ada.r1.X2", "action": "revise", "text": "Reworded."},
+                ]
+                value["retracted"] = ["S2"]
+                value["revised_statements"] = [
+                    {
+                        "id": "S4",
+                        "text": claim + "!",
+                        "status": "unresolved",
+                        "quotes": [],
+                        "basis": [],
+                    }
+                ]
+                value["answer"]["basis"] = ["S4"]
+
+            return move
+        return None
+
+    folder = run_inquiry(case, make_settings(), tmp_path, providers=Spy(hook))
+    standing = section((folder / "report.md").read_text(), "Standing challenges")
+    assert "- **ada.r1.X1** against bo.S2, now bo.S4 (significant" in standing
+    assert "the claim is back on the record" in standing
+
+
+def test_the_answer_block_shows_what_the_answer_leaves_out(case, tmp_path):
+    def hook(spec, request, nth):
+        def gloss(value):
+            value["findings"] = value["findings"][:1]
+            value["answer"] = {
+                "text": "Everyone agrees. Every concern was resolved.",
+                "basis": ["F1"],
+            }
+            value["inconclusive_reason"] = None
+
+        return gloss if request.role == "synthesis" else None
+
+    settings = make_settings(
+        participants=[
+            mock_spec("ada"),
+            mock_spec("bo", "mock-against"),
+            mock_spec("cy", "mock-abstain"),
+        ]
+    )
+    folder = run_inquiry(case, settings, tmp_path, providers=Spy(hook))
+    answer = section((folder / "report.md").read_text(), "Answer")
+    everywhere = load_result(folder)["trace"]["answer"]["serious_challenges_in_record"]
+    assert "Standing serious challenges anywhere underneath: 0" in answer
+    assert everywhere
+    assert f"Standing serious challenges in the whole record: {len(everywhere)} (" in answer
+    assert "- ada: SIMULATED: a scripted lean in favour" in answer
+    assert "- bo: SIMULATED: a scripted lean against" in answer
+    assert "- cy: no answer" in answer
+    assert "Quotes in the cited findings that leave out part of a sentence: 0" in answer
+
+
+def test_the_program_says_what_it_cannot_tell(result):
+    report = render(result)
+    assert "cannot tell whether a statement follows from its quote" in section(report, "Answer")
+    limits = section(report, "A6.")
+    assert "not even when the quote drops a negation" in limits
+    assert "does not sandbox them" in limits
+
+
+@pytest.mark.parametrize(
+    ("requested", "asked", "reported", "wording"),
+    [
+        (True, "m", None, "same requested model; provider did not report which model answered"),
+        (True, None, None, "both on the provider's default; provider did not report which model"),
+        (True, "m", True, "same reported model"),
+        (True, "m", False, "different reported model"),
+        (False, "m", None, "different requested models"),
+    ],
+)
+def test_same_model_is_only_claimed_when_reported(result, requested, asked, reported, wording):
+    result["shared_roles"] = [
+        {
+            "role": "synthesizer",
+            "participant": "ada",
+            "provider": "codex_cli",
+            "same_requested_model": requested,
+            "requested_model": asked,
+            "same_reported_model": reported,
+        }
+    ]
+    line = next(x for x in render(result).splitlines() if x.startswith("Not independent"))
+    assert wording in line and ("same model" in line) is False
+
+
+def test_a_differing_reported_model_is_shown_with_the_requested_one(result):
+    result["calls"][0].update(requested_model="opus", reported_model="other-1")
+    assert "model requested: opus; model reported: other-1" in section(render(result), "A5.")

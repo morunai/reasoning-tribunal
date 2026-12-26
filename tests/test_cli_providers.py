@@ -248,6 +248,9 @@ def test_failures(home, name, mode, kind, retryable):
         ("claude", "other-tool", "unavailable"),
         ("claude", "odd-tool", "unavailable"),
         ("claude", "mcp-tool", "unavailable"),
+        ("claude", "other-result", "unavailable"),
+        ("claude", "searched", "unavailable"),
+        ("claude", "denied", "unavailable"),
         ("claude", "broken-line", "envelope"),
         ("claude", "anonymous", "envelope"),
         ("claude", "nameless-message", "envelope"),
@@ -263,6 +266,115 @@ def test_failures(home, name, mode, kind, retryable):
 )
 def test_specific_failures(home, name, mode, kind):
     assert failure(name, mode).kind == kind
+
+
+COMMAND = '{"type":"item.completed","item":{"type":"command_execution","command":"ls"}}'
+TOOL_USE = '{"type":"tool_use","name":"Bash","input":{}}'
+both = pytest.mark.parametrize("name", ["claude", "codex"])
+
+
+@both
+@pytest.mark.parametrize(
+    "line",
+    [
+        "2026-01-01T00:00:00Z " + COMMAND,
+        "\ufeff" + COMMAND,
+        "\x1b[0m" + COMMAND,
+        "[" + COMMAND + "]",
+        "plain log text",
+        '"text"',
+        '{"item":{"text":"no type"}}',
+        '{"type":7}',
+    ],
+)
+def test_every_line_must_be_an_event(home, name, line):
+    (home / "extra-output").write_text(line + "\n", encoding="utf-8")
+    assert failure(name).kind == "envelope"
+
+
+@both
+@pytest.mark.parametrize(
+    "line",
+    [
+        '{"type":"exec_command.begin","call_id":"1"}',
+        '{"type":"ExecCommandBegin"}',
+        '{"type":"response_item","payload":{"type":"function_call","name":"x"}}',
+        '{"type":"response_item","item":{"type":"command_execution"}}',
+        '{"type":"stream_event","event":{"content_block":' + TOOL_USE + "}}",
+        '{"type":"notice","detail":[[{"kind":"mcpToolCall"}]]}',
+        '{"type":"notice","command":["ls"]}',
+        '{"type":"notice","command":"ls"}',
+        '{"type":"notice","web_search_begin":{"query":"x"}}',
+        '{"type":"patch_apply_end"}',
+        '{"type":"web_search.completed"}',
+        '{"type":"file_change"}',
+        '{"type":"system","subtype":"hook_event","tool_input":{"a":1}}',
+    ],
+)
+def test_tool_activity_is_found_in_any_event(home, name, line):
+    (home / "extra-output").write_text(line + "\n")
+    assert failure(name).kind == "unavailable"
+
+
+@both
+@pytest.mark.parametrize(
+    "line",
+    [
+        '{"type":"warning","message":"model rerouted: a -> b"}',
+        '{"type":"warning","message":"Request REROUTED"}',
+        '{"type":"notice","data":{"text":"The model you chose is busy; falling back to b"}}',
+        '{"type":"model_fallback","to":"b"}',
+        '{"type":"notice","ModelReroute":{"to":"b"}}',
+        '{"type":"system","subtype":"model_refusal_fallback"}',
+    ],
+)
+def test_model_change_is_found_in_any_event(home, name, line):
+    (home / "extra-output").write_text(line + "\n")
+    assert failure(name).kind == "model_mismatch"
+
+
+@both
+@pytest.mark.parametrize(
+    "line",
+    [
+        "",
+        '{"type":"rate_limit_event","rate_limit_info":{"status":"allowed"}}',
+        '{"type":"warning","message":"This notice mentions the exec tool and a shell command"}',
+        '{"type":"warning","message":"Model metadata not found; using fallback metadata"}',
+        '{"type":"brand.new","payload":{"type":"token_count","tools":[],"command":null}}',
+    ],
+)
+def test_harmless_new_events_do_not_break_a_run(home, name, line):
+    (home / "extra-output").write_text(line + "\n")
+    assert json.loads(call(name).text) == {"ok": True}
+
+
+@pytest.mark.parametrize("kind", ["tool_use", "server_tool_use", "web_search_tool_result"])
+def test_claude_tool_use_is_found_without_its_result(home, kind):
+    block = {"type": kind, "name": "Bash", "input": {}}
+    event = {"type": "assistant", "message": {"model": "claude-default-9", "content": [block]}}
+    (home / "extra-output").write_text(json.dumps(event) + "\n")
+    assert failure("claude").kind == "unavailable"
+
+
+def test_claude_may_repeat_that_it_has_no_tools(home):
+    line = '{"type":"system","subtype":"status","tools":["StructuredOutput"],"mcp_servers":[]}\n'
+    (home / "extra-output").write_text(line)
+    call("claude")
+
+
+def test_what_the_model_writes_is_not_a_notice(home):
+    text = "The model rerouted: a -> b, after an exec_command tool call"
+    events = [
+        {"type": "item.completed", "item": {"type": kind, "text": text}}
+        for kind in ("reasoning", "agent_message")
+    ]
+    (home / "extra-output").write_text("".join(json.dumps(e) + "\n" for e in events))
+    call("codex")
+    block = {"type": "text", "text": text}
+    event = {"type": "assistant", "message": {"model": "claude-default-9", "content": [block]}}
+    (home / "extra-output").write_text(json.dumps(event) + "\n")
+    call("claude")
 
 
 def test_codex_reply_is_the_last_final_message(home):

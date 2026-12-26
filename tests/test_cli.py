@@ -83,6 +83,8 @@ def test_tampered_run_is_not_reported(tribunal, tmp_path):
     report.write_text(report.read_text() + "One more conclusion.\n")
     error(tribunal("report", report.parent.name, code=1))
     error(tribunal("verify", report.parent.name, code=1))
+    status = json.loads(tribunal("status", report.parent.name).stdout)
+    assert status["verification"] == "failed" and "summary" not in status
 
 
 def test_text_leaves_the_machine_only_on_an_explicit_flag(tribunal, tmp_path):
@@ -204,3 +206,46 @@ def test_providers(tribunal):
 
 def test_mcp_refuses_unknown_providers_before_serving(tribunal):
     assert "--providers" in error(tribunal("mcp", "--providers", "gpt", code=1))
+
+
+DEGRADED = """
+import sys
+from reasoning_tribunal import contracts, mock, registry
+class Partly(mock.MockProvider):
+    def complete(self, spec, request, **kwargs):
+        if spec.id == "mock_c":
+            raise contracts.ProviderError("auth", "Not logged in")
+        done = super().complete(spec, request, **kwargs)
+        return contracts.Completion(done.text, None, done.usage, done.seconds)
+registry.provider_for = lambda spec: Partly()
+from reasoning_tribunal.cli import app
+app(sys.argv[1:])
+"""
+
+
+def test_a_degraded_run_says_so_everywhere(tribunal, tmp_path):
+    source = str(Path(reasoning_tribunal.__file__).parents[1])
+    done = subprocess.run(
+        [sys.executable, "-c", DEGRADED, "ask", QUESTION, "--participants", "mock,mock,mock"],
+        env={**os.environ, "PYTHONPATH": source},
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert done.returncode == 0, done.stderr
+    shown = json.loads(done.stdout)
+    status = json.loads(tribunal("status", shown["run_id"]).stdout)
+    row = json.loads(tribunal("status").stdout)["recent_runs"][0]
+    for record in (shown, status["summary"], row):
+        assert record["degraded"] is True
+        assert [x["participant"] for x in record["lost"]] == ["mock_c"]
+        assert record["lost"][0]["message"] == "Not logged in"
+        assert {"mock_a", "mock_b", "synthesizer"} <= set(record["unconfirmed_models"])
+
+
+def test_store_help_names_the_real_default(tribunal, monkeypatch):
+    from reasoning_tribunal import cli, protocol
+
+    monkeypatch.delenv("TRIBUNAL_HOME")
+    default = protocol.default_store().relative_to(Path.home()).as_posix()
+    assert f"~/{default}." in cli.Store.__metadata__[0].help

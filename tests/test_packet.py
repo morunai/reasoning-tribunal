@@ -9,7 +9,7 @@ from reasoning_tribunal.mock import MockProvider
 from reasoning_tribunal.packet import load_case
 from reasoning_tribunal.protocol import run_inquiry, validate_case, verify_run
 
-from .conftest import make_settings, save_packet
+from .conftest import make_settings, save_packet, tamper
 
 
 def items(case):
@@ -113,3 +113,35 @@ def test_packet_runs_and_replays_without_a_clerk(example, tmp_path):
     # The run is frozen: changing the packet afterwards changes nothing.
     (example / "sources/operations.md").write_text("changed after the run")
     assert verify_run(folder)["status"] == "verified"
+
+
+@pytest.mark.parametrize("suffix", [".json", ".yaml", ".md"])
+def test_the_original_packet_is_kept_and_its_conversion_replayed(example, data, tmp_path, suffix):
+    (example / "packet.json").unlink()
+    raw = yaml.safe_dump(data) if suffix != ".json" else json.dumps(data, indent=1) + "\n\n"
+    if suffix == ".md":
+        raw = "---\n" + raw + "---\n\nSynthetic body.\n"
+    (example / ("packet" + suffix)).write_text(raw)
+    case = load_case(example).model_copy(update={"mode": "premise_attack"})
+    folder = run_inquiry(
+        case, make_settings(), tmp_path / "runs", providers=lambda s: MockProvider()
+    )
+    name = "inputs/packet" + suffix
+    assert (folder / name).read_text() == raw
+    assert verify_run(folder)["status"] == "verified"
+    tamper(folder, name, raw.replace("engineer-hour is valued", "engineer-hour is priced").encode())
+    with pytest.raises(TribunalError):
+        verify_run(folder)
+
+
+def test_a_case_that_strayed_from_its_packet_is_refused(example, tmp_path):
+    case = load_case(example).model_copy(update={"question": "Something else entirely?"})
+    with pytest.raises(TribunalError, match="not what its packet converts to"):
+        validate_case(case, make_settings())
+
+
+def test_the_authors_own_classifications_are_quoted_from_the_notes(example):
+    case = load_case(example)
+    for key in ("E_preferences", "E_deadline", "E_reliability"):
+        [quote] = items(case)[key].quotes
+        assert quote.startswith(key + ": ") and quote in case.context

@@ -326,8 +326,8 @@ def test_added_files_symlinks_and_relabelled_manifests_are_rejected(case, tmp_pa
 
 
 def launder(value):
-    """Present the user's belief about someone else's mind as something inferred."""
-    value["findings"][0].update(status="inference", quotes=[], derived_from=["C2"])
+    """Present a bare guess as something inferred."""
+    value["findings"][0].update(status="inference", quotes=[], derived_from=["ada.S3"])
 
 
 def test_invalid_reply_is_repaired_with_the_reason_and_kept(case, tmp_path):
@@ -339,7 +339,7 @@ def test_invalid_reply_is_repaired_with_the_reason_and_kept(case, tmp_path):
     before, after = json.loads(first.user), json.loads(second.user)
     repair = after.pop("repair")
     assert after == before and second.system == first.system
-    assert "F1: nothing it is derived from can support" in repair["validation_error"]
+    assert "F1: nothing it is derived from leads" in repair["validation_error"]
     call = load_result(folder)["calls"][-1]
     assert [a["outcome"] for a in call["attempts"]] == ["rejected", "accepted"]
     raw = next((folder / "calls").glob("*-synthesis-synth_x.response.txt")).read_text()
@@ -354,7 +354,7 @@ def test_laundering_that_is_not_repaired_never_reaches_a_report(case, tmp_path):
         "synthesis stage failed.*nothing it is derived from",
         lambda spec, request, nth: launder if request.role == "synthesis" else None,
     )
-    assert spy.roles().count("synthesis") == 2
+    assert spy.roles().count("synthesis") == 3
     assert load(folder, "manifest.json")["failure"]["kind"] == "invalid_reply"
 
 
@@ -549,6 +549,7 @@ def test_interrupt_leaves_a_sealed_failed_run(case, tmp_path, monkeypatch):
     monkeypatch.setattr(protocol.prompts, "synthesis_request", interrupted)
     with pytest.raises(KeyboardInterrupt):
         run_inquiry(case, make_settings(), tmp_path / "runs", providers=Spy())
+    monkeypatch.undo()  # verification replays the stages
     [folder] = (tmp_path / "runs").iterdir()
     assert load(folder, "manifest.json")["failure"]["kind"] == "cancelled"
     assert verify_run(folder)["status"] == "failed-run-artifacts-intact"
@@ -612,7 +613,7 @@ def test_a_reply_after_the_deadline_is_refused(case, tmp_path, late):
 def test_oversized_input_is_refused_before_anything_happens(case, tmp_path):
     big = case.model_copy(update={"context": "word " * 2000})
     settings = make_settings(input_byte_budget=9000)
-    with pytest.raises(TribunalError, match="Nothing was truncated"):
+    with pytest.raises(TribunalError, match="withheld, not truncated"):
         validate_case(big, settings)
     spy = Spy()
     with pytest.raises(TribunalError, match="over the limit"):
@@ -832,12 +833,10 @@ def test_an_address_the_input_does_not_contain_is_kept_out(case, tmp_path):
 def test_roles_shared_with_a_participant_are_disclosed(case, tmp_path):
     settings = make_settings(synthesizer=mock_spec("synth_x", "mock-for"))
     folder, _ = go(case, tmp_path, settings=settings)
-    shared = {
-        (s["role"], s["participant"]): s["same_model"] for s in load_result(folder)["shared_roles"]
-    }
-    assert shared[("synthesizer", "ada")] is True and shared[("synthesizer", "bo")] is False
-    report = (folder / "report.md").read_text()
-    assert "the synthesizer uses the same provider as ada (mock, same model)" in report
+    shared = {(s["role"], s["participant"]): s for s in load_result(folder)["shared_roles"]}
+    assert shared["synthesizer", "ada"]["same_reported_model"] is True
+    assert shared["synthesizer", "bo"]["same_reported_model"] is False
+    assert "the synthesizer uses the same provider as ada" in (folder / "report.md").read_text()
 
 
 def test_a_run_must_match_its_folder_and_its_manifest_shape(case, tmp_path):
@@ -845,7 +844,7 @@ def test_a_run_must_match_its_folder_and_its_manifest_shape(case, tmp_path):
     manifest = load(folder, "manifest.json")
     os.chmod(folder / "manifest.json", 0o600)
     (folder / "manifest.json").write_text(canonical({**manifest, "note": "trust me"}))
-    with pytest.raises(TribunalError, match="expected keys"):
+    with pytest.raises(TribunalError, match="malformed .unknown key"):
         verify_run(folder)
     (folder / "manifest.json").write_text(canonical(manifest))
     moved = folder.rename(folder.with_name(new_run_id()))
@@ -864,6 +863,20 @@ def test_special_files_are_refused_without_being_opened(case, tmp_path, name):
     read_status(folder)
 
 
+def test_empty_directories_and_a_failure_on_a_complete_run_are_rejected(case, tmp_path):
+    folder, _ = go(case, tmp_path)
+    (folder / "calls/extra").mkdir()
+    with pytest.raises(TribunalError, match="holds no artifact"):
+        verify_run(folder)
+    (folder / "calls/extra").rmdir()
+    manifest = load(folder, "manifest.json")
+    os.chmod(folder / "manifest.json", 0o600)
+    failure = {"kind": "internal", "message": "x", "stage": "close"}
+    (folder / "manifest.json").write_text(canonical({**manifest, "failure": failure}))
+    with pytest.raises(TribunalError, match="malformed"):
+        verify_run(folder)
+
+
 def test_results_are_verified_before_they_are_returned(case, tmp_path):
     folder, _ = go(case, tmp_path)
     os.chmod(folder / "result.json", 0o600)
@@ -879,3 +892,239 @@ def test_default_store_follows_the_environment(monkeypatch, tmp_path):
     assert protocol.default_store() == tmp_path / "runs"
     monkeypatch.delenv("TRIBUNAL_HOME")
     assert protocol.default_store().parts[-2:] == (".reasoning-tribunal", "runs")
+
+
+def test_a_rejected_synthesis_gets_two_more_chances(case, tmp_path):
+    def hook(spec, request, nth):
+        return launder if request.role == "synthesis" and nth < 3 else None
+
+    folder, spy = go(case, tmp_path, hook)
+    assert spy.roles().count("synthesis") == 3
+    assert verify_run(folder)["status"] == "verified"
+
+
+# ---------------------------------------------------------------- C2: nothing to peek at
+
+
+def everything(folder):
+    return {
+        p.relative_to(folder).as_posix(): p.read_bytes() for p in folder.rglob("*") if p.is_file()
+    }
+
+
+@pytest.mark.parametrize("parallel", [True, False])
+def test_a_participant_cannot_find_a_peers_reply_on_disk(case, tmp_path, parallel):
+    """What a local program running as the same user could read while its own call is in flight."""
+    seen, done = {}, threading.Event()
+
+    class Peeking(Spy):
+        def complete(self, spec, request, *, deadline, cancel):
+            [folder] = (tmp_path / "runs").iterdir()
+            if spec.id == "bo":  # answers last, and looks around first
+                if parallel:
+                    assert done.wait(5)
+                    time.sleep(0.1)  # time enough for ada's reply to be processed
+                seen[request.role] = everything(folder), read_status(folder)
+            reply = super().complete(spec, request, deadline=deadline, cancel=cancel)
+            if spec.id == "ada":
+                done.set()
+            return reply
+
+    settings = make_settings(parallel=parallel)
+    folder = run_inquiry(case, settings, tmp_path / "runs", providers=Peeking())
+    files, status = seen["assessment"]
+    assert not any("assessment" in name for name in files if name != "progress.json")
+    assert b"SIMULATED" not in files["progress.json"]
+    assert not any(b"scripted step from the input" in data for data in files.values())
+    states = {c["participant"]: c["state"] for c in status["calls"]}
+    assert states == {"clerk_x": "accepted", "ada": "accepted", "bo": "running"}
+    assert status["stage"] == "assess"
+    assert not any("review" in name for name in seen["review"][0] if name != "progress.json")
+    assert not (folder / "progress.json").exists()
+    assert verify_run(folder)["status"] == "verified"
+
+
+def test_blind_replies_reach_the_disk_together_with_the_seal(case, tmp_path, monkeypatch):
+    released, original = [], protocol._Live.release
+
+    def spying(port):
+        released.append(dict(port.held or {}))
+        original(port)
+
+    monkeypatch.setattr(protocol._Live, "release", spying)
+    go(case, tmp_path)
+    [blind] = [held for held in released if "calls/002-assessment-ada.response.txt" in held]
+    assert "sealed/ada.assessment.json" in blind and "sealed/bo.assessment.json" in blind
+    assert any(
+        json.loads(d)["stage"] == "seal" for n, d in blind.items() if n.startswith("events/")
+    )
+
+
+def test_a_stage_that_is_cut_short_still_leaves_its_calls(case, tmp_path):
+    def hook(spec, request, nth):
+        if request.role == "assessment" and spec.id == "bo":
+            raise ProviderError("auth", "Not signed in")
+
+    folder, _ = fails(case, tmp_path, "Only 1 of 2", hook)
+    names = everything(folder)
+    assert "calls/002-assessment-ada.response.txt" in names and "progress.json" not in names
+
+
+# ---------------------------------------------------------------- C3: audit metadata
+
+
+def rewrite_manifest(folder, **changes):
+    path = folder / "manifest.json"
+    os.chmod(path, 0o600)
+    manifest = {**json.loads(path.read_text()), **changes}
+    path.write_text(json.dumps(manifest))
+    return manifest
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"wall_seconds": -1.0},
+        {"wall_seconds": "fast"},
+        {"finished_at": "yesterday"},
+        {"finished_at": "2001-01-01T00:00:00+00:00"},
+        {"finished_at": "2999-01-01T00:00:00"},
+        {"status": "done"},
+        {"simulated": "true"},
+        {"failures": [{}]},
+        {"dropped": "ada"},
+        {"failure": {"kind": "internal", "message": "x", "stage": "close"}},
+        {"schema_version": "1"},
+        {"code_fingerprint": {}},
+    ],
+)
+def test_malformed_audit_metadata_is_rejected(case, tmp_path, changes):
+    folder, _ = go(case, tmp_path)
+    rewrite_manifest(folder, **changes)
+    with pytest.raises(TribunalError, match="malformed|does not match"):
+        verify_run(folder)
+
+
+def test_an_emptied_run_file_is_rejected(case, tmp_path):
+    folder, _ = go(case, tmp_path)
+    tamper(folder, "run.json", b"{}")
+    with pytest.raises(TribunalError, match="RunInfo: the audit metadata is malformed"):
+        verify_run(folder)
+
+
+def test_a_completed_run_cannot_be_passed_off_as_a_failed_one(case, tmp_path):
+    folder, _ = go(case, tmp_path)
+    failure = {"kind": "cancelled", "message": "The run was cancelled", "stage": "close"}
+    ledger = load(folder, "ledger.json")
+    ledger["items"][0]["text"] = "FORGED"
+    tamper(folder, "ledger.json", canonical(ledger).encode())
+    rewrite_manifest(folder, status="failed", failure=failure)
+    with pytest.raises(TribunalError, match="holds a completed run"):
+        load_result(folder)
+    # Remove the closing artifacts too: then the last event gives it away.
+    manifest = load(folder, "manifest.json")
+    for name in ("synthesis.json", "trace.json", "result.json", "report.md"):
+        (folder / name).unlink()
+        del manifest["artifacts"][name]
+    rewrite_manifest(folder, artifacts=manifest["artifacts"])
+    with pytest.raises(TribunalError, match="holds a completed run"):
+        load_result(folder)
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["ledger.json", "sealed/ada.assessment.json", "inputs/context.txt", "rounds/1/ada.review.json"],
+)
+@pytest.mark.parametrize("kind", ["interrupted", "invalid"])
+def test_a_failed_runs_partial_record_must_replay(case, tmp_path, monkeypatch, name, kind):
+    if kind == "interrupted":
+
+        def broken(record, ledger):
+            raise RuntimeError
+
+        monkeypatch.setattr(protocol.prompts, "synthesis_request", broken)
+        folder, _ = fails(case, tmp_path, "RuntimeError")
+    else:
+        folder, _ = fails(
+            case,
+            tmp_path,
+            "synthesis stage failed",
+            lambda s, r, n: "{}" if r.role == "synthesis" else None,
+        )
+    monkeypatch.undo()
+    assert load_result(folder)["ledger"]
+    content = (folder / name).read_text()
+    tamper(
+        folder, name, content.replace("SIMULATED", "FORGED").replace("Teodric", "Somebody").encode()
+    )
+    with pytest.raises(TribunalError):
+        load_result(folder)
+
+
+def test_a_failed_run_cannot_gain_records_or_change_its_story(case, tmp_path):
+    folder, _ = fails(
+        case,
+        tmp_path,
+        "synthesis stage failed",
+        lambda s, r, n: "{}" if r.role == "synthesis" else None,
+    )
+    failure = load(folder, "manifest.json")["failure"]
+    rewrite_manifest(folder, failure={**failure, "message": "It was fine"})
+    with pytest.raises(TribunalError, match="not what the stored replies lead to"):
+        verify_run(folder)
+    rewrite_manifest(folder, failure={**failure, "stage": "review"})
+    with pytest.raises(TribunalError, match="disagree about the failure"):
+        verify_run(folder)
+    rewrite_manifest(folder, failure=failure)
+    (folder / "sealed/zed.assessment.json").write_text("{}")
+    tamper(folder, "sealed/zed.assessment.json", b"{}")
+    with pytest.raises(TribunalError, match="does not produce: sealed/zed"):
+        verify_run(folder)
+
+
+def test_a_failure_while_closing_leaves_no_result(case, tmp_path, monkeypatch):
+    original = protocol.write_new
+
+    def full_disk(path, data):
+        if path.name == "report.md":
+            raise OSError("no space")
+        original(path, data)
+
+    monkeypatch.setattr(protocol, "write_new", full_disk)
+    folder, _ = fails(case, tmp_path, "OSError")
+    assert not (folder / "synthesis.json").exists()
+
+
+# ---------------------------------------------------------------- C4: what had left the machine
+
+
+def test_an_oversized_later_stage_says_what_was_already_sent(case, tmp_path):
+    class Remote(Spy):
+        def complete(self, spec, request, *, deadline, cancel):
+            reply = super().complete(spec, request, deadline=deadline, cancel=cancel)
+            if request.role != "assessment":
+                return reply
+            value = json.loads(reply.text)
+            value["alternative_readings"] = ["word " * 700]
+            return Completion(json.dumps(value), None, None, 0.0)
+
+    probe = Remote()
+    settings = make_settings(
+        participants=[mock_spec("ada", None, "claude_cli"), mock_spec("bo", None, "codex_cli")],
+        clerk=mock_spec("clerk_x", None, "codex_cli"),
+        synthesizer=mock_spec("synth_x", None, "claude_cli"),
+    )
+    run_inquiry(case, settings, tmp_path / "probe", providers=probe)
+    size = max(protocol.prompts.request_bytes(r) for _, r in probe.calls if r.role == "assessment")
+    settings = settings.model_copy(update={"input_byte_budget": size + 500})
+    with pytest.raises(TribunalError) as error:
+        run_inquiry(case, settings, tmp_path / "runs", providers=Remote())
+    message = str(error.value)
+    assert (
+        "The review stage was not sent, but earlier stages had already been sent to: claude_cli, codex_cli"
+        in message
+    )
+    assert "or sent" not in message
+    [folder] = (tmp_path / "runs").iterdir()
+    assert load(folder, "manifest.json")["failure"]["kind"] == "too_large"
+    assert verify_run(folder)["status"] == "failed-run-artifacts-intact"

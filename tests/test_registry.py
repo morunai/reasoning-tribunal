@@ -101,7 +101,7 @@ def test_lone_mock_becomes_two_that_disagree():
         (["claude", "codex:unverifiable"], ALL, "could not be verified"),
         (["claude", "codex"], {"claude"}, "not allowed"),
         (["claude", "gemini"], ALL, "not installed"),
-        (["claude"], ALL, 'At least 2.*"claude", "claude".*add another'),
+        (["claude"], ALL, 'At least 2.*"claude", "claude".*combine any of: claude, codex'),
         ([], ALL, "At least 2"),
         (["claude"] * 7, ALL, "At most 6"),
         (["claude", "mock"], ALL, "cannot be mixed"),
@@ -113,6 +113,22 @@ def test_lone_mock_becomes_two_that_disagree():
 def test_clear_errors(names, allowed, message):
     with pytest.raises(TribunalError, match=message):
         participants_from_names(names, frozenset(allowed))
+
+
+@pytest.mark.parametrize("names", [None, ["codex"]])
+def test_suggestions_name_only_what_works_here(names):
+    def message(allowed, names=names):
+        with pytest.raises(TribunalError) as error:
+            participants_from_names(names, frozenset(allowed))
+        return str(error.value)
+
+    text = message({"codex"})
+    assert '"codex", "codex"' in text
+    assert "mock" not in text and '"claude"' not in text and "combine" not in text
+    assert '"mock"' in message({"codex", "mock"})
+    assert "gemini," not in message({"codex", "gemini"})
+    assert '"gemini"' not in message({"codex", "gemini"})
+    assert "no allowed participant is usable" in message({"gemini"}, None)
 
 
 def test_errors_do_not_echo_what_was_typed():

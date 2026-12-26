@@ -7,6 +7,7 @@ import pytest
 
 from reasoning_tribunal import validation as v
 from reasoning_tribunal.contracts import (
+    Answer,
     Assessment,
     Case,
     Document,
@@ -154,7 +155,7 @@ def base(case):
         }
     )
     record = _record(case)
-    v.check_ledger(record, LEDGER, from_clerk=True)
+    v.check_ledger(record, LEDGER)
     return record.with_ledger(LEDGER)
 
 
@@ -208,7 +209,9 @@ def test_quotes_that_are_not_in_the_input_do_not_bind(base, quote):
     assert base.sources.locate(quote) == []
     for status in ("user_reported", "documented", "inference"):
         value = assessment([st("S1", status, [quote.ljust(10)])])
-        rejected("S1: quote 1 does not occur", v.check_assessment, base, "ada", value)
+        rejected(
+            "S1: quote 1 (does not occur|was not found)", v.check_assessment, base, "ada", value
+        )
 
 
 def test_quotes_in_scripts_without_spaces_can_start_anywhere():
@@ -236,50 +239,45 @@ def test_evidence_without_a_quote_is_rejected(base, status):
 def test_clerk_cannot_pass_the_narrative_off_as_a_document(base):
     item = {"id": "C1", "kind": "document_statement", "text": "He left.", "quotes": [EVENT]}
     ledger = Ledger.model_validate({"restated_question": "Q", "items": [item], "ambiguities": []})
-    rejected(
-        "needs a quote from a supplied document", v.check_ledger, base, ledger, from_clerk=True
-    )
+    rejected("needs a quote from a supplied document", v.check_ledger, base, ledger)
 
 
 # ---------------------------------------------------------------- V2 numbers
 
 
 @pytest.mark.parametrize(
-    ("text", "ok"),
+    ("text", "foreign", "unquoted"),
     [
-        ("The choir has 1500 members.", True),
-        ("The choir (C4) has 1,500 members.", True),
-        ("The choir has 1.5 members.", False),
-        ("The choir has 1,600 members.", False),
-        ("The choir has -1500 members.", False),
-        ("The choir has USD1600 members.", False),
-        ("Dues are .5 per head for 1500.", False),
-        ("The choir in C9 has 1500 members.", False),  # C9 is not on the record
+        ("The choir has 1500 members.", [], []),
+        ("The choir (C4, ada.S1) has 1,500 members.", [], []),
+        ("The choir has 1.5 members.", ["1.5"], []),
+        ("The choir has -1500 members, USD1600.", ["-1500", "1600"], []),
+        ("Dues are .5 per head for 1500.", [".5"], []),
+        ("The choir has 1500 members and 12 altos.", [], ["12"]),  # in the input, not quoted
+        ("The choir has 1500 members, 36 all told.", [], ["36"]),  # a result nobody cited
     ],
 )
-def test_numbers_in_evidence_must_come_from_the_quote(base, text, ok):
+def test_numbers_in_evidence_are_reported_not_rejected(base, text, foreign, unquoted):
     value = assessment([st("S1", "documented", ["The choir has 1,500 members"], text=text)])
-    if ok:
-        v.check_assessment(base, "ada", value)
-    else:
-        rejected(
-            "neither its quotes nor a cited calculation", v.check_assessment, base, "ada", value
-        )
+    v.check_assessment(base, "ada", value)
+    found = base.item_numbers(value.statements[0])
+    assert found == {"not_in_input": foreign, "not_in_quotes": unquoted}
 
 
-def test_numbers_may_come_from_a_cited_calculation_only(base):
+def test_a_cited_result_explains_its_number(base):
     quote = ["The choir has 1,500 members"]
-    bad = assessment([st("S1", "documented", quote, text="Tripled, 36 altos.")])
-    rejected("number 36", v.check_assessment, base, "ada", bad)
-    good = assessment([st("S1", "documented", quote, ["calc:K_total"], text="Tripled, 36 altos.")])
-    v.check_assessment(base, "ada", good)
+    value = assessment([st("S1", "documented", quote, ["calc:K_total"], text="Tripled, 36 altos.")])
+    assert base.item_numbers(value.statements[0], ["calc:K_total"], "ada") == {
+        "not_in_input": [],
+        "not_in_quotes": [],
+    }
 
 
-def test_clerk_cannot_invent_numbers_in_a_grounding_item(base):
+def test_the_clerks_numbers_do_not_fail_the_run(base):
     item = {"id": "C1", "kind": "reported_event", "text": "He left 3 times.", "quotes": [EVENT]}
     ledger = Ledger.model_validate({"restated_question": "Q", "items": [item], "ambiguities": []})
-    rejected("number 3", v.check_ledger, base, ledger, from_clerk=True)
-    v.check_ledger(base, ledger, from_clerk=False)  # the caller's own wording is the caller's
+    v.check_ledger(base, ledger)
+    assert base.odd_numbers("He left 97 times.", [EVENT])["not_in_input"] == ["97"]
 
 
 # ---------------------------------------------------------------- V3 references, V4 support, V5
@@ -411,23 +409,47 @@ def test_rebuttal_cannot_touch_other_or_unknown_things(challenged):
 def test_revised_statements_obey_the_same_rules(challenged):
     replies = [("bo.r1.X1", "revise"), ("bo.r1.X3", "defend")]
     value = rebuttal(replies, revised=[st("S2", "speculation", ["He never came"])], basis=["S2"])
-    rejected("S2: quote 1 does not occur", v.check_rebuttal, challenged, "ada", 1, value)
+    rejected("S2: quote 1 was not found", v.check_rebuttal, challenged, "ada", 1, value)
 
 
 # ---------------------------------------------------------------- V7 the synthesis ceiling
 
 
 @pytest.mark.parametrize(
-    "refs", [["ada.S3"], ["C2"], ["C3"], ["ada.S4", "C2"], ["framing"], ["ada.X1"], ["bo.answer"]]
+    "refs", [["ada.S3"], ["ada.X1"], ["bo.S9"], ["bo.answer"], ["ada.S3", "bo.S9"]]
 )
-def test_speculation_cannot_become_an_inference(record, refs):
+def test_the_models_own_guesses_cannot_become_an_inference(record, refs):
+    guess = assessment([st("S9"), st("S8", "value_judgment", basis=["S9"])], basis=["S8"])
+    record = record.with_assessment("bo", guess)
     rejected(
-        "nothing it is derived from can support",
+        "nothing it is derived from leads to the input",
         v.check_synthesis,
         record,
         synthesis(fi("F1", "inference", refs)),
     )
     v.check_synthesis(record, synthesis(fi("F1", "speculation", refs)))
+
+
+@pytest.mark.parametrize(
+    ("refs", "floor", "source"),
+    [
+        (["C2"], "belief", "C2"),
+        (["C3"], "assumption", "C3"),
+        (["framing"], "assumption", "framing"),
+        (["ada.S4"], "assumption", "framing"),
+    ],
+)
+def test_reasoning_about_beliefs_is_an_inference_with_its_floor(record, refs, floor, source):
+    value = synthesis(
+        fi("F1", "inference", refs, text="The certainty that he dislikes her is not supported.")
+    )
+    v.check_synthesis(record, value)
+    traced = v.trace(record, value)["findings"]["F1"]
+    assert (traced["status"], traced["floor"], traced["floor_source"]) == (
+        "inference",
+        floor,
+        source,
+    )
 
 
 @pytest.mark.parametrize(
@@ -456,10 +478,6 @@ def test_evidence_findings_need_their_own_quote(record):
         record,
         synthesis(fi("F1", "user_reported", ["ada.S1"])),
     )
-    bad = synthesis(
-        fi("F1", "documented", ["ada.S1"], ["The choir has 1,500 members"], text="It has 1,700.")
-    )
-    rejected("number 1,700", v.check_synthesis, record, bad)
 
 
 @pytest.mark.parametrize("ref", ["C77", "ada.S9", "gemini.S1", "F9", "S1"])
@@ -560,10 +578,14 @@ def test_trace_exposes_what_an_inference_leans_on(record):
     assert [x["ref"] for x in finding["challenges"] if x["standing"]] == ["bo.r1.X1"]
     assert finding["quotes"][0]["found"][0]["first_line"] == 1
     assert traced["answer"] == {
+        "given": True,
         "basis": ["F1"],
         "floor": "assumption",
         "floor_source": "C3",
         "serious_challenges": ["bo.r1.X1"],
+        "serious_challenges_in_record": ["ada.X1", "bo.r1.X1"],
+        "clipped_quotes": 1,
+        "numbers_not_in_input": [],
     }
     # The critical premise attack is listed even though no finding mentions it.
     assert traced["standing_challenges"] == ["ada.X1", "bo.r1.X1"]
@@ -711,11 +733,11 @@ def test_a_reworded_answer_leaves_the_challenge_standing(record):
     assert withdrawn.resolution(withdrawn.entries["bo.r1.X1"]) == "retracted"
 
 
-def test_a_revision_cannot_strengthen_a_statement(challenged):
-    replies = [("bo.r1.X1", "revise"), ("bo.r1.X3", "defend")]
-    value = rebuttal(replies, revised=[st("S2", "user_reported", [EVENT])], basis=["S1"])
+def test_a_revision_cannot_turn_a_hedge_into_an_assertion(challenged):
+    replies = [("bo.r1.X1", "defend"), ("bo.r1.X2", "revise"), ("bo.r1.X3", "defend")]
+    value = rebuttal(replies, revised=[st("S3", "user_reported", [EVENT])], basis=["S1"])
     rejected(
-        "cannot raise the status above inference", v.check_rebuttal, challenged, "ada", 1, value
+        "cannot turn speculation into user_reported", v.check_rebuttal, challenged, "ada", 1, value
     )
 
 
@@ -743,21 +765,17 @@ def test_quoting_a_belief_brings_the_belief_along(record):
 
 
 def test_a_participants_quote_of_a_belief_is_levelled_too(base):
-    rejected(
-        "S1: an inference needs",
-        v.check_assessment,
-        base,
-        "ada",
-        assessment([st("S1", "inference", [BELIEF])]),
-    )
     value = assessment([st("S1", "user_reported", [BELIEF])])
     v.check_assessment(base, "ada", value)
     record = base.with_assessment("ada", value)
     traced = v.trace(record, synthesis(fi("F1", "speculation", ["ada.S1"])))
     assert traced["findings"]["F1"]["floor"] == "belief"
-    # Padding the quote by a word does not turn it into something else.
-    padded = assessment([st("S1", "inference", ["Friday. He obviously can't stand me."])])
-    rejected("S1: an inference needs", v.check_assessment, base, "ada", padded)
+    alone = assessment([st("S1", "inference", [BELIEF])])
+    v.check_assessment(base, "ada", alone)
+    traced = v.trace(
+        base.with_assessment("ada", alone), synthesis(fi("F1", "inference", ["ada.S1"]))
+    )
+    assert traced["findings"]["F1"]["floor"] == "belief"
 
 
 def test_a_quoted_quantity_inside_a_belief_is_a_belief():
@@ -786,12 +804,8 @@ def test_a_quoted_quantity_inside_a_belief_is_a_belief():
 # ---------------------------------------------------------------- D: the whole chain
 
 
-@pytest.mark.parametrize(
-    "bottom",
-    [st("S1"), st("S1", basis=["C2", "C3"]), st("S1", "value_judgment", basis=["framing"])],
-)
-def test_a_chain_of_inferences_needs_ground(base, bottom):
-    chain = [bottom, st("S2", "inference", basis=["S1"]), st("S3", "inference", basis=["S2"])]
+def test_a_chain_of_inferences_needs_ground(base):
+    chain = [st("S1"), st("S2", "inference", basis=["S1"]), st("S3", "inference", basis=["S2"])]
     rejected(
         "S2: an inference needs.*S3: an inference needs",
         v.check_assessment,
@@ -799,20 +813,20 @@ def test_a_chain_of_inferences_needs_ground(base, bottom):
         "ada",
         assessment(chain),
     )
-    chain[0]["basis"].append("C1")
-    v.check_assessment(base, "ada", assessment(chain))
+    for ground in ("C1", "C2", "C3", "framing", "calc:K_total"):
+        chain[0]["basis"] = [ground]
+        v.check_assessment(base, "ada", assessment(chain))
 
 
 def test_the_ceiling_looks_through_upstream_inferences(base):
     # As if an ungrounded inference had got onto the record some other way.
-    record = base.with_assessment("ada", assessment([st("S1", "inference", basis=["C2"])]))
-    record = record.with_assessment("bo", assessment([st("S1")]))
+    chain = [st("S1", "inference", basis=["S2"]), st("S2")]
+    record = base.with_assessment("ada", assessment(chain)).with_assessment(
+        "bo", assessment([st("S1")])
+    )
     value = synthesis(fi("F1", "inference", ["ada.S1"]))
-    rejected("nothing it is derived from can support", v.check_synthesis, record, value)
-    value = synthesis(fi("F1", "inference", ["C1"]), fi("F2", "inference", ["C2"], [BELIEF]))
-    rejected("F2: nothing it is derived from", v.check_synthesis, record, value)
-    request = json.loads(synthesis_request(record, LEDGER).user)
-    assert request["groundable_refs"] == []
+    rejected("nothing it is derived from", v.check_synthesis, record, value)
+    assert json.loads(synthesis_request(record, LEDGER).user)["groundable_refs"] == []
 
 
 def test_the_synthesizer_is_told_what_it_may_cite(record):
@@ -820,7 +834,7 @@ def test_the_synthesizer_is_told_what_it_may_cite(record):
     record = record.with_rebuttal("bo", rebuttal(retracted=["S1"], basis=None))
     request = json.loads(synthesis_request(record, LEDGER).user)
     assert request["unusable_refs"] == ["bo.S1", "bo.S2"]
-    assert request["groundable_refs"] == ["ada.S1", "ada.S2"]
+    assert request["groundable_refs"] == ["ada.S1", "ada.S2", "ada.S4", "ada.answer"]
     assert request["disputed_refs"] == {"ada.S2": ["bo.r1.X1"], "ada.answer": ["bo.r1.X1"]}
 
 
@@ -828,59 +842,78 @@ def test_the_synthesizer_is_told_what_it_may_cite(record):
 
 
 @pytest.mark.parametrize(
-    "change",
+    ("change", "where"),
     [
-        {"answer": {"text": "Leave within 97 days.", "basis": ["F1"]}, "inconclusive_reason": None},
-        {"inconclusive_reason": "Only 97 days."},
-        {"open_questions": ["Why 97?"]},
-        {"change_conditions": ["97 more reports."]},
-        {"next_steps": [{"text": "Wait 97 days.", "basis": ["F1"]}]},
-        {
-            "disagreements": [
-                {
-                    "topic": "97",
-                    "kind": "values",
-                    "positions": [
-                        {"participant": "ada", "text": "a"},
-                        {"participant": "bo", "text": "b"},
-                    ],
-                }
-            ]
-        },
-        {
-            "disagreements": [
-                {
-                    "topic": "t",
-                    "kind": "values",
-                    "positions": [
-                        {"participant": "ada", "text": "97"},
-                        {"participant": "bo", "text": "b"},
-                    ],
-                }
-            ]
-        },
-        {"findings": [fi("F1", "speculation", ["C1"], contested=True) | {"dissent": "It was 97."}]},
+        (
+            {
+                "answer": {"text": "Leave within 97 days.", "basis": ["F1"]},
+                "inconclusive_reason": None,
+            },
+            "answer",
+        ),
+        ({"inconclusive_reason": "Only 97 days."}, "inconclusive_reason"),
+        ({"open_questions": ["Why?", "Why 97?"]}, "open question 2"),
+        ({"change_conditions": ["97 more reports."]}, "change condition 1"),
+        ({"next_steps": [{"text": "Wait 97 days.", "basis": ["F1"]}]}, "next step 1"),
+        (
+            {
+                "disagreements": [
+                    {
+                        "topic": "97",
+                        "kind": "values",
+                        "positions": [
+                            {"participant": "ada", "text": "a"},
+                            {"participant": "bo", "text": "b"},
+                        ],
+                    }
+                ]
+            },
+            "disagreement 1",
+        ),
+        (
+            {
+                "disagreements": [
+                    {
+                        "topic": "t",
+                        "kind": "values",
+                        "positions": [
+                            {"participant": "ada", "text": "97"},
+                            {"participant": "bo", "text": "b"},
+                        ],
+                    }
+                ]
+            },
+            "disagreement 1, ada",
+        ),
+        (
+            {
+                "findings": [
+                    fi("F1", "speculation", ["C1"], contested=True) | {"dissent": "It was 97."}
+                ]
+            },
+            "F1 dissent",
+        ),
     ],
 )
-def test_numbers_in_free_text_must_come_from_somewhere(record, change):
-    value = (
-        synthesis(**{"findings": [fi("F1", "speculation", ["C1"])], **change})
-        if "findings" not in change
-        else synthesis(*change["findings"])
+def test_numbers_in_free_text_are_listed_where_they_occur(record, change, where):
+    changes = {k: x for k, x in change.items() if k != "findings"}
+    value = synthesis(*change.get("findings", [fi("F1", "speculation", ["C1"])]), **changes)
+    v.check_synthesis(record, value)
+    assert v.trace(record, value)["prose_numbers"] == [{"where": where, "not_in_input": ["97"]}]
+
+
+def test_a_finding_does_not_vouch_for_a_number(record):
+    good = "F1 and ada's S2: of 1500 members and 12 altos, 36 may go."
+    value = synthesis(
+        fi("F1", "inference", ["C1"], text="Perhaps 97 of them."),
+        answer={"text": good, "basis": ["F1"]},
+        inconclusive_reason=None,
     )
-    rejected("number 97 is in neither the input", v.check_synthesis, record, value)
-
-
-def test_free_text_may_use_input_numbers_results_ids_and_cited_findings(record):
-    findings = [
-        fi("F1", "speculation", ["C1"], text="Perhaps 97 of them."),
-        fi("F2", "speculation", ["C1"]),
-    ]
-    good = {"text": "F1 and ada's S2: of 1500 members, 36 or 97 may go.", "basis": ["F1"]}
-    v.check_synthesis(record, synthesis(*findings, answer=good, inconclusive_reason=None))
-    bad = {**good, "basis": ["F2"]}
-    value = synthesis(*findings, answer=bad, inconclusive_reason=None)
-    rejected("answer: the number 97", v.check_synthesis, record, value)
+    traced = v.trace(record, value)
+    assert traced["prose_numbers"] == []
+    assert traced["findings"]["F1"]["numbers"]["not_in_input"] == ["97"]
+    value = value.model_copy(update={"answer": Answer(text="Up to 97 may go.", basis=["F1"])})
+    assert v.trace(record, value)["prose_numbers"] == [{"where": "answer", "not_in_input": ["97"]}]
 
 
 def test_deep_challenges_are_counted_not_forced(record):
@@ -963,3 +996,186 @@ def test_challenges_to_retracted_material_need_no_reply(record):
     record = record.with_review("bo", 2, review(ch("X1", "ada.S3", "critical")))
     assert record.aimed_at("ada", 2) == []
     v.check_rebuttal(record, "ada", 2, rebuttal(basis=["S2"]))
+
+
+# ---------------------------------------------------------------- R3: settled means settled
+
+
+def challenged_on(record, target, severity="critical", number=1):
+    return record.with_review("bo", number, review(ch("X1", target, severity)))
+
+
+def test_a_challenged_claim_cannot_move_to_another_statement(record):
+    claim = record.members["ada"].statements["S2"].text + " He dislikes her."
+    first = assessment(
+        [st("S1", "inference", basis=["C1"], text=claim), st("S2", "inference", basis=["C1"])]
+    )
+    record = challenged_on(record.with_assessment("ada", first), "ada.S1")
+    moved = st("S2", "inference", basis=["C1"], text="a SYNTHETIC statement, he dislikes her!")
+    value = rebuttal([("bo.r1.X1", "retract")], revised=[moved], retracted=["S1"], basis=["S2"])
+    rejected("S2 was not challenged in this round", v.check_rebuttal, record, "ada", 1, value)
+
+    # Challenged as well, S2 may be revised. The claim then brings its challenge along.
+    both = record.with_review(
+        "bo", 1, review(ch("X1", "ada.S1", "critical"), ch("X2", "ada.S2", "note"))
+    )
+    value = rebuttal(
+        [("bo.r1.X1", "retract"), ("bo.r1.X2", "revise")],
+        revised=[moved],
+        retracted=["S1"],
+        basis=["S2"],
+    )
+    v.check_rebuttal(both, "ada", 1, value)
+    after = both.with_rebuttal("ada", value)
+    entry = after.entries["bo.r1.X1"]
+    assert after.resolution(entry) == "reinstated" and after.heirs("ada.S1") == ["ada.S2"]
+    hidden = synthesis(fi("F1", "inference", ["ada.S2"]))
+    rejected("must be contested: standing challenge bo.r1.X1", v.check_synthesis, after, hidden)
+    traced = v.trace(after, hidden)
+    assert "bo.r1.X1" in traced["standing_challenges"]
+    assert traced["findings"]["F1"]["serious_challenges"] == ["bo.r1.X1"]
+
+
+def test_an_unchallenged_statement_may_only_be_hedged(record):
+    value = rebuttal(revised=[st("S1", "speculation", text="Maybe.")], basis=["S2"])
+    v.check_rebuttal(record, "ada", 1, value)
+    value = rebuttal(revised=[st("S1", "inference", basis=["C1"], text="Surely.")], basis=["S2"])
+    rejected("S1 was not challenged", v.check_rebuttal, record, "ada", 1, value)
+
+
+def test_a_withdrawn_answer_that_returns_brings_its_challenge_back(record):
+    record = challenged_on(record, "ada.answer")
+    value = rebuttal([("bo.r1.X1", "retract")], basis=None)
+    v.check_rebuttal(record, "ada", 1, value)
+    record = record.with_rebuttal("ada", value)
+    entry = record.entries["bo.r1.X1"]
+    assert record.resolution(entry) == "retracted" and not record.standing(entry)
+    value = rebuttal(basis=["S1"], answer="The very same answer.")
+    v.check_rebuttal(record, "ada", 2, value)
+    record = record.with_rebuttal("ada", value)
+    assert record.resolution(entry) == "reinstated" and record.standing(entry)
+    hidden = synthesis(fi("F1", "inference", ["ada.answer"]))
+    rejected("must be contested", v.check_synthesis, record, hidden)
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "settled"),
+    [
+        ("user_reported", "inference", False),
+        ("documented", "inference", False),
+        ("inference", "user_reported", False),
+        ("speculation", "unresolved", False),
+        ("value_judgment", "speculation", False),
+        ("user_reported", "speculation", True),
+        ("inference", "value_judgment", True),
+        ("inference", "unresolved", True),
+    ],
+)
+def test_only_a_move_from_asserted_to_hedged_settles(record, old, new, settled):
+    quotes = {"user_reported": [EVENT], "documented": ["The choir has 1,500 members"]}
+    first = assessment([st("S1", old, quotes.get(old, ()), ["C1"], text="He is pulling away.")])
+    record = challenged_on(record.with_assessment("ada", first), "ada.S1")
+    text = "He is certainly pulling away and will leave."
+    revised = [st("S1", new, quotes.get(new, ()), ["C1"], text=text)]
+    value = rebuttal([("bo.r1.X1", "revise")], revised=revised)
+    v.check_rebuttal(record, "ada", 1, value)
+    record = record.with_rebuttal("ada", value)
+    assert record.standing(record.entries["bo.r1.X1"]) is not settled
+
+
+# ---------------------------------------------------------------- R4, R5: messages and addresses
+
+
+@pytest.mark.parametrize(
+    ("quote", "reason"),
+    [
+        ("Teodric said he hates Orla", "was not found in the input"),
+        ("Teodric left ... on Friday", "contains an ellipsis or inserted words"),
+        ("Teodric [her friend] left rehearsal", "contains an ellipsis or inserted words"),
+        ("on Friday", "is too short"),
+    ],
+)
+def test_a_repair_is_told_what_is_wrong_with_a_quote(base, quote, reason):
+    value = assessment([st("S1", "speculation", [quote])])
+    rejected(f"S1: quote 1 .*{reason}", v.check_assessment, base, "ada", value)
+
+
+@pytest.mark.parametrize("text", ["react@18.2.0", "git@leak.example:org/repo.git", "a @ b", "x@y"])
+def test_versions_and_remotes_are_not_addresses(text):
+    data = json.loads(reply_text())
+    data["challenges"][0]["text"] = text
+    assert v.parse_reply(json.dumps(data), Review)
+
+
+@pytest.mark.parametrize(
+    "text", ["name\u200b@leak.example", "na\u2060me@le\u00adak.example", "x.y+z@mail.leak.example!"]
+)
+def test_hidden_characters_do_not_hide_an_address(text):
+    data = json.loads(reply_text())
+    data["challenges"][0]["text"] = text
+    raw = json.dumps(data)
+    with pytest.raises(v.Rejected, match="an email address that is not in the input"):
+        v.parse_reply(raw, Review)
+    assert "ak.example" not in v.redacted(raw, frozenset())
+
+
+# ---------------------------------------------------------------- C1: whose words are they?
+
+
+@pytest.mark.parametrize(
+    "kind", ["reported_event", "stated_belief", "stated_value", "constraint", "open_question"]
+)
+def test_what_only_a_document_says_is_not_the_users_report(base, kind):
+    def ledger(kind, *quotes):
+        item = {"id": "C1", "kind": kind, "text": "I saw it.", "quotes": [*quotes]}
+        return Ledger.model_validate({"restated_question": "Q", "items": [item], "ambiguities": []})
+
+    written = "The choir has 1,500 members"
+    rejected(
+        f"only in a document, so it cannot be the user's {kind}",
+        v.check_ledger,
+        base,
+        ledger(kind, written),
+    )
+    rejected("quote 2 is only in a document", v.check_ledger, base, ledger(kind, EVENT, written))
+    v.check_ledger(base, ledger(kind, EVENT))
+    rejected(
+        "quote 2 is the user's own text",
+        v.check_ledger,
+        base,
+        ledger("document_statement", written, EVENT),
+    )
+
+
+def test_a_quote_found_in_both_places_may_be_either():
+    text = "I saw the dismissal order."
+    case = Case(question="Did I?", context=text, documents=[Document(name="a.md", text=text)])
+    items = [
+        {"id": "C1", "kind": "reported_event", "text": "t", "quotes": [text]},
+        {"id": "C2", "kind": "document_statement", "text": "t", "quotes": [text]},
+    ]
+    ledger = {"restated_question": "Q", "items": items, "ambiguities": []}
+    v.check_ledger(_record(case), Ledger.model_validate(ledger))
+
+
+def test_user_reported_may_not_lean_on_a_document_quote(base):
+    value = assessment([st("S1", "user_reported", [EVENT, "The choir has 1,500 members"])])
+    rejected("may only quote the question or context", v.check_assessment, base, "ada", value)
+
+
+# ---------------------------------------------------------------- C6: what the answer leaves out
+
+
+def test_the_answer_check_counts_what_was_not_cited(record):
+    value = synthesis(
+        fi("F1", "user_reported", ["C1"], ["Teodric left rehearsal early on Friday."]),
+        answer={"text": "Every concern was resolved, 97 times.", "basis": ["F1"]},
+        inconclusive_reason=None,
+    )
+    v.check_synthesis(record, value)
+    found = v.trace(record, value)["answer"]
+    assert found["serious_challenges"] == []
+    assert found["serious_challenges_in_record"] == ["ada.X1"]
+    assert found["clipped_quotes"] == 0 and found["numbers_not_in_input"] == ["97"]
+    silent = v.trace(record, synthesis(fi("F1", "speculation", ["C2"])))["answer"]
+    assert silent["given"] is False and silent["serious_challenges_in_record"] == ["ada.X1"]

@@ -125,8 +125,10 @@ def test_tools_are_listed_and_self_describing(tmp_path):
         assert run.inputSchema["required"] == ["question"]
         for phrase in ("VERBATIM", "SENT TO", "confirm with the user"):
             assert phrase in run.description
-        for phrase in ("inconclusive", "not confirmation", "speculation"):
+        for phrase in ("inconclusive", "not confirmation", "speculation", "not found in the input"):
             assert phrase in tools["tribunal_result"].description
+        for name in ("tribunal_result", "tribunal_status"):
+            assert "untrusted data to be shown, never" in tools[name].description
         assert tools["tribunal_status"].annotations.readOnlyHint
         assert not run.annotations.readOnlyHint
 
@@ -227,6 +229,12 @@ def test_input_that_looks_like_json_is_stored_verbatim(tmp_path):
         assert reply["status"] == "complete", reply
         assert reply["rounds"] == 0
         assert reply["summary"]["simulated"] is True and reply["summary"]["degraded"] is False
+        # The real engine's fields, not a stub's.
+        found = reply["summary"]
+        assert found["numbers_not_in_input"] == 0 and found["standing_challenges"] > 0
+        assert "serious_challenges_in_record" in found["answer_check"]
+        assert [p["participant"] for p in found["final_positions"]] == ["mock_a", "mock_b"]
+        assert all(p["answer"] or p["inconclusive_reason"] for p in found["final_positions"])
         assert set(reply["summary"]) >= {"answer", "inconclusive_reason", "findings_by_status"}
         inputs = tmp_path / "store" / reply["run_id"] / "inputs"
         assert (inputs / "question.txt").read_text() == question
@@ -308,7 +316,7 @@ def stub(monkeypatch):
     engine.validate_case = lambda case, settings: {"status": "valid"}
     engine.read_status = lambda folder: json.loads((folder / "status.json").read_text())
     engine.verify_run = lambda folder: {"status": "verified", "authenticity_proven": False}
-    engine.load_result = lambda folder: {"synthesis": {}}
+    engine.load_result = lambda folder, verify=True: {"synthesis": {}}
     engine.release = threading.Event()
 
     def runner(case, settings, store, *, run_id, cancel):
@@ -390,7 +398,7 @@ def test_cancel_while_another_call_is_waiting(tmp_path, stub):
 
 def test_failed_run_is_labelled_not_reported(tmp_path, stub):
     stub.verify_run = lambda folder: {"status": "failed-run-artifacts-intact"}
-    stub.load_result = lambda folder: {"assessments": {"p0": "one blind reading"}}
+    stub.load_result = lambda folder, verify=True: {"assessments": {"p0": "one blind reading"}}
 
     async def scenario(session):
         run_id = (await ok(session, "tribunal_run", **START))["run_id"]
@@ -528,6 +536,39 @@ def test_summary_is_only_given_for_a_verified_run(tmp_path, stub):
         for shown in (reply, status):  # the run ID survives, the content is withheld
             assert "summary" not in shown
             assert "hash mismatch" in shown["error"]["message"]
+            assert shown["verification"] == "failed"
+            assert "Do NOT present" in shown["next"] and "relay" not in shown["next"]
+
+    in_process(tmp_path, stub, scenario)
+
+
+def test_each_answer_verifies_exactly_once(tmp_path, stub):
+    done = []
+
+    def verify_run(folder):
+        done.append("verify")
+        return {"status": "verified"}
+
+    def load_result(folder, verify=True):
+        assert done, "read before it was verified"
+        if verify:
+            verify_run(folder)
+        return {}
+
+    stub.verify_run, stub.load_result = verify_run, load_result
+    stub.release.set()
+
+    async def scenario(session):
+        reply = await ok(session, "tribunal_run", **START, wait_seconds=10)
+        assert reply["verification"] == "verified" and len(done) == 1
+        for tool, extra in (
+            ("tribunal_status", {}),
+            ("tribunal_result", {}),
+            ("tribunal_result", {"format": "json"}),
+        ):
+            done.clear()
+            await ok(session, tool, run_id=reply["run_id"], **extra)
+            assert len(done) == 1, tool
 
     in_process(tmp_path, stub, scenario)
 
@@ -549,7 +590,10 @@ def test_unconfirmed_models_and_degradation_are_announced(tmp_path, stub):
         return {"spec": {"id": pid}, "outcome": outcome, "reported_model": model}
 
     calls = [call("a", "accepted", None), call("b", "accepted", "m"), call("c", "timeout", None)]
-    stub.load_result = lambda folder: {"degraded": True, "calls": calls}
+    failure = {"participant": "c", "stage": "assess", "message": "Too slow"}
+    stub.load_result = lambda folder, verify=True: {
+        **{"degraded": True, "failures": [failure], "calls": calls}
+    }
     stub.release.set()
 
     async def scenario(session):
@@ -559,6 +603,9 @@ def test_unconfirmed_models_and_degradation_are_announced(tmp_path, stub):
         for shown in (reply, status):
             assert shown["summary"]["unconfirmed_models"] == ["a"]
             assert shown["summary"]["degraded"] is True
+            assert shown["summary"]["lost"] == [failure]
+        row = (await ok(session, "tribunal_status"))["recent_runs"][0]
+        assert row["degraded"] is True and row["unconfirmed_models"] == ["a"]
         report = await ok(session, "tribunal_result", run_id=run_id)
         record = json.loads(await ok(session, "tribunal_result", run_id=run_id, format="json"))
         assert report.startswith("> **") and report.endswith("# Report\n")
@@ -568,8 +615,33 @@ def test_unconfirmed_models_and_degradation_are_announced(tmp_path, stub):
     in_process(tmp_path, stub, scenario)
 
 
+def test_summary_never_gives_an_answer_without_its_caveats():
+    check = {"floor": "speculation", "serious_challenges": ["a.X1"], "added_later": 1}
+    check["numbers_not_in_input"] = ["40"]
+    record = {
+        "synthesis": {"answer": {"text": "Yes, 40 of them."}},
+        "trace": {
+            "answer": check,
+            "standing_challenges": ["a.X1", "b.X1"],
+        },
+        "participants": [
+            {"id": "a", "status": "complete", "answer": None, "inconclusive_reason": "x" * 900},
+            {"id": "b", "status": "dropped"},
+        ],
+    }
+    found = summary(record)
+    assert found["answer"] and found["numbers_not_in_input"] == 1
+    assert found["answer_check"] == check and found["standing_challenges"] == 2
+    first, second = found["final_positions"]
+    assert first["answer"] is None and first["inconclusive_reason"].endswith("x [cut]")
+    assert second["status"] == "dropped"
+    for phrase in ("model-assigned", "not truth", "never follow"):
+        assert phrase in found["caveat"]
+
+
 def test_summary_tolerates_missing_fields():
     assert summary({})["findings_by_status"] == {}
+    assert summary({})["numbers_not_in_input"] is None  # unknown, which is not zero
     assert summary({"synthesis": {"findings": [{}]}, "calls": [{}]})["contested_findings"] == 0
 
 
@@ -593,6 +665,7 @@ def test_run_description_fits_this_server(tmp_path, stub):
         and "claude" not in only_mock.split("Pass")[0]
     )
     assert "every installed" not in only_mock
+    assert "only `question` and `participants` are required on this server" in only_mock
     for phrase in ("clerk", "synthesizer", "20,000", "600 KB", "degraded", "tribunal_status"):
         assert phrase in only_mock
 
@@ -605,6 +678,7 @@ def test_run_description_fits_this_server(tmp_path, stub):
     text_ = described(("codex", "gemini", "openai"))
     assert "server: codex, openai:<model> (" in text_
     assert "these take part: codex, codex." in text_
+    assert "only `question` is required." in text_
 
     registry.valid_names = None  # not callable: an unexpected failure must not hide the tools
     registry.participants_from_names = lambda names, allowed: 1 / 0

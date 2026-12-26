@@ -5,7 +5,7 @@ from decimal import Decimal
 import pytest
 
 from reasoning_tribunal.contracts import Case
-from reasoning_tribunal.quoting import Sources, numbers, substantial
+from reasoning_tribunal.quoting import Sources, numbers, strangers, substantial
 
 
 def sources(text):
@@ -111,3 +111,114 @@ def test_large_hostile_text_is_scanned_quickly():
     Sources(case)
     known_emails(case)
     assert time.monotonic() - started < 5
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "x86 IPv6 OAuth2 k8s p95 S3 B2B v1.2.3",
+        "GPT-4, HTTP/2 and COVID-19.",
+        "(GPT-4o)",
+        "F1 and mock_2's S2",
+    ],
+)
+def test_digits_in_names_are_not_numbers(text):
+    assert strangers(text, set()) == [] and numbers(text) == set()
+
+
+@pytest.mark.parametrize(
+    ("text", "found"),
+    [
+        ("Research shows 87% of couples separate within 18 months.", ["87%", "18"]),
+        (
+            "USD500, $20, 5kg, 30-minute, 3-6 months, 50/50",
+            ["500", "20", "5", "30", "3", "6", "50"],
+        ),
+        ("On 2024-05-01, HTTP 503", ["2024", "05", "01", "503"]),
+        ("couples separate\u201487 of them", ["87"]),
+        ("p95% of them", ["95%"]),
+        ("87% and then 87% again", ["87%"]),
+    ],
+)
+def test_standalone_numbers_are_listed_as_written(text, found):
+    assert strangers(text, set()) == found
+
+
+def test_honest_repetition_is_not_flagged():
+    known = numbers(
+        "We were together for six years, about 40 percent of the time apart, and paid 5k."
+    )
+    assert strangers("After 6 years, 40% of it apart, 5,000 paid.", known) == []
+
+
+@pytest.mark.parametrize(
+    ("text", "five"),
+    [("năm ngoái", False), ("hai năm trước", False), ("năm người", True), ("năm %", True)],
+)
+def test_the_vietnamese_word_for_year_is_not_five(text, five):
+    values = {value for value, _ in numbers(text)}
+    assert (Decimal(5) in values) is five
+
+
+def test_a_spaced_k_is_not_a_thousand():
+    assert supports("5k", "5000") and not supports("5 k", "5000") and supports("5 k", "5")
+
+
+def test_two_words_bind_only_as_a_whole_sentence():
+    text = sources("Anh ấy đi rồi. Tôi sợ. Tôi buồn lắm.\nI left. Then on Friday. it rained")
+    assert text.locate("Tôi sợ.") and text.locate("Tôi sợ")
+    for fragment in ("Tôi buồn", "đi rồi.", "on Friday.", "I left"):
+        assert not text.locate(fragment) or fragment == "I left"
+    assert text.locate("I left.")
+
+
+@pytest.mark.parametrize(
+    ("text", "quote", "sentence", "before"),
+    [
+        (
+            "I do not... think he hates me at all.",
+            "think he hates me at all",
+            "I do not... think he hates me at all.",
+            None,
+        ),
+        (
+            "I do not\u2026 Think he hates me at all.",
+            "Think he hates me at all",
+            "I do not\u2026 Think he hates me at all.",
+            None,
+        ),
+        (
+            "Well. I am not, as Dr. Smith said, sure he would leave me. So.",
+            "sure he would leave me",
+            "I am not, as Dr. Smith said, sure he would leave me.",
+            None,
+        ),
+        (
+            "I never said, e.g. He hates me now.",
+            "He hates me now",
+            "I never said, e.g. He hates me now.",
+            None,
+        ),
+        (
+            "It is not true at 5 p.m. that he hates me.",
+            "that he hates me",
+            "It is not true at 5 p.m. that he hates me.",
+            None,
+        ),
+        (
+            "One. It is not true that\n\nhe hates me at all.",
+            "he hates me at all.",
+            None,
+            "One. It is not true that",
+        ),
+        (
+            "It is not true that\nhe hates me at all.",
+            "he hates me at all.",
+            "It is not true that he hates me at all.",
+            None,
+        ),
+    ],
+)
+def test_what_a_quote_cuts_off_is_shown(text, quote, sentence, before):
+    [place] = sources(text).locate(quote)
+    assert (place["sentence"], place["before"]) == (sentence, before)
