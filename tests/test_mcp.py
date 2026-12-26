@@ -24,7 +24,14 @@ from reasoning_tribunal import mcp_server
 from reasoning_tribunal.contracts import Case, ParticipantSpec, Settings
 from reasoning_tribunal.evidence import TribunalError
 from reasoning_tribunal.jobs import JobManager
-from reasoning_tribunal.mcp_server import MAX_RESULT_CHARS, build, limited, parse_providers, summary
+from reasoning_tribunal.mcp_server import (
+    MAX_RESULT_CHARS,
+    build,
+    limited,
+    notice,
+    parse_providers,
+    summary,
+)
 
 TOOLS = {
     "tribunal_run",
@@ -191,7 +198,7 @@ def test_natural_language_run_end_to_end(tmp_path):
         assert re.fullmatch(r"run-[0-9a-f]{32}", run_id)
         assert len(started["participants"]) >= 2
         assert {p["provider"] for p in started["participants"]} == {"mock"}
-        assert started["data_egress"] == []
+        assert started["data_egress_planned"] == []
         assert started["rounds"] == 1
         assert run_id in started["next"]
 
@@ -232,6 +239,7 @@ def test_input_that_looks_like_json_is_stored_verbatim(tmp_path):
         # The real engine's fields, not a stub's.
         found = reply["summary"]
         assert found["numbers_not_in_input"] == 0 and found["standing_challenges"] > 0
+        assert found["clipped_quotes"] == found["altered_quotes"] == 0
         assert "serious_challenges_in_record" in found["answer_check"]
         assert [p["participant"] for p in found["final_positions"]] == ["mock_a", "mock_b"]
         assert all(p["answer"] or p["inconclusive_reason"] for p in found["final_positions"])
@@ -412,6 +420,51 @@ def test_failed_run_is_labelled_not_reported(tmp_path, stub):
     in_process(tmp_path, stub, scenario)
 
 
+def test_actual_recipients_are_not_the_planned_ones(tmp_path, stub):
+    run_status = stub.read_status
+    calls = [{"provider": "claude_cli", "state": "failed"}, {"provider": "mock"}]
+    stub.read_status = lambda folder: run_status(folder) | {"calls": calls}
+
+    async def scenario(session):
+        arguments = {"question": QUESTION, "participants": ["mock", "codex"], "wait_seconds": 1}
+        reply = await ok(session, "tribunal_run", **arguments)
+        run_id = reply["run_id"]
+        assert reply["data_egress_planned"] == ["codex"]
+        assert reply["data_sent_to"] == ["claude"]
+        cancelled = await ok(session, "tribunal_cancel", run_id=run_id)
+        status = await ok(session, "tribunal_status", run_id=run_id)
+        assert cancelled["status"] == status["status"] == "failed"
+        assert cancelled["data_sent_to"] == status["data_sent_to"] == ["claude"]
+        tools = {tool.name: tool.description for tool in (await session.list_tools()).tools}
+        assert "`data_egress_planned` lists the providers the run will" in tools["tribunal_run"]
+
+    in_process(tmp_path, stub, scenario, allowed=("mock", "codex"))
+
+
+def test_control_characters_are_visible_in_markdown_only(tmp_path, stub):
+    raw = "left\u202eright\u009b31m\u200b\u2028end"
+    stub.verify_run = lambda folder: {"status": "failed-run-artifacts-intact"}
+    stub.load_result = lambda folder, verify=True: {"reply": raw}
+
+    async def scenario(session):
+        run_id = (await ok(session, "tribunal_run", **START))["run_id"]
+        await ok(session, "tribunal_cancel", run_id=run_id)
+        shown = await ok(session, "tribunal_result", run_id=run_id)
+        assert "leftU+202ErightU+009B31mU+200BU+2028end" in shown
+        assert shown.count("\n") > 5  # the layout is not a control character
+        record = json.loads(await ok(session, "tribunal_result", run_id=run_id, format="json"))
+        assert record["partial_record"]["reply"] == raw
+
+        def broken(folder):
+            raise TribunalError(raw)
+
+        stub.verify_run = broken
+        message = await refused(session, "tribunal_result", run_id=run_id)
+        assert "U+202E" in message and "\u202e" not in message
+
+    in_process(tmp_path, stub, scenario)
+
+
 def test_result_that_fails_verification_is_withheld(tmp_path, stub):
     def mismatch(folder):
         raise TribunalError("Artifact hash mismatch")
@@ -435,7 +488,7 @@ def test_egress_names_every_remote_provider(tmp_path, stub):
     async def scenario(session):
         arguments = {"question": QUESTION, "participants": ["mock", "codex"], "depth": "deep"}
         reply = await ok(session, "tribunal_run", **arguments)
-        assert (reply["data_egress"], reply["rounds"]) == (["codex"], 2)
+        assert (reply["data_egress_planned"], reply["rounds"]) == (["codex"], 2)
         reply = await ok(session, "tribunal_run", **arguments, rounds=0)
         assert reply["rounds"] == 0
 
@@ -637,6 +690,47 @@ def test_summary_never_gives_an_answer_without_its_caveats():
     assert second["status"] == "dropped"
     for phrase in ("model-assigned", "not truth", "never follow"):
         assert phrase in found["caveat"]
+
+
+def test_summary_shows_warnings_wherever_they_sit():
+    """The answer's own text can be clean while what it cites, or a next step, is not."""
+    record = {
+        "synthesis": {"answer": {"text": "Yes."}},
+        "trace": {
+            "answer": {
+                "basis": ["F1"],
+                "numbers_not_in_input": ["987"],
+                "clipped_quotes": 2,
+                "altered_quotes": 1,
+            },
+            "findings": {
+                "F1": {"numbers": {"not_in_input": ["987"]}},
+                "F2": {"numbers": {"not_in_input": ["55"]}},
+                "F3": {"numbers": {"not_in_input": []}},
+            },
+            "prose_numbers": [
+                {"where": "next step 1", "not_in_input": ["987"]},
+                {"where": "answer", "not_in_input": ["1"]},
+            ],
+        },
+        "model_notes": [{"participant": "a", "requested": "big", "reported": "small"}],
+        "calls": [{"spec": {"id": "b"}, "outcome": "accepted", "reported_model": None}],
+    }
+    found = summary(record)
+    assert found["numbers_not_in_input"] == 1
+    assert (found["clipped_quotes"], found["altered_quotes"]) == (2, 1)
+    assert found["numbers_not_in_input_elsewhere"] == [
+        {"where": "F2", "numbers": ["55"]},
+        {"where": "next step 1", "numbers": ["987"]},
+    ]
+    assert found["model_name_differences"] == record["model_notes"]
+    assert found["unconfirmed_models"] == ["b"]  # two different things
+    assert "a requested big, reported small" in notice(record)
+
+
+def test_summary_names_who_was_really_sent_the_text():
+    calls = [{"spec": {"id": "a", "provider": "codex_cli"}, "outcome": "timeout"}]
+    assert summary({"calls": calls})["data_sent_to"] == ["codex"]
 
 
 def test_summary_tolerates_missing_fields():

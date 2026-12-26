@@ -5,7 +5,7 @@ from decimal import Decimal
 import pytest
 
 from reasoning_tribunal.contracts import Case
-from reasoning_tribunal.quoting import Sources, numbers, strangers, substantial
+from reasoning_tribunal.quoting import Sources, as_written, numbers, occurs, strangers, substantial
 
 
 def sources(text):
@@ -13,7 +13,7 @@ def sources(text):
 
 
 def supports(text, value, tag=""):
-    return (Decimal(value), tag) in numbers(text)
+    return occurs({(Decimal(value), tag)}, numbers(text))
 
 
 @pytest.mark.parametrize(
@@ -71,7 +71,6 @@ def test_other_numbers_are_not_the_bare_number(text, wrong):
         ("took 1½ hours", "1.5"),
         ("took ½ hour", "0.5"),
         ("cost 5 million", "5000000"),
-        ("cost $5m", "5000000"),
         ("cost 1.5 thousand", "1500"),
         ("4.000 USD", "4000"),
         ("4,000 USD", "4000"),
@@ -132,7 +131,7 @@ def test_digits_in_names_are_not_numbers(text):
         ("Research shows 87% of couples separate within 18 months.", ["87%", "18"]),
         (
             "USD500, $20, 5kg, 30-minute, 3-6 months, 50/50",
-            ["500", "20", "5", "30", "3", "6", "50"],
+            ["500", "20", "5kg", "30", "3", "6", "50"],
         ),
         ("On 2024-05-01, HTTP 503", ["2024", "05", "01", "503"]),
         ("couples separate\u201487 of them", ["87"]),
@@ -222,3 +221,76 @@ def test_two_words_bind_only_as_a_whole_sentence():
 def test_what_a_quote_cuts_off_is_shown(text, quote, sentence, before):
     [place] = sources(text).locate(quote)
     assert (place["sentence"], place["before"]) == (sentence, before)
+
+
+@pytest.mark.parametrize(
+    ("text", "given", "found"),
+    [
+        ("It is 5 MW.", "It is 5 mW.", ["5 MW"]),
+        ("It is 5mW.", "It is 5 mW.", []),
+        ("It is 5 milliwatts.", "It is 5 mW.", []),
+        ("It is 5.", "It is 5 mW.", []),
+        ("It is 5 mW.", "It is 5.", []),
+        ("It took 5 months.", "It took 5 years.", ["5 months"]),
+        ("After 6 years", "sau 6 năm", []),
+        ("a 30-minute talk", "talked for 30 min", []),
+        ("It cost 5000000.", "It cost 5m.", ["5000000"]),
+        ("It cost 5 million.", "It cost 5m.", ["5 million"]),
+        ("It cost $500.", "It cost 500 dollars.", []),
+        ("It cost $500.", "It cost €500.", ["500"]),
+        ("INR987 is due.", "Nothing is due.", ["987"]),
+        ("INR987 is due.", "Go to room 987.", []),
+        ("ID987, USD-50, top 5", "Nothing.", ["987", "50", "5"]),
+        ("INR98 is due.", "Nothing is due.", ["98"]),
+        ("It runs at 5rpm.", "It runs at 5gpm.", ["5rpm"]),
+        ("GPT-4 and x86", "Nothing.", []),
+    ],
+)
+def test_a_unit_is_part_of_its_number(text, given, found):
+    assert strangers(text, numbers(given)) == found
+
+
+@pytest.mark.parametrize("text", ["Denied.", "Denied", "\n\nDenied.\n"])
+def test_a_short_whole_source_can_be_quoted(text):
+    assert sources(text).locate("Denied.") or text == "Denied"
+    [place] = sources(text).locate("Denied")
+    assert place["sentence"] is None
+
+
+def test_a_whole_line_can_be_quoted_but_not_a_word_of_it():
+    text = sources("Status\nApproved by Lin\nDone")
+    assert text.locate("Status") and text.locate("approved by lin") and text.locate("Done")
+    assert text.locate("Approved") == [] and text.locate("Lin") == [] and text.locate("...") == []
+
+
+@pytest.mark.parametrize(
+    ("typed", "same"),
+    [
+        ("“It’s – fine”", True),
+        ('"It\'s  -\nfine"', True),
+        ('"it\'s - fine"', False),
+        ('"Its - fine"', False),
+        ('"It\'s - fíne"', False),
+    ],
+)
+def test_only_typography_and_spacing_are_no_alteration(typed, same):
+    assert (as_written(typed) == as_written('"It\'s - fine"')) is same
+
+
+def test_every_occurrence_is_shown_in_the_sources_own_words():
+    text = sources("I think Lin Wants me out. Well.\nLin  wants\nme out.")
+    first, second = text.locate("lin wants me out.")
+    assert (first["text"], second["text"]) == ("Lin Wants me out.", "Lin wants me out.")
+    assert first["sentence"] == "I think Lin Wants me out." and second["sentence"] is None
+    assert first["altered"] and second["altered"]
+
+
+def test_source_text_survives_normalization_that_changes_lengths():
+    raw = "Trước đó: Straße № ½ ﬁn (thật)."
+    text = sources(raw)
+    assert text.locate("trước đó: STRASSE no ½ fin (thật).")[0]["text"] == raw
+    assert text.locate("straße № ½ ﬁn (thật)")[0]["text"] == "Straße № ½ ﬁn (thật)"
+
+
+def test_a_phrase_repeated_without_end_is_listed_in_part():
+    assert len(sources("over and over again " * 5000).locate("over and over again")) == 50

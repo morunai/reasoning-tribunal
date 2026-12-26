@@ -216,7 +216,8 @@ class Partly(mock.MockProvider):
         if spec.id == "mock_c":
             raise contracts.ProviderError("auth", "Not logged in")
         done = super().complete(spec, request, **kwargs)
-        return contracts.Completion(done.text, None, done.usage, done.seconds)
+        name = "another-name" if spec.id == "mock_b" else None
+        return contracts.Completion(done.text, name, done.usage, done.seconds)
 registry.provider_for = lambda spec: Partly()
 from reasoning_tribunal.cli import app
 app(sys.argv[1:])
@@ -240,7 +241,11 @@ def test_a_degraded_run_says_so_everywhere(tribunal, tmp_path):
         assert record["degraded"] is True
         assert [x["participant"] for x in record["lost"]] == ["mock_c"]
         assert record["lost"][0]["message"] == "Not logged in"
-        assert {"mock_a", "mock_b", "synthesizer"} <= set(record["unconfirmed_models"])
+        assert {"mock_a", "synthesizer"} <= set(record["unconfirmed_models"])
+        assert "mock_b" not in record["unconfirmed_models"]
+        assert record["model_name_differences"] == [
+            {"participant": "mock_b", "requested": "mock-b", "reported": "another-name"}
+        ]
 
 
 def test_store_help_names_the_real_default(tribunal, monkeypatch):

@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from reasoning_tribunal.contracts import Case
+from reasoning_tribunal.contracts import Case, Document
 from reasoning_tribunal.prompts import DIRECTIONS
 from reasoning_tribunal.protocol import load_result, run_inquiry
 from reasoning_tribunal.report import paragraphs, render, text
@@ -286,7 +286,10 @@ def test_the_answer_block_shows_what_the_answer_leaves_out(case, tmp_path):
     assert "- ada: SIMULATED: a scripted lean in favour" in answer
     assert "- bo: SIMULATED: a scripted lean against" in answer
     assert "- cy: no answer" in answer
-    assert "Quotes in the cited findings that leave out part of a sentence: 0" in answer
+    assert (
+        "In everything it rests on (computed): quotes that leave out part of a sentence: 0"
+        in answer
+    )
 
 
 def test_the_program_says_what_it_cannot_tell(result):
@@ -325,3 +328,64 @@ def test_same_model_is_only_claimed_when_reported(result, requested, asked, repo
 def test_a_differing_reported_model_is_shown_with_the_requested_one(result):
     result["calls"][0].update(requested_model="opus", reported_model="other-1")
     assert "model requested: opus; model reported: other-1" in section(render(result), "A5.")
+
+
+def test_the_report_never_prints_the_models_quote_as_the_source(tmp_path):
+    """The reviewer's case: 5 mW in the document, 5 MW in the synthesizer's quote."""
+    case = Case(
+        question="What is it?",
+        documents=[Document(name="spec.txt", text="The output is 5 mW today.")],
+    )
+    false = "The output is 5 MW today."
+
+    def hook(spec, request, nth):
+        if request.role == "synthesis":
+            return lambda value: value["findings"][0].update(
+                status="documented", quotes=[false], text="It delivers 5 MW."
+            )
+
+    folder = run_inquiry(case, make_settings(), tmp_path, providers=Spy(hook))
+    finding = section((folder / "report.md").read_text(), "Findings").split("**F2**")[0]
+    assert '- Quote: "The output is 5 mW today." (spec.txt, line 1)' in finding
+    assert (
+        f'**Altered.** The model wrote: "{false}"; the source says: "The output is 5 mW today."'
+        in finding
+    )
+    assert "Numbers that do not occur in the input (computed): **5 MW**" in finding
+    assert finding.count(false) == 1
+    result = load_result(folder)
+    assert result["synthesis"]["findings"][0]["quotes"] == ["The output is 5 mW today."]
+    assert json.dumps(result["trace"]).count(false) == 1  # only as model_wrote
+
+
+def test_shared_words_and_dropped_question_marks_are_shown_per_place(tmp_path):
+    case = Case(
+        question="Lin signed my dismissal order?",
+        context="I think Lin wants me out.",
+        documents=[Document(name="note.txt", text="Lin wants me out.")],
+    )
+
+    def hook(spec, request, nth):
+        if request.role == "synthesis":
+            return lambda value: value["findings"][0].update(
+                status="user_reported",
+                quotes=["Lin wants me out.", "Lin signed my dismissal order"],
+            )
+
+    folder = run_inquiry(case, make_settings(), tmp_path, providers=Spy(hook))
+    finding = section((folder / "report.md").read_text(), "Findings").split("**F2**")[0]
+    assert (
+        '- "I think Lin wants me out." (the model quoted only: "Lin wants me out.") (context, line 1)'
+        in finding
+    )
+    assert '- Quote: "Lin wants me out." (note.txt, line 1)' in finding
+    assert (
+        '- "Lin signed my dismissal order?" (the model quoted only: "Lin signed my dismissal order"; '
+        "the source sentence is a question) (question, line 1)"
+    ) in finding
+
+
+def test_other_model_names_are_noted_at_the_top(result):
+    result["model_notes"] = [{"participant": "ada", "requested": "opus", "reported": "opus-9"}]
+    report = render(result)
+    assert "ada requested opus, reported opus-9" in report[: report.index("## Question")]

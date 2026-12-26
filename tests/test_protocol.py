@@ -244,7 +244,8 @@ def test_mock_handles_any_input_and_labels_everything(case_, tmp_path):
     def texts(value, key=""):
         if isinstance(value, dict):
             for name, item in value.items():
-                yield from texts(item, name)
+                if name != "found":  # that is the input, not the script
+                    yield from texts(item, name)
         elif isinstance(value, list):
             for item in value:
                 yield from texts(item, key)
@@ -1128,3 +1129,108 @@ def test_an_oversized_later_stage_says_what_was_already_sent(case, tmp_path):
     [folder] = (tmp_path / "runs").iterdir()
     assert load(folder, "manifest.json")["failure"]["kind"] == "too_large"
     assert verify_run(folder)["status"] == "failed-run-artifacts-intact"
+
+
+# ---------------------------------------------------------------- Q6: what verification overlooked
+
+
+def test_a_duplicate_key_in_the_run_file_is_rejected(case, tmp_path):
+    folder, _ = go(case, tmp_path)
+    content = (folder / "run.json").read_text()
+    tamper(folder, "run.json", content.replace("{", '{"version": "0.0.0",', 1).encode())
+    with pytest.raises(TribunalError, match="Duplicate"):
+        verify_run(folder)
+
+
+@pytest.mark.parametrize(
+    ("key", "value"),
+    [
+        ("started_at", "never"),
+        ("started_at", "2001-01-01T00:00:00+00:00"),
+        ("started_at", "2999-01-01T00:00:00+00:00"),
+        ("seconds", 10**9),
+        ("seconds", -1.0),
+    ],
+)
+def test_calls_must_fit_into_their_run(case, tmp_path, key, value):
+    folder, _ = go(case, tmp_path)
+    name = "calls/002-assessment-ada.meta.json"
+    tamper(folder, name, (canonical({**load(folder, name), key: value}) + "\n").encode())
+    with pytest.raises(TribunalError, match="within the run|cannot be replayed"):
+        verify_run(folder)
+
+
+def test_a_provider_cannot_claim_an_absurd_duration(case, tmp_path):
+    class Slow(Spy):
+        def complete(self, spec, request, *, deadline, cancel):
+            done = super().complete(spec, request, deadline=deadline, cancel=cancel)
+            return Completion(done.text, None, None, 1e9)
+
+    folder = run_inquiry(case, make_settings(), tmp_path / "runs", providers=Slow())
+    assert load_result(folder)["totals"]["call_seconds"] < 60
+
+
+def test_a_failed_run_cannot_gain_a_reply_nobody_planned(case, tmp_path, monkeypatch):
+    def broken(record, ledger):
+        raise RuntimeError
+
+    monkeypatch.setattr(protocol.prompts, "synthesis_request", broken)
+    folder, _ = fails(case, tmp_path, "RuntimeError")
+    monkeypatch.undo()
+    (folder / "calls/099-synthesis-ghost.response.txt").write_text("x")
+    tamper(folder, "calls/099-synthesis-ghost.response.txt", b"x")
+    with pytest.raises(TribunalError, match="does not produce: calls/099"):
+        verify_run(folder)
+
+
+@pytest.mark.parametrize("stage", ["freeze", "ledger", "assess", "synthesis"])
+def test_a_failure_must_name_the_stage_that_was_reached(case, tmp_path, stage):
+    cancel = threading.Event()
+
+    def hook(spec, request, nth):
+        if request.role == "review":
+            cancel.set()
+
+    folder, _ = fails(case, tmp_path, "cancelled", hook, cancel=cancel)
+    failure = load(folder, "manifest.json")["failure"]
+    assert failure["stage"] == "review"
+    last = sorted((folder / "events").iterdir())[-1]
+    event = {**json.loads(last.read_text()), "during": stage}
+    tamper(folder, f"events/{last.name}", (canonical(event) + "\n").encode())
+    rewrite_manifest(folder, failure={**failure, "stage": stage})
+    with pytest.raises(TribunalError, match="did not stop in the stage"):
+        verify_run(folder)
+
+
+# ---------------------------------------------------------------- Q7: who answered
+
+
+def test_differing_model_names_are_recorded_not_judged(case, tmp_path):
+    class Named(Spy):
+        def complete(self, spec, request, *, deadline, cancel):
+            done = super().complete(spec, request, deadline=deadline, cancel=cancel)
+            name = {"ada": "opus-4-20990101", "synth_x": "opus-4-20990102", "bo": "opus"}.get(
+                spec.id
+            )
+            return Completion(done.text, name, None, 0.1)
+
+    settings = make_settings(
+        participants=[
+            mock_spec("ada", "opus", "claude_cli"),
+            mock_spec("bo", "opus", "claude_cli"),
+        ],
+        clerk=mock_spec("clerk_x", "opus", "claude_cli"),
+        synthesizer=mock_spec("synth_x", "opus", "claude_cli"),
+    )
+    folder = run_inquiry(case, settings, tmp_path / "runs", providers=Named())
+    result = load_result(folder)
+    assert result["model_notes"] == [
+        {"participant": "ada", "requested": "opus", "reported": "opus-4-20990101"},
+        {"participant": "synth_x", "requested": "opus", "reported": "opus-4-20990102"},
+    ]
+    shared = {
+        (s["role"], s["participant"]): s["same_reported_model"] for s in result["shared_roles"]
+    }
+    assert shared["synthesizer", "ada"] is False and shared["clerk", "ada"] is None
+    head = (folder / "report.md").read_text().split("## Question")[0]
+    assert "ada requested opus, reported opus-4-20990101" in head

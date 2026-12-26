@@ -145,3 +145,18 @@ def test_the_authors_own_classifications_are_quoted_from_the_notes(example):
     for key in ("E_preferences", "E_deadline", "E_reliability"):
         [quote] = items(case)[key].quotes
         assert quote.startswith(key + ": ") and quote in case.context
+
+
+def test_a_missing_packet_file_is_noticed(example, tmp_path):
+    folder = run_inquiry(
+        load_case(example), make_settings(), tmp_path / "runs", providers=lambda s: MockProvider()
+    )
+    result = json.loads((folder / "result.json").read_text())
+    assert result["input"]["packet"]["name"] == "packet.json"
+    tamper(folder, "inputs/packet.json", b"")
+    (folder / "inputs/packet.json").unlink()
+    manifest = json.loads((folder / "manifest.json").read_text())
+    del manifest["artifacts"]["inputs/packet.json"]
+    (folder / "manifest.json").write_text(json.dumps(manifest))
+    with pytest.raises(TribunalError, match="Replay mismatch: events/001.json"):
+        verify_run(folder)

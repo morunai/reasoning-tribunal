@@ -25,7 +25,9 @@ EVENT = "Teodric left rehearsal early"
 BELIEF = "He obviously can't stand me"
 
 
-def st(name, status="speculation", quotes=(), basis=(), text="A synthetic statement."):
+def st(name, status="speculation", quotes=(), basis=(), text=None):
+    # Every statement says something else: the same words count as the same claim.
+    text = text or f"Synthetic statement {name}."
     return {"id": name, "text": text, "status": status, "quotes": [*quotes], "basis": [*basis]}
 
 
@@ -370,7 +372,7 @@ def test_serious_challenges_need_replies_and_notes_do_not(challenged):
             "revise",
             {
                 "revised": [
-                    st("S2", "inference", basis=["S1", "C3"], text="A  synthetic STATEMENT.")
+                    st("S2", "inference", basis=["S1", "C3"], text="synthetic  STATEMENT s2!")
                 ]
             },
         ),
@@ -584,8 +586,10 @@ def test_trace_exposes_what_an_inference_leans_on(record):
         "floor_source": "C3",
         "serious_challenges": ["bo.r1.X1"],
         "serious_challenges_in_record": ["ada.X1", "bo.r1.X1"],
-        "clipped_quotes": 1,
+        "clipped_quotes": 2,  # its own, and the one ada's S1 gave below it
+        "altered_quotes": 0,
         "numbers_not_in_input": [],
+        "numbers_in_its_own_text": [],
     }
     # The critical premise attack is listed even though no finding mentions it.
     assert traced["standing_challenges"] == ["ada.X1", "bo.r1.X1"]
@@ -743,7 +747,7 @@ def test_a_revision_cannot_turn_a_hedge_into_an_assertion(challenged):
 
 def test_punctuation_is_not_a_change(challenged):
     replies = [("bo.r1.X1", "revise"), ("bo.r1.X3", "defend")]
-    same = st("S2", "inference", basis=["C3", "S1"], text="a synthetic, statement!")
+    same = st("S2", "inference", basis=["C3", "S1"], text="synthetic, statement s2")
     value = rebuttal(replies, revised=[same], basis=["S1"])
     rejected(
         "S2 is listed as revised but is unchanged", v.check_rebuttal, challenged, "ada", 1, value
@@ -1006,27 +1010,15 @@ def challenged_on(record, target, severity="critical", number=1):
 
 
 def test_a_challenged_claim_cannot_move_to_another_statement(record):
-    claim = record.members["ada"].statements["S2"].text + " He dislikes her."
+    claim = "A synthetic statement. He dislikes her."
     first = assessment(
         [st("S1", "inference", basis=["C1"], text=claim), st("S2", "inference", basis=["C1"])]
     )
     record = challenged_on(record.with_assessment("ada", first), "ada.S1")
     moved = st("S2", "inference", basis=["C1"], text="a SYNTHETIC statement, he dislikes her!")
     value = rebuttal([("bo.r1.X1", "retract")], revised=[moved], retracted=["S1"], basis=["S2"])
-    rejected("S2 was not challenged in this round", v.check_rebuttal, record, "ada", 1, value)
-
-    # Challenged as well, S2 may be revised. The claim then brings its challenge along.
-    both = record.with_review(
-        "bo", 1, review(ch("X1", "ada.S1", "critical"), ch("X2", "ada.S2", "note"))
-    )
-    value = rebuttal(
-        [("bo.r1.X1", "retract"), ("bo.r1.X2", "revise")],
-        revised=[moved],
-        retracted=["S1"],
-        basis=["S2"],
-    )
-    v.check_rebuttal(both, "ada", 1, value)
-    after = both.with_rebuttal("ada", value)
+    v.check_rebuttal(record, "ada", 1, value)
+    after = record.with_rebuttal("ada", value)
     entry = after.entries["bo.r1.X1"]
     assert after.resolution(entry) == "reinstated" and after.heirs("ada.S1") == ["ada.S2"]
     hidden = synthesis(fi("F1", "inference", ["ada.S2"]))
@@ -1036,11 +1028,11 @@ def test_a_challenged_claim_cannot_move_to_another_statement(record):
     assert traced["findings"]["F1"]["serious_challenges"] == ["bo.r1.X1"]
 
 
-def test_an_unchallenged_statement_may_only_be_hedged(record):
-    value = rebuttal(revised=[st("S1", "speculation", text="Maybe.")], basis=["S2"])
+def test_a_participant_may_correct_a_statement_nobody_challenged(record):
+    fixed = st("S1", "inference", basis=["C1"], text="It was before lunch, not after.")
+    value = rebuttal(revised=[fixed], basis=["S2"])
     v.check_rebuttal(record, "ada", 1, value)
-    value = rebuttal(revised=[st("S1", "inference", basis=["C1"], text="Surely.")], basis=["S2"])
-    rejected("S1 was not challenged", v.check_rebuttal, record, "ada", 1, value)
+    assert record.with_rebuttal("ada", value).members["ada"].statements["S1"].text == fixed["text"]
 
 
 def test_a_withdrawn_answer_that_returns_brings_its_challenge_back(record):
@@ -1176,6 +1168,157 @@ def test_the_answer_check_counts_what_was_not_cited(record):
     found = v.trace(record, value)["answer"]
     assert found["serious_challenges"] == []
     assert found["serious_challenges_in_record"] == ["ada.X1"]
-    assert found["clipped_quotes"] == 0 and found["numbers_not_in_input"] == ["97"]
+    # F1 quotes its whole sentence; the clerk's quote for C1, below it, does not.
+    assert found["clipped_quotes"] == 1 and found["numbers_not_in_input"] == ["97"]
     silent = v.trace(record, synthesis(fi("F1", "speculation", ["C2"])))["answer"]
     assert silent["given"] is False and silent["serious_challenges_in_record"] == ["ada.X1"]
+
+
+def test_a_retracted_claim_cannot_return_as_the_answer(record):
+    claim = "A SYNTHETIC statement: he dislikes her."
+    first = assessment(
+        [st("S1", "inference", basis=["C1"], text=claim), st("S2", "inference", basis=["C1"])]
+    )
+    record = challenged_on(record.with_assessment("ada", first), "ada.S1")
+    entry = record.entries["bo.r1.X1"]
+    value = rebuttal(
+        [("bo.r1.X1", "retract")],
+        retracted=["S1"],
+        basis=["S2"],
+        answer="a synthetic statement, he dislikes her!",
+    )
+    v.check_rebuttal(record, "ada", 1, value)
+    after = record.with_rebuttal("ada", value)
+    assert after.heirs("ada.S1") == ["ada.answer"]
+    assert after.resolution(entry) == "reinstated" and after.standing(entry)
+    # A different answer leaves the retraction settled.
+    plain = record.with_rebuttal(
+        "ada", rebuttal([("bo.r1.X1", "retract")], retracted=["S1"], basis=["S2"])
+    )
+    assert plain.heirs("ada.S1") == [] and not plain.standing(entry)
+
+
+# ---------------------------------------------------------------- Q3, Q4: the same words elsewhere
+
+
+def position(statements, answer):
+    value = assessment(statements)
+    return value.model_copy(update={"answer": Answer(text=answer, basis=["S1"])})
+
+
+CLAIM = "He dislikes her and wants her gone."
+
+
+def test_a_withdrawn_answer_stands_while_a_statement_repeats_it(record):
+    first = position([st("S1", "inference", basis=["C1"], text=CLAIM)], CLAIM.upper())
+    record = challenged_on(record.with_assessment("ada", first), "ada.answer")
+    value = rebuttal([("bo.r1.X1", "retract")], basis=None)
+    v.check_rebuttal(record, "ada", 1, value)
+    record = record.with_rebuttal("ada", value)
+    entry = record.entries["bo.r1.X1"]
+    assert record.resolution(entry) == "reinstated" and record.moved_to(entry) == ["ada.S1"]
+    hidden = synthesis(fi("F1", "inference", ["ada.S1"]))
+    rejected("must be contested: standing challenge bo.r1.X1", v.check_synthesis, record, hidden)
+
+
+def test_hedging_does_not_settle_a_claim_asserted_elsewhere_in_the_same_words(record):
+    first = assessment(
+        [st("S1", "inference", basis=["C1"], text=CLAIM), st("S2", "inference", basis=["C1"])]
+    )
+    record = challenged_on(record.with_assessment("ada", first), "ada.S1")
+    hedge = st("S1", "speculation", text="Perhaps something is wrong.")
+    for status, settled in (("inference", False), ("speculation", True)):
+        moved = st("S2", status, basis=["C1"], text=CLAIM)
+        value = rebuttal([("bo.r1.X1", "revise")], revised=[hedge, moved], basis=["S2"])
+        v.check_rebuttal(record, "ada", 1, value)
+        after = record.with_rebuttal("ada", value)
+        entry = after.entries["bo.r1.X1"]
+        assert after.standing(entry) is not settled
+        assert after.moved_to(entry) == ([] if settled else ["ada.S2"])
+
+
+# ---------------------------------------------------------------- Q1, Q2, Q8: what a quote shows
+
+
+@pytest.fixture
+def lin():
+    case = Case(
+        question="Did Lin sign? Lin signed my dismissal order?",
+        context="I think Lin wants me out.",
+        documents=[Document(name="spec.txt", text="The output is 5 mW today.\nLin wants me out.")],
+    )
+    ledger = {
+        "restated_question": "Q",
+        "ambiguities": [],
+        "items": [
+            {
+                "id": "C1",
+                "kind": "document_statement",
+                "text": "Output.",
+                "quotes": ["The output is 5 mW today."],
+            }
+        ],
+    }
+    record = _record(case).with_ledger(Ledger.model_validate(ledger))
+    ada = assessment([st("S1", "documented", ["The output is 5 mW today."], text="It is 5 mW.")])
+    return record.with_assessment("ada", ada).with_assessment("bo", ada)
+
+
+def test_a_false_unit_in_a_quote_is_exposed_at_every_level(lin):
+    value = synthesis(
+        fi("F1", "documented", ["ada.S1"], ["The output is 5 MW today."], text="It delivers 5 MW."),
+        fi("F2", "inference", ["F1"]),
+        answer={"text": "Yes.", "basis": ["F2"]},
+        inconclusive_reason=None,
+    )
+    v.check_synthesis(lin, value)
+    traced = v.trace(lin, value)
+    first, second = traced["findings"]["F1"], traced["findings"]["F2"]
+    [quote] = first["quotes"]
+    assert quote["quote"] == quote["found"][0]["text"] == "The output is 5 mW today."
+    assert quote["model_wrote"] == "The output is 5 MW today."
+    assert first["numbers"]["not_in_input"] == ["5 MW"]
+    assert (first["altered_quotes"], first["clipped_quotes"]) == (1, 0)
+    assert second["altered_quotes"] == 0 and second["underneath"]["altered_quotes"] == 1
+    answer = traced["answer"]
+    assert answer["numbers_not_in_input"] == ["5 MW"] and answer["numbers_in_its_own_text"] == []
+    assert answer["altered_quotes"] == 1
+
+
+def test_a_question_without_its_mark_is_cut_all_the_way_up(lin):
+    value = synthesis(
+        fi("F1", "user_reported", ["framing"], ["Lin signed my dismissal order"]),
+        fi("F2", "inference", ["F1"]),
+        answer={"text": "Yes.", "basis": ["F2"]},
+        inconclusive_reason=None,
+    )
+    v.check_synthesis(lin, value)
+    traced = v.trace(lin, value)
+    [place] = traced["findings"]["F1"]["quotes"][0]["found"]
+    assert place["question"] and place["sentence"] == "Lin signed my dismissal order?"
+    assert traced["findings"]["F1"]["clipped_quotes"] == traced["answer"]["clipped_quotes"] == 1
+
+
+@pytest.mark.parametrize(
+    ("status", "clipped"), [("user_reported", 1), ("inference", 1), ("documented", 0)]
+)
+def test_a_document_does_not_repair_a_clipped_quote_of_the_user(lin, status, clipped):
+    value = synthesis(fi("F1", status, ["framing"], ["Lin wants me out."]))
+    v.check_synthesis(lin, value)
+    traced = v.trace(lin, value)["findings"]["F1"]
+    assert traced["clipped_quotes"] == clipped
+    places = traced["quotes"][0]["found"]
+    assert [(p["source"], p["sentence"]) for p in places] == [
+        ("context", "I think Lin wants me out."),
+        ("spec.txt", None),
+    ]
+
+
+def test_words_the_user_shares_with_a_document_are_the_users(lin):
+    assert lin.quote_level(["Lin wants me out."]) == "user_reported"
+    assert lin.quote_level(["The output is 5 mW today."]) == "documented"
+
+
+def test_the_repair_message_for_a_short_quote_allows_whole_lines(lin):
+    value = assessment([st("S1", "speculation", ["mW today"])])
+    rejected("a complete sentence or line of the input", v.check_assessment, lin, "ada", value)
