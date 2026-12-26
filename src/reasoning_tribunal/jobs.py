@@ -18,7 +18,7 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
-from .contracts import RESERVED_IDS, Case, Settings
+from .contracts import REMOTE_PROVIDERS, RESERVED_IDS, Case, Settings
 from .evidence import TribunalError
 
 try:
@@ -175,6 +175,19 @@ def unconfirmed(result: dict) -> list[str]:
     return sorted(found)
 
 
+def sent_to(calls: list[dict] | None) -> list[str]:
+    """Providers off this machine that were handed a request, whatever came back.
+
+    Conservative: a call that failed before anything left is counted too.
+    """
+    names = set()
+    for call in calls or []:
+        provider = call.get("provider") or (call.get("spec") or {}).get("provider")
+        if provider in REMOTE_PROVIDERS:
+            names.add(public_name(provider))
+    return sorted(names)
+
+
 def shortfalls(result: dict) -> dict:
     """What "complete" hides. Goes with that word wherever a run is shown."""
     keys = ("participant", "provider", "stage", "round", "effect", "kind", "message")
@@ -182,6 +195,8 @@ def shortfalls(result: dict) -> dict:
         "degraded": result.get("degraded"),
         "lost": [{k: f[k] for k in keys if k in f} for f in result.get("failures") or []],
         "unconfirmed_models": unconfirmed(result),
+        # A name was reported, but not the requested one: an alias, or another model.
+        "model_name_differences": result.get("model_notes") or [],
     }
 
 
