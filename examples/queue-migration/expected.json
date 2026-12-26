@@ -1,0 +1,92 @@
+{
+  "calculations": {
+    "K_build_annual": {
+      "unit": "USD",
+      "value": "15000"
+    },
+    "K_build_first_year": {
+      "unit": "USD",
+      "value": "60000"
+    },
+    "K_build_labor": {
+      "unit": "USD*month^-1",
+      "value": "750"
+    },
+    "K_build_monthly": {
+      "unit": "USD*month^-1",
+      "value": "1250"
+    },
+    "K_build_transition": {
+      "unit": "USD",
+      "value": "45000"
+    },
+    "K_legacy_annual": {
+      "unit": "USD",
+      "value": "27000"
+    },
+    "K_legacy_annual_hours": {
+      "unit": "hour",
+      "value": "216"
+    },
+    "K_legacy_labor": {
+      "unit": "USD*month^-1",
+      "value": "1350"
+    },
+    "K_legacy_monthly": {
+      "unit": "USD*month^-1",
+      "value": "2250"
+    },
+    "K_managed_annual": {
+      "unit": "USD",
+      "value": "13200"
+    },
+    "K_managed_annual_hours": {
+      "unit": "hour",
+      "value": "72"
+    },
+    "K_managed_break_even": {
+      "unit": "month",
+      "value": "10.43478260869565217391304348"
+    },
+    "K_managed_first_year": {
+      "unit": "USD",
+      "value": "25200"
+    },
+    "K_managed_labor": {
+      "unit": "USD*month^-1",
+      "value": "450"
+    },
+    "K_managed_monthly": {
+      "unit": "USD*month^-1",
+      "value": "1100"
+    },
+    "K_managed_monthly_saving": {
+      "unit": "USD*month^-1",
+      "value": "1150"
+    },
+    "K_managed_stress_transition": {
+      "unit": "USD",
+      "value": "24000"
+    },
+    "K_managed_stress_year": {
+      "unit": "USD",
+      "value": "37200"
+    },
+    "K_managed_transition": {
+      "unit": "USD",
+      "value": "12000"
+    },
+    "K_operations_hours_released": {
+      "unit": "hour",
+      "value": "144"
+    }
+  },
+  "evidence_count": 16,
+  "fixture_choices": [
+    "B",
+    "C"
+  ],
+  "mock": true,
+  "recommendation": null,
+  "synthetic": true
+}

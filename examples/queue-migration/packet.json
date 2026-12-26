@@ -1,0 +1,487 @@
+{
+  "schema_version": "1",
+  "synthetic": true,
+  "question": "Should the fictional SaaS retain its legacy background-job system, migrate to a managed queue, or build a replacement in-house?",
+  "selection_method": "Two invented engineering memos, included completely. No retrieval, measurements or real vendor data.",
+  "limitations": [
+    "All numbers and reports are synthetic.",
+    "Cost horizon excludes unpriced failure, onboarding, tax and contract risks.",
+    "A source-backed fact here means only that an invented memo contains the statement, not that it was measured."
+  ],
+  "sources": [
+    {
+      "id": "S1",
+      "path": "sources/operations.md",
+      "description": "Synthetic operations memo",
+      "parent_ids": []
+    },
+    {
+      "id": "S2",
+      "path": "sources/review.md",
+      "description": "Synthetic review memo",
+      "parent_ids": []
+    }
+  ],
+  "evidence": [
+    {
+      "id": "E_jobs",
+      "kind": "source_fact",
+      "statement": "The fictional SaaS processes 4,000,000 background jobs per month.",
+      "locators": [
+        {
+          "source_id": "S1",
+          "start_line": 3,
+          "end_line": 3,
+          "excerpt": "The fictional SaaS processes 4,000,000 background jobs per month."
+        }
+      ],
+      "value": "4000000",
+      "unit": "job*month^-1"
+    },
+    {
+      "id": "E_legacy_host",
+      "kind": "source_fact",
+      "statement": "Legacy hosting costs 900 USD per month.",
+      "locators": [
+        {
+          "source_id": "S1",
+          "start_line": 4,
+          "end_line": 4,
+          "excerpt": "Legacy hosting costs 900 USD per month."
+        }
+      ],
+      "value": "900",
+      "unit": "USD*month^-1"
+    },
+    {
+      "id": "E_legacy_hours",
+      "kind": "supplied_claim",
+      "statement": "Legacy operations require 18 engineer-hours per month.",
+      "locators": [
+        {
+          "source_id": "S1",
+          "start_line": 5,
+          "end_line": 5,
+          "excerpt": "Legacy operations require 18 engineer-hours per month."
+        }
+      ],
+      "value": "18",
+      "unit": "hour*month^-1"
+    },
+    {
+      "id": "E_rate",
+      "kind": "assumption",
+      "statement": "An engineer-hour is valued at an assumed 75 USD, not an observed cash expense.",
+      "locators": [
+        {
+          "source_id": "S1",
+          "start_line": 6,
+          "end_line": 6,
+          "excerpt": "An engineer-hour is valued at an assumed 75 USD, not an observed cash expense."
+        }
+      ],
+      "value": "75",
+      "unit": "USD*hour^-1"
+    },
+    {
+      "id": "E_managed_host",
+      "kind": "assumption",
+      "statement": "The managed queue quote is an invented 650 USD per month.",
+      "locators": [
+        {
+          "source_id": "S1",
+          "start_line": 7,
+          "end_line": 7,
+          "excerpt": "The managed queue quote is an invented 650 USD per month."
+        }
+      ],
+      "value": "650",
+      "unit": "USD*month^-1"
+    },
+    {
+      "id": "E_managed_hours",
+      "kind": "assumption",
+      "statement": "Managed operations are estimated at 6 engineer-hours per month.",
+      "locators": [
+        {
+          "source_id": "S1",
+          "start_line": 8,
+          "end_line": 8,
+          "excerpt": "Managed operations are estimated at 6 engineer-hours per month."
+        }
+      ],
+      "value": "6",
+      "unit": "hour*month^-1"
+    },
+    {
+      "id": "E_build_host",
+      "kind": "assumption",
+      "statement": "The proposed replacement would cost 500 USD per month to host.",
+      "locators": [
+        {
+          "source_id": "S1",
+          "start_line": 9,
+          "end_line": 9,
+          "excerpt": "The proposed replacement would cost 500 USD per month to host."
+        }
+      ],
+      "value": "500",
+      "unit": "USD*month^-1"
+    },
+    {
+      "id": "E_build_hours",
+      "kind": "assumption",
+      "statement": "Replacement operations are estimated at 10 engineer-hours per month.",
+      "locators": [
+        {
+          "source_id": "S1",
+          "start_line": 10,
+          "end_line": 10,
+          "excerpt": "Replacement operations are estimated at 10 engineer-hours per month."
+        }
+      ],
+      "value": "10",
+      "unit": "hour*month^-1"
+    },
+    {
+      "id": "E_managed_migration",
+      "kind": "assumption",
+      "statement": "Migration to managed queue is estimated at 160 engineer-hours.",
+      "locators": [
+        {
+          "source_id": "S1",
+          "start_line": 11,
+          "end_line": 11,
+          "excerpt": "Migration to managed queue is estimated at 160 engineer-hours."
+        }
+      ],
+      "value": "160",
+      "unit": "hour"
+    },
+    {
+      "id": "E_build_effort",
+      "kind": "assumption",
+      "statement": "In-house replacement is estimated at 600 engineer-hours.",
+      "locators": [
+        {
+          "source_id": "S1",
+          "start_line": 12,
+          "end_line": 12,
+          "excerpt": "In-house replacement is estimated at 600 engineer-hours."
+        }
+      ],
+      "value": "600",
+      "unit": "hour"
+    },
+    {
+      "id": "E_reliability",
+      "kind": "unknown",
+      "statement": "No representative load test has measured latency or delivery reliability for either replacement.",
+      "locators": [
+        {
+          "source_id": "S1",
+          "start_line": 13,
+          "end_line": 13,
+          "excerpt": "No representative load test has measured latency or delivery reliability for either replacement."
+        }
+      ]
+    },
+    {
+      "id": "E_preferences",
+      "kind": "preference",
+      "statement": "The fictional team values operational simplicity but also wants portable job semantics.",
+      "locators": [
+        {
+          "source_id": "S1",
+          "start_line": 14,
+          "end_line": 14,
+          "excerpt": "The fictional team values operational simplicity but also wants portable job semantics."
+        }
+      ]
+    },
+    {
+      "id": "E_burden",
+      "kind": "supplied_claim",
+      "statement": "The existing system works, but its operational attention is a reported burden in this fictional memo.",
+      "locators": [
+        {
+          "source_id": "S1",
+          "start_line": 15,
+          "end_line": 15,
+          "excerpt": "The existing system works, but its operational attention is a reported burden in this fictional memo."
+        }
+      ]
+    },
+    {
+      "id": "E_horizon",
+      "kind": "assumption",
+      "statement": "The planning horizon is 12 months; no discounting or inflation is modeled.",
+      "locators": [
+        {
+          "source_id": "S2",
+          "start_line": 5,
+          "end_line": 5,
+          "excerpt": "The planning horizon is 12 months; no discounting or inflation is modeled."
+        }
+      ],
+      "value": "12",
+      "unit": "month"
+    },
+    {
+      "id": "E_stress",
+      "kind": "assumption",
+      "statement": "Synthetic stress multiplier, not a probability.",
+      "value": "2",
+      "unit": "1"
+    },
+    {
+      "id": "E_deadline",
+      "kind": "constraint",
+      "statement": "No hard migration deadline is imposed in this fictional case.",
+      "locators": [
+        {
+          "source_id": "S2",
+          "start_line": 7,
+          "end_line": 7,
+          "excerpt": "No hard migration deadline is imposed in this fictional case."
+        }
+      ]
+    }
+  ],
+  "alternatives": [
+    {
+      "id": "A",
+      "description": "Retain and maintain the legacy background-job system."
+    },
+    {
+      "id": "B",
+      "description": "Migrate to a managed queue with invented pricing and unmeasured reliability."
+    },
+    {
+      "id": "C",
+      "description": "Build and operate a replacement in-house; scope and delivery are uncertain."
+    }
+  ],
+  "calculations": [
+    {
+      "id": "K_legacy_labor",
+      "description": "Synthetic scenario: K_legacy_labor",
+      "operation": "multiply",
+      "inputs": [
+        "E_legacy_hours",
+        "E_rate"
+      ],
+      "unit": "USD*month^-1",
+      "additive": false
+    },
+    {
+      "id": "K_legacy_monthly",
+      "description": "Synthetic scenario: K_legacy_monthly",
+      "operation": "add",
+      "inputs": [
+        "E_legacy_host",
+        "K_legacy_labor"
+      ],
+      "unit": "USD*month^-1",
+      "additive": true
+    },
+    {
+      "id": "K_legacy_annual",
+      "description": "Synthetic scenario: K_legacy_annual",
+      "operation": "multiply",
+      "inputs": [
+        "K_legacy_monthly",
+        "E_horizon"
+      ],
+      "unit": "USD",
+      "additive": false
+    },
+    {
+      "id": "K_managed_labor",
+      "description": "Synthetic scenario: K_managed_labor",
+      "operation": "multiply",
+      "inputs": [
+        "E_managed_hours",
+        "E_rate"
+      ],
+      "unit": "USD*month^-1",
+      "additive": false
+    },
+    {
+      "id": "K_managed_monthly",
+      "description": "Synthetic scenario: K_managed_monthly",
+      "operation": "add",
+      "inputs": [
+        "E_managed_host",
+        "K_managed_labor"
+      ],
+      "unit": "USD*month^-1",
+      "additive": true
+    },
+    {
+      "id": "K_managed_annual",
+      "description": "Synthetic scenario: K_managed_annual",
+      "operation": "multiply",
+      "inputs": [
+        "K_managed_monthly",
+        "E_horizon"
+      ],
+      "unit": "USD",
+      "additive": false
+    },
+    {
+      "id": "K_build_labor",
+      "description": "Synthetic scenario: K_build_labor",
+      "operation": "multiply",
+      "inputs": [
+        "E_build_hours",
+        "E_rate"
+      ],
+      "unit": "USD*month^-1",
+      "additive": false
+    },
+    {
+      "id": "K_build_monthly",
+      "description": "Synthetic scenario: K_build_monthly",
+      "operation": "add",
+      "inputs": [
+        "E_build_host",
+        "K_build_labor"
+      ],
+      "unit": "USD*month^-1",
+      "additive": true
+    },
+    {
+      "id": "K_build_annual",
+      "description": "Synthetic scenario: K_build_annual",
+      "operation": "multiply",
+      "inputs": [
+        "K_build_monthly",
+        "E_horizon"
+      ],
+      "unit": "USD",
+      "additive": false
+    },
+    {
+      "id": "K_managed_transition",
+      "description": "Synthetic scenario: K_managed_transition",
+      "operation": "multiply",
+      "inputs": [
+        "E_managed_migration",
+        "E_rate"
+      ],
+      "unit": "USD",
+      "additive": false
+    },
+    {
+      "id": "K_build_transition",
+      "description": "Synthetic scenario: K_build_transition",
+      "operation": "multiply",
+      "inputs": [
+        "E_build_effort",
+        "E_rate"
+      ],
+      "unit": "USD",
+      "additive": false
+    },
+    {
+      "id": "K_managed_first_year",
+      "description": "Synthetic scenario: K_managed_first_year",
+      "operation": "add",
+      "inputs": [
+        "K_managed_annual",
+        "K_managed_transition"
+      ],
+      "unit": "USD",
+      "additive": true
+    },
+    {
+      "id": "K_build_first_year",
+      "description": "Synthetic scenario: K_build_first_year",
+      "operation": "add",
+      "inputs": [
+        "K_build_annual",
+        "K_build_transition"
+      ],
+      "unit": "USD",
+      "additive": true
+    },
+    {
+      "id": "K_managed_stress_transition",
+      "description": "Synthetic scenario: K_managed_stress_transition",
+      "operation": "multiply",
+      "inputs": [
+        "K_managed_transition",
+        "E_stress"
+      ],
+      "unit": "USD",
+      "additive": false
+    },
+    {
+      "id": "K_managed_stress_year",
+      "description": "Synthetic scenario: K_managed_stress_year",
+      "operation": "add",
+      "inputs": [
+        "K_managed_annual",
+        "K_managed_stress_transition"
+      ],
+      "unit": "USD",
+      "additive": true
+    },
+    {
+      "id": "K_managed_monthly_saving",
+      "description": "Synthetic scenario: K_managed_monthly_saving",
+      "operation": "subtract",
+      "inputs": [
+        "K_legacy_monthly",
+        "K_managed_monthly"
+      ],
+      "unit": "USD*month^-1",
+      "additive": false
+    },
+    {
+      "id": "K_managed_break_even",
+      "description": "Synthetic scenario: K_managed_break_even",
+      "operation": "divide",
+      "inputs": [
+        "K_managed_transition",
+        "K_managed_monthly_saving"
+      ],
+      "unit": "month",
+      "additive": false
+    },
+    {
+      "id": "K_legacy_annual_hours",
+      "description": "Synthetic scenario: K_legacy_annual_hours",
+      "operation": "multiply",
+      "inputs": [
+        "E_legacy_hours",
+        "E_horizon"
+      ],
+      "unit": "hour",
+      "additive": false
+    },
+    {
+      "id": "K_managed_annual_hours",
+      "description": "Synthetic scenario: K_managed_annual_hours",
+      "operation": "multiply",
+      "inputs": [
+        "E_managed_hours",
+        "E_horizon"
+      ],
+      "unit": "hour",
+      "additive": false
+    },
+    {
+      "id": "K_operations_hours_released",
+      "description": "Synthetic scenario: K_operations_hours_released",
+      "operation": "subtract",
+      "inputs": [
+        "K_legacy_annual_hours",
+        "K_managed_annual_hours"
+      ],
+      "unit": "hour",
+      "additive": false
+    }
+  ]
+}
