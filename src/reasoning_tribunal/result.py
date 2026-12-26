@@ -44,6 +44,9 @@ def build(run, record: Record, ledger, synthesis, trace) -> dict:
                 }
                 for doc in case.documents
             ],
+            "packet": {"name": run.packet[0], "sha256": digest(run.packet[1])}
+            if run.packet
+            else None,
         },
         "ledger": {
             "source": "caller" if case.ledger else run.settings.clerk.id,
@@ -54,7 +57,13 @@ def build(run, record: Record, ledger, synthesis, trace) -> dict:
                     "id": item.id,
                     "kind": item.kind,
                     "text": item.text,
-                    "quotes": validation.locations(record, item.quotes),
+                    "quotes": validation.locations(
+                        record,
+                        item.quotes,
+                        {"document_statement": True, "implied_assumption": None}.get(
+                            item.kind, False
+                        ),
+                    ),
                     "numbers": record.odd_numbers(
                         item.text, None if item.kind in UNQUOTED_KINDS else item.quotes
                     ),
@@ -65,6 +74,7 @@ def build(run, record: Record, ledger, synthesis, trace) -> dict:
         "calculations": record.calculations,
         "participants": [_participant(run, record, spec) for spec in run.settings.participants],
         "shared_roles": _shared_roles(run),
+        "model_notes": _model_notes(run),
         "challenges": [
             {
                 **entry.challenge.model_dump(mode="json"),
@@ -76,12 +86,12 @@ def build(run, record: Record, ledger, synthesis, trace) -> dict:
                 "reply": entry.reply,
                 "resolution": record.resolution(entry),
                 "standing": record.standing(entry),
-                "moved_to": record.heirs(entry.target),
+                "moved_to": record.moved_to(entry),
             }
             for entry in record.entries.values()
         ],
         "shared_blind_spots": run.blind_spots,
-        "synthesis": synthesis.model_dump(mode="json"),
+        "synthesis": _in_the_sources_words(synthesis, trace),
         "trace": trace,
         "calls": [_call(outcome) for outcome in run.outcomes],
         "totals": _totals(run),
@@ -116,7 +126,9 @@ def _participant(run, record: Record, spec: ParticipantSpec) -> dict:
         "statements": [
             {
                 **item.model_dump(mode="json"),
-                "quotes": validation.locations(record, item.quotes),
+                "quotes": validation.locations(
+                    record, item.quotes, validation.ORIGIN.get(item.status)
+                ),
                 "retracted": item.id in member.retracted,
                 "numbers": record.item_numbers(item, item.basis, spec.id),
             }
@@ -126,6 +138,28 @@ def _participant(run, record: Record, spec: ParticipantSpec) -> dict:
         "change_conditions": member.initial.change_conditions,
         "changes": [c for c in run.changes if c["participant"] == spec.id],
     }
+
+
+def _in_the_sources_words(synthesis, trace) -> dict:
+    """The synthesis for display. What the model typed as quotes stays in synthesis.json."""
+    shown = synthesis.model_dump(mode="json")
+    for item in shown["findings"]:
+        item["quotes"] = [quote["quote"] for quote in trace["findings"][item["id"]]["quotes"]]
+    return shown
+
+
+def _model_notes(run) -> list[dict]:
+    """Calls answered under another name than requested. Whether that is an alias is not ours to say."""
+    notes = {}
+    for outcome in run.outcomes:
+        spec = outcome.job.spec
+        for item in outcome.attempts:
+            if spec.model and item["reported_model"] not in {None, spec.model}:
+                notes[spec.id, spec.model, item["reported_model"]] = None
+    return [
+        {"participant": pid, "requested": requested, "reported": reported}
+        for pid, requested, reported in notes
+    ]
 
 
 def _shared_roles(run) -> list[dict]:
@@ -145,7 +179,7 @@ def _shared_roles(run) -> list[dict]:
             "same_requested_model": spec.model == other.model,
             "requested_model": spec.model,
             # None: at least one of the two was never named by the provider.
-            "same_reported_model": bool(reported[spec.id] & reported[other.id])
+            "same_reported_model": reported[spec.id] == reported[other.id]
             if reported.get(spec.id) and reported.get(other.id)
             else None,
         }

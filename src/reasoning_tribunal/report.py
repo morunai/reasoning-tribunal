@@ -47,6 +47,7 @@ RESOLUTION = {
     "withdrawn": "withdrawn by the participant who raised it",
 }
 SHORT = 280
+SHOWN = 10  # occurrences of one quote
 # Blank or reordering characters outside the control and format categories.
 _BLANK = frozenset("\u034f\u115f\u1160\u17b4\u17b5\u2800\u3164\uffa0") | {
     chr(c) for c in range(0xFE00, 0xFE0F)
@@ -101,21 +102,29 @@ def _where(place: dict) -> str:
 
 
 def _quotes(quotes, indent="") -> list[str]:
-    """The whole sentence comes first whenever the model left part of it out."""
+    """Every occurrence in the source's own words, whole sentence first where a quote is cut."""
     lines = []
     for quote in quotes:
-        said, found = text(quote["quote"]), quote["found"]
-        cut = [place for place in found if place["sentence"]]
-        if cut and len(cut) == len(found):
-            for sentence in dict.fromkeys(place["sentence"] for place in cut):
-                places = "; ".join(_where(p) for p in cut if p["sentence"] == sentence)
+        for place in quote["found"][:SHOWN]:
+            where = text(_where(place))
+            if place["sentence"]:
+                asks = "; the source sentence is a question" if place["question"] else ""
                 lines.append(
-                    f'{indent}- "{text(sentence)}" (the model quoted only: "{said}") ({text(places)})'
+                    f'{indent}- "{text(place["sentence"])}" (the model quoted only: '
+                    f'"{text(place["text"])}"{asks}) ({where})'
                 )
-        else:
-            lines.append(f'{indent}- Quote: "{said}" ({text("; ".join(map(_where, found)))})')
-        before = dict.fromkeys(p["before"] for p in found if p["before"])
-        lines += [f'{indent}  - Opens a paragraph, after: "{text(line)}"' for line in before]
+            else:
+                lines.append(f'{indent}- Quote: "{text(place["text"])}" ({where})')
+            if place["before"]:
+                lines.append(f'{indent}  - Opens a paragraph, after: "{text(place["before"])}"')
+            if place["altered"]:
+                lines.append(
+                    f'{indent}  - **Altered.** The model wrote: "{text(quote["model_wrote"])}"; '
+                    f'the source says: "{text(place["text"])}"'
+                )
+        if more := len(quote["found"]) - SHOWN:
+            if more > 0:
+                lines.append(f"{indent}- The same words occur in {more} more places.")
     return lines
 
 
@@ -148,6 +157,19 @@ def _numbers(found: dict, indent="") -> list[str]:
             f"{refs(found['not_in_quotes'])}"
         )
     return lines
+
+
+def _underneath(found: dict) -> list[str]:
+    parts = []
+    if found["numbers_not_in_input"]:
+        parts.append(
+            f"numbers that do not occur in the input: {refs(found['numbers_not_in_input'])}"
+        )
+    if found["clipped_quotes"]:
+        parts.append(f"quotes that leave out part of a sentence: {found['clipped_quotes']}")
+    if found["altered_quotes"]:
+        parts.append(f"quotes that differ from the source: {found['altered_quotes']}")
+    return ["- In what it rests on (computed): " + "; ".join(parts)] if parts else []
 
 
 def _prose_numbers(result: dict, *prefixes: str) -> list[str]:
@@ -201,6 +223,16 @@ def _banner(result: dict) -> list[str]:
         shared = [x for x in result["shared_roles"] if x["role"] == role]
         who = "; ".join(f"{x['participant']} ({x['provider']}; {_same_model(x)})" for x in shared)
         lines += [f"Not independent: the {role} uses the same provider as {text(who)}.", ""]
+    if result["model_notes"]:
+        listed = "; ".join(
+            f"{x['participant']} requested {x['requested']}, reported {x['reported']}"
+            for x in result["model_notes"]
+        )
+        lines += [
+            f"Answered under another model name than requested: {text(listed)}. The program cannot "
+            "judge whether these are the same model.",
+            "",
+        ]
     return lines
 
 
@@ -223,8 +255,10 @@ def _answer(result: dict) -> list[str]:
             "",
             f"- Cites: {refs(traced['basis'])}",
             f"- Weakest thing among what it cites (computed): {_floor(result, traced)}",
-            f"- Quotes in the cited findings that leave out part of a sentence: "
-            f"{traced['clipped_quotes']}",
+            f"- In everything it rests on (computed): quotes that leave out part of a sentence: "
+            f"{traced['clipped_quotes']}; quotes that differ from the source: "
+            f"{traced['altered_quotes']}; numbers that do not occur in the input: "
+            f"{refs(traced['numbers_not_in_input']) or 'none'}",
             _serious(traced),
         ]
     else:
@@ -269,6 +303,7 @@ def _findings(result: dict) -> list[str]:
             f"(computed): **{_floor(result, traced)}**",
             *_numbers(traced["numbers"]),
             *_quotes(traced["quotes"]),
+            *_underneath(traced["underneath"]),
         ]
         if item["contested"]:
             lines.append(
