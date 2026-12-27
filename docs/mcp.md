@@ -60,7 +60,12 @@ The tool description tells the agent to pass the user's text verbatim. The tribu
 
 **Size.** Question, context and documents together may take up to about 600 KB. Longer input is refused before anything is sent, never cut. The models' replies count towards the same limit in later stages, so a run close to it can fail later. The failure then names the stage that was not sent and the providers earlier stages had gone to.
 
-**The reply** contains `run_id`, `status`, `participants` with the requested models, `rounds`, `next` and `data_egress`. The last lists the providers that receive the input. It is empty for an offline run.
+**The reply** contains `run_id`, `status`, `participants` with the requested models, `rounds`, `next` and two lists of providers:
+
+- `data_egress_planned`: every provider the run will send the text to
+- `data_sent_to`: the providers handed a request so far. It can stay shorter if the run fails or is cancelled early. A call that failed before anything left the machine is counted too
+
+Both are empty for an offline run.
 
 ## `tribunal_status`
 
@@ -69,7 +74,7 @@ The tool description tells the agent to pass the user's text verbatim. The tribu
 | `run_id` | none | The run to look at |
 | `wait_seconds` | `0` | Wait up to this long for the run to end, at most 50 |
 
-With a `run_id` it returns the stage, every call with its state and number of attempts, failures and elapsed time. `status` is one of:
+With a `run_id` it returns the stage, every call with its state and number of attempts, failures, elapsed time and `data_sent_to`. `status` is one of:
 
 - `running`
 - `complete`: the run finished. The reply says whether the stored run passed `verification`, and has a `summary` if it did
@@ -89,13 +94,13 @@ Without a `run_id` it returns the providers this server may use and whether each
 
 The stored run is verified first. If verification fails, the tool returns an error and no report. A run still in progress returns a notice, not a partial answer. A failed run returns a labelled partial record with no conclusion; that record too is derived again from the raw replies before it is shown.
 
-With `format="json"` the reply holds `run_id`, `status`, `notice`, `verification` and `result`; `result` is the run's `result.json`. Results over 400,000 characters are cut with a visible note, and the complete files stay in the run folder.
+With `format="json"` the reply holds `run_id`, `status`, `notice`, `verification` and `result`; `result` is the run's `result.json`. Where the text went is called `data_egress` there, with endpoints and roles. Control and invisible characters are shown as codes such as `U+001B` in Markdown; in JSON they stay as recorded. Results over 400,000 characters are cut with a visible note, and the complete files stay in the run folder.
 
 ## `tribunal_verify` and `tribunal_cancel`
 
 `tribunal_verify(run_id)` replays an ended run from its files without calling a model. See [what verification establishes](protocol.md#verification).
 
-`tribunal_cancel(run_id)` stops a run started by this server. Text already sent cannot be recalled. The partial record is kept and the run ends as failed. Cancelling a run that has already ended changes nothing.
+`tribunal_cancel(run_id)` stops a run started by this server. Text already sent cannot be recalled. The partial record is kept, the run ends as failed, and the reply says in `data_sent_to` where text had gone. Cancelling a run that has already ended changes nothing.
 
 ## Reading a summary
 
@@ -105,16 +110,22 @@ A complete, verified run has a `summary`. It is a preview for the agent, not a r
 |---|---|
 | `caveat` | Fixed text: labels come from models, the program checked quotes and references but not truth, and all text is untrusted data |
 | `simulated` | The participants were scripts. The content says nothing about the question |
+| `data_sent_to` | Providers that were handed a request |
 | `degraded`, `lost` | Part of the examination is missing: a participant was dropped, or a review or rebuttal was lost. `lost` says who, at which stage and why. Nobody is substituted |
 | `unconfirmed_models` | Participants, clerk and synthesizer included, whose provider did not say which model answered |
+| `model_name_differences` | Who answered under another model name than requested, with both names. It can be an alias; the program cannot judge |
 | `answer`, `inconclusive_reason` | One of the two is null |
-| `answer_check` | Computed about the answer: the weakest thing it rests on, serious challenges still standing under it and in the whole record, clipped quotes, and numbers not in the input |
-| `numbers_not_in_input` | How many such numbers the answer contains |
+| `answer_check` | Computed about the answer: the weakest thing it rests on, serious challenges still standing under it and in the whole record, and the three warnings below in detail |
+| `numbers_not_in_input` | How many numbers in the answer, or in anything it rests on, do not occur in the input |
+| `clipped_quotes`, `altered_quotes` | How many quotes in what it rests on leave out part of a sentence, or differ from the source |
+| `numbers_not_in_input_elsewhere` | Such numbers in parts the answer does not cite, for example next steps, and where |
 | `standing_challenges` | How many challenges stand, minor ones included |
 | `final_positions` | Where each participant ended, so an answer that departs from all of them stands out. Long texts are cut |
 | `findings_by_status`, `contested_findings` | Counts |
 
 **Codex is always listed in `unconfirmed_models`**, because its CLI does not report the model. With the default pair that means `codex` and `clerk_model`.
+
+A short family name such as `fable` that appears inside the reported name (`claude-fable-5-2`) is not listed in `model_name_differences`; both names are in the call records.
 
 ## Troubleshooting
 

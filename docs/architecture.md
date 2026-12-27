@@ -47,7 +47,7 @@ flowchart LR
 
 *First readings are sealed before anyone reviews. In the real protocol every participant reviews, not a separate critic, and then answers the challenges aimed at it.*
 
-**Provider output is not trusted, provider programs are.** A provider call runs in a thread that is abandoned shortly after its deadline; the worker itself may linger. Model CLIs run as you, without a sandbox of ours. Replies of a parallel stage are kept off the disk until the stage is over, so that one participant's program does not find another's. What it returns is text to be validated, and the metadata it reports is cleaned before storage.
+**Provider output is not trusted, provider programs are.** A provider call runs in a thread that is abandoned shortly after its deadline; the worker itself may go on running. Model CLIs run as you, without a sandbox of ours. Replies of a parallel stage are kept off the disk until the stage is over, so that one participant's program does not find another's. What it returns is text to be validated, and the metadata it reports is cleaned before storage.
 
 **Whole input, no retrieval.** Every participant gets the complete text, so there is no question of which passages were selected. Input that does not fit is refused.
 

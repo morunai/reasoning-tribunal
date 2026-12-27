@@ -130,18 +130,18 @@ Your agent has already read what you typed into it. The tribunal adds the provid
 
 ## What is checked, and what is not
 
-> **The program cannot tell whether a statement follows from its quote.** A model can quote half a sentence, drop the "not", and label the opposite claim as documented. That passes. The report prints the whole sentence next to such a quote so that you can catch it. Read the quotes under any finding you intend to rely on.
+> **The program cannot tell whether a statement follows from its quote.** A model can quote half a sentence, drop the "not", and label the opposite claim as documented. That passes. The report prints the source's own words, and the whole sentence when a quote is cut, so that you can catch it. Read the quotes under any finding you intend to rely on.
 
 What the program does is check where words came from and compute what a claim leans on. Some things get a reply rejected, others are only shown to you:
 
 | Enforced: the reply is rejected | Computed and shown, not enforced | Still needs you |
 |---|---|---|
-| Every quote occurs in your input | The whole sentence, when the quote is only part of it | Whether the statement follows from the quote, and whether the source is true |
+| Every quote occurs in your input, apart from capitals and spacing | The source's own words, the whole sentence when a quote is cut, and any difference from what the model typed | Whether the statement follows from the quote, and whether the source is true |
 | A claim labelled as documented quotes a document; one labelled as reported by you quotes your own text | The weakest thing underneath each finding and the answer | Whether the clerk was right to call something an event rather than a belief |
 | An inference leads to something besides the models' own speculation | That an inference rests only on your belief or an assumption | Whether the inference is a good one |
 | Every reference exists; no finding rests on a retracted statement | Serious challenges still standing, under the answer and in the whole record | Whether the critique is sharp and an open challenge matters |
 | A claimed revision or retraction is real | Where each participant ended and what it changed | Whether the synthesis is fair. It can claim that "the majority agreed" |
-| Calculation results are copied exactly | Numbers written in digits that do not occur in your input | Numbers written as words, and whether a number is attached to the right thing |
+| Calculation results are copied exactly | Numbers written in digits, with their units, that do not occur in your input | Numbers written as words, and whether a number is attached to the right thing |
 
 First readings are made from identical requests and sealed before anyone sees another's. That does not make models trained on similar data think independently.
 
@@ -178,7 +178,7 @@ Calculations are declared as data and evaluated with decimal arithmetic and unit
 
 ```sh
 uv sync --extra dev --locked
-uv run pytest                              # 806 passed, 2 skipped (they need real accounts)
+uv run pytest                              # 866 passed, 2 skipped (they need real accounts)
 uv run ruff check .
 uv run ruff format --check .
 uv run python scripts/check_demo.py        # both offline examples against committed output
@@ -192,7 +192,7 @@ CI is configured to run these on Python 3.12, 3.13 and 3.14. See [CONTRIBUTING.m
 - Everything computed about a finding depends on the clerk's reading of your input, and the clerk is a model. Check section A1 of the report.
 - A text you supply can contain instructions aimed at the models. They are told to ignore them and are given no usable tools, but they can still be swayed, and so can the agent that reads the report.
 - The clerk and the synthesizer use the same providers as the participants. The report says so each time.
-- The model CLIs run as you and are trusted. This program does not sandbox them.
+- The model CLIs run as you and are trusted. This program does not sandbox them or keep them from reading your other files.
 - `verify` shows that a run is consistent with itself. It does not prove which model wrote a reply.
 - Killing the server with `SIGKILL` can leave a model CLI running.
 

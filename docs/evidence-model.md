@@ -37,7 +37,7 @@ Every statement and finding has one status, chosen by the model that wrote it. T
 
 ## Quotes
 
-The program finds each quote in the frozen input and records the source and line. Matching ignores case, whitespace and typographic quotes and dashes. When the quote is only part of a sentence, the report prints the whole sentence first and then the part the model quoted, so a dropped "not" is visible to a reader who looks. The exact conditions are in [the protocol](protocol.md#v1-quotes).
+The program finds each quote in the frozen input and records the source and line. Matching ignores case, whitespace and typographic quotes and dashes, but the report prints the source's own words, at every place they occur. If the model typed something different, such as "5 MW" for "5 mW", both versions are shown and the quote is marked as altered. When the quote is only part of a sentence, the report prints the whole sentence first and then the part the model quoted, so a dropped "not" is visible to a reader who looks. The exact conditions are in [the protocol](protocol.md#v1-quotes).
 
 ## Trace and floor
 

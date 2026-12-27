@@ -53,7 +53,7 @@ The reply must be one JSON object, optionally inside a single Markdown code fenc
 
 ### V1: quotes
 
-Every quote, including those on challenges, must occur in the question, the context or a document. Case, runs of whitespace and typographic variants of quotes and dashes are ignored; nothing else is. A quote needs at least three words and six letters or digits, in one passage, or it must be a complete sentence of at least two words. It may not start or end inside a word or number. Scripts written without spaces are counted by character.
+Every quote, including those on challenges, must occur in the question, the context or a document. To find it, the program ignores case, runs of whitespace and typographic variants of quotes and dashes. A quote needs at least three words and six letters or digits, in one passage. A complete sentence or line of the source may be quoted at any length, even a single word. A quote may not start or end inside a word or number. Scripts written without spaces are counted by character.
 
 The label has to match the source:
 
@@ -61,7 +61,13 @@ The label has to match the source:
 - `user_reported` needs a quote from the question or context, and may not quote anything found only in a document.
 - In the ledger, `document_statement` may only quote documents. Every other kind may only quote the user's own text, except `implied_assumption`.
 
-When a quote leaves out part of its sentence, the report prints the whole sentence first and then what the model quoted.
+**What the reader sees is the source, not the model's copy.** The report and `result.json` give each quote in the source's own words. What the model typed appears only where it differs, marked as altered. In practice that means capitals, or a variant form of a character such as a ligature: a quote with other accents or other punctuation inside it is not found and gets the reply rejected. So a source that says "5 mW" cannot be shown as saying "5 MW".
+
+- If the quote leaves out part of its sentence, the whole sentence comes first. A dropped question mark counts as leaving something out.
+- If the words occur in several places, each place is shown with its own sentence, up to a limit; beyond that the report gives the number of further places.
+- Clipped and altered quotes are counted. A quote offered as the user's words is judged only by the user's text, and one offered as a document's only by the documents. The same words standing whole in the other kind of source do not repair it.
+
+Clipped and altered quotes are shown and counted. Neither gets a reply rejected.
 
 ### V2: numbers
 
@@ -71,7 +77,9 @@ A number is never a reason to reject a reply. The program computes which numbers
 - under each finding and each ledger item; for `documented` and `user_reported` findings, and for quoted ledger items, also numbers that are in the input but not in the item's own quotes
 - with dissents, disagreements, open questions, change conditions and next steps
 
-`5%` and `5 million` do not count as the number 5. Names with digits such as GPT-4, HTTP/2 or x86 are skipped; `24/7`, `50/50` or "Python 3.12" are listed when the input does not contain them. Numbers written as words are not detected. Challenges and replies are not scanned.
+A unit is part of the number, and symbols keep their case: "5 MW" is not in an input that says "5 mW". A number without a unit matches one with any unit, except that `5%` and `5 million` are never the number 5. `5m` is taken as it stands and never read as five million. Currency codes are recognized, so `INR987` is the number 987.
+
+One or two digits attached to letters are taken as part of a name and skipped, as in x86, GPT-4 or HTTP/2. Longer ones (RTX4090, ISO9001), lowercase `gpt-4`, versions such as "Python 3.12", `24/7` and `50/50` are listed when the input does not contain them. Numbers written as words are not detected. Challenges and replies are not scanned.
 
 ### V3: references
 
@@ -92,7 +100,7 @@ A result that a first reading reports as relied on must match the computed value
 - Every `significant` or `critical` challenge aimed at a participant in the round needs a reply: `defend`, `qualify`, `revise` or `retract`.
 - A reply that says revise or retract must come with that change. Changes of case, spacing, punctuation or order do not count.
 - A revision may not move a statement from hedged to asserted (see [below](#when-a-challenge-is-settled)).
-- Only a statement challenged in this round may be reworded. Others may be moved from asserted to hedged, or retracted.
+- A participant may revise any of its own statements, challenged or not.
 - The answer may not rest on anything retracted.
 
 ### V7: synthesis
@@ -112,13 +120,15 @@ Statuses fall into two tiers. **Asserted** are `documented`, `user_reported` and
 | Statement moved from asserted to hedged | settled |
 | Statement or answer reworded in any other way | **stands**, as "revised, not re-examined" |
 | Defended, qualified or never answered | **stands** |
-| A withdrawn answer returns, or a retracted statement's text returns under another ID | **stands** again, as "reinstated" |
+| The claim was retracted, but the same words stand in another statement or in the participant's answer | **stands** again, as "reinstated" |
+| The claim was hedged, but the same words are still asserted in another statement or given as the answer | **stands** again, as "reinstated" |
+| A withdrawn answer returns, as the answer or as a statement | **stands** again, as "reinstated" |
 | Aimed at a ledger item or the framing | **stands**; no participant can answer for the user |
 | Raiser retracts the challenge after it was itself challenged | withdrawn |
 
 A `note` is also settled by any real revision.
 
-**Gap:** the return of a retracted claim is recognized only when another statement, or the participant's answer, repeats its words, ignoring case and punctuation. A paraphrase is not recognized, and its challenge stays settled.
+**Gap:** a claim that lives on elsewhere is recognized only by its words, ignoring case and punctuation. A paraphrase is not recognized, and its challenge stays settled.
 
 ## What is computed, not asked
 
@@ -127,8 +137,8 @@ After the synthesis the program derives:
 - **The trace** of each finding: every ledger item, calculation, statement and challenge underneath it.
 - **The floor** of each finding and of the answer: the weakest thing in that trace. See [the order](evidence-model.md#trace-and-floor).
 - **The standing challenges**, listed whether or not the synthesizer mentioned them. The serious ones are counted under the answer, both beneath it and in the whole record.
-- **Numbers** that do not occur in the input (V2).
-- **Clipped quotes**: how many quotes in the findings the answer cites leave out part of a sentence.
+- **Warnings**: numbers that do not occur in the input (V2), clipped quotes and altered quotes (V1). Under the answer they cover everything it rests on, not only its own text. Under a finding they are given for the finding and for what lies beneath it.
+- **Model names** that differ from the requested ones, printed at the top of the report. Whether they are aliases is not decided.
 - **Where each participant ended**, printed under the answer.
 - **What each participant changed**, by comparing before and after.
 
@@ -141,7 +151,7 @@ The report prints a finding's label and its floor together. The program does not
 - A participant without a valid first reading is dropped and named at the top of the report. With fewer than two left, the run fails.
 - A lost review is recorded. A lost rebuttal leaves its challenges unanswered, so they stand.
 - A failed ledger or synthesis fails the run.
-- A provider that ignores its deadline is abandoned after about two seconds, and a late reply is rejected. This bounds how long you wait. The abandoned worker may linger.
+- A provider that ignores its deadline is abandoned after about two seconds, and a late reply is rejected. This bounds how long you wait. The abandoned worker may go on running.
 - A call may take 600 seconds and a run 3,600. The command line and MCP tools do not change these; the Python `Settings` can.
 - If a request outgrows the size limit, the run fails. The message says which stage was not sent and which providers earlier stages had gone to.
 - A failed or cancelled run keeps its files and has no report. Runs are never resumed.
@@ -174,17 +184,18 @@ When several participants work at the same time, their requests and replies stay
 
 ## Verification
 
-`tribunal verify` checks the hashes, then runs the protocol again with the stored replies in place of the models. Every request, validated reply, trace, event and the report must come out byte for byte the same. For a packet, the conversion is repeated from the stored original. It calls no model.
+`tribunal verify` checks the hashes, then runs the protocol again with the stored replies in place of the models. Every request, validated reply, trace, event and the report must come out byte for byte the same. For a packet, the conversion is repeated from the stored original; the first event records its hash, so a missing packet file is noticed. It calls no model.
 
 It also requires that:
 
-- `run.json` and the manifest have exactly their expected keys and types, and agree with each other
+- `run.json` and the manifest have exactly their expected keys and types, without duplicate keys, and agree with each other
+- every replayed call started within the run and did not last longer than it, with a few seconds of tolerance
 - the run ID equals the folder's name
 - the outcome, the recorded failure and the last event tell the same story, so a completed run cannot be passed off as failed or the reverse
 - the folder holds no links, special files, empty directories or files the protocol does not produce
 
-A failed run is replayed as far as it got, and its partial record must follow from the raw replies. Calls of a stage that was interrupted are kept but only their hashes are checked. The result is `failed-run-artifacts-intact`, not `verified`.
+A failed run is replayed as far as it got, and its partial record must follow from the raw replies. The failure must name the stage the replay reaches. Leftover files of a call that was cut short must belong to a call the protocol had planned; beyond that only their hashes are checked. The result is `failed-run-artifacts-intact`, not `verified`.
 
-**What it cannot show.** A complete rewrite in which every file fits passes, and nothing proves which model wrote a reply, so it always reports `authenticity_proven: false`. Times, token counts and the models' names are recorded facts of the live call; they cannot be derived again. For protection against someone who can write to the folder, keep the manifest's hash somewhere else.
+**What it cannot show.** A complete rewrite in which every file fits passes, and nothing proves which model wrote a reply, so it always reports `authenticity_proven: false`. Times, token counts and the models' names are recorded facts of the live call; beyond the limits above they cannot be checked or derived again. For protection against someone who can write to the folder, keep the manifest's hash somewhere else.
 
 Verification uses the installed code. After an upgrade that changes prompts, rules or the report, older runs may no longer replay. `same_code` says whether the code is the same.
