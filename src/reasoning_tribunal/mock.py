@@ -3,11 +3,13 @@
 It follows every rule of the protocol on any input, so a run exercises the whole machine.
 Its behaviour depends on `spec.model`:
 
-- contains "against", or ends in "b": leans against, concedes challenges;
+- contains "against", or ends in "b": leans against, reads the context as a belief, concedes
+  challenges;
 - contains "abstain", or ends in "c": gives no answer, qualifies challenges;
 - anything else: leans in favour, defends its statements.
 
-Its synthesis never answers and never counts votes.
+Its synthesis never answers and never counts votes. Its audit never objects: a test that needs an
+objection puts one in, and the scripted repair and second audit then follow the protocol.
 """
 
 import json
@@ -54,7 +56,9 @@ class MockProvider:
         )
         return Completion(canonical(reply), spec.model or "mock", None, 0.0)
 
-    def _ledger(self, data, stance, spec):
+    def _premises(self, data, stance):
+        if "ledger" in data:
+            return []  # the user has classified the evidence
         items, given = [], data["input"]
 
         def add(kind, text, quote=None):
@@ -64,27 +68,28 @@ class MockProvider:
             )
 
         if quote := _passage(given["context"]):
-            add("reported_event", "a passage of the context, picked by position.", quote)
+            kind = "stated_belief" if stance == "against" else "reported_event"
+            add(kind, "a passage of the context, picked by position.", quote)
         if quote := _passage(given["question"]):
             add("stated_belief", "a passage of the question, picked by position.", quote)
         for doc in given["documents"]:
             if quote := _passage(doc["text"]):
                 add("document_statement", "a passage of a document, picked by position.", quote)
         add("implied_assumption", "a placeholder for something the question takes for granted.")
-        return {
-            "restated_question": TAG + "the question was not interpreted.",
-            "items": items,
-            "ambiguities": [TAG + "no ambiguity was looked for."],
-        }
+        return items
 
     def _assessment(self, data, stance, spec):
-        given, ledger = data["input"], data["ledger"]["items"]
+        given, premises = data["input"], self._premises(data, stance)
+        known = [(item["id"], item["kind"]) for item in premises] or [
+            (item["ref"], item["kind"]) for item in data["ledger"]["items"]
+        ]
         heard = _passage(given["context"]) or _passage(given["question"])
         written = next((q for doc in given["documents"] if (q := _passage(doc["text"]))), None)
         first = "documented" if written else "user_reported" if heard else "unresolved"
         quote = written or heard
         target = next(
-            (i for i in ledger if i["kind"] in {"implied_assumption", "stated_belief"}), ledger[0]
+            (ref for ref, kind in known if kind in {"implied_assumption", "stated_belief"}),
+            known[0][0],
         )
 
         def statement(number, text, status, quotes, basis):
@@ -102,6 +107,9 @@ class MockProvider:
         }
         answer = answers.get(stance)
         return {
+            "restated_question": TAG + "the question was not interpreted.",
+            "premises": premises,
+            "ambiguities": [TAG + "no ambiguity was looked for."],
             "statements": [
                 statement(1, "a passage found in the input.", first, [quote] if quote else [], []),
                 statement(
@@ -109,7 +117,7 @@ class MockProvider:
                     f"a scripted step from the input ({stance}).",
                     "inference",
                     [],
-                    ["S1", target["id"]],
+                    ["S1", target],
                 ),
                 statement(3, "a scripted guess with nothing behind it.", "speculation", [], []),
                 statement(
@@ -119,7 +127,7 @@ class MockProvider:
             "challenges": [
                 {
                     "id": "X1",
-                    "target": target["id"],
+                    "target": target,
                     "issue": "hidden_assumption",
                     "severity": "significant",
                     "text": TAG + "a scripted challenge to a premise.",
@@ -146,7 +154,8 @@ class MockProvider:
         }
 
     def _review(self, data, stance, spec):
-        challenges = []
+        challenges, agreements = [], []
+        already = {a["target"] for a in data["agreements"] if a["by"] == spec.id}
         for reading in data["assessments"]:
             if reading["participant"] == spec.id:
                 continue
@@ -165,7 +174,13 @@ class MockProvider:
                             "quotes": [],
                         }
                     )
+            agreements += [
+                {"target": s["ref"], "text": TAG + "a scripted agreement with a quotation."}
+                for s in live
+                if s["id"] == "S1" and s["ref"] not in already
+            ]
         return {
+            "agreements": agreements,
             "challenges": challenges,
             "shared_blind_spots": [TAG + "every scripted reading used the same input."],
             "no_challenge_reason": None if challenges else TAG + "nothing left to object to.",
@@ -244,26 +259,39 @@ class MockProvider:
             [],
             [readings[0]["statements"][3]["ref"]],
         )
-        answers = {r["participant"]: r["answer"] and r["answer"]["text"] for r in readings}
-        disagreements = []
-        if len(set(answers.values())) > 1:
-            disagreements.append(
-                {
-                    "topic": TAG + "the scripted readings lean different ways.",
-                    "kind": "interpretive",
-                    "positions": [
-                        {"participant": pid, "text": text or TAG + "no answer."}
-                        for pid, text in answers.items()
-                    ],
-                }
-            )
         return {
             "findings": findings,
             "answer": None,
             "inconclusive_reason": TAG
             + "scripted text cannot support an answer, whether or not the scripts agree.",
-            "disagreements": disagreements,
             "open_questions": [TAG + "the question itself remains open."],
             "change_conditions": [TAG + "a run with real participants."],
             "next_steps": [{"text": TAG + "run it with real participants.", "basis": ["F1"]}],
+        }
+
+    def _audit(self, data, stance, spec):
+        return {
+            "objections": [],
+            "faithful_reason": TAG + "a scripted audit; nothing was compared with the record.",
+        }
+
+    def _repair(self, data, stance, spec):
+        synthesis = data["synthesis"]
+        synthesis["open_questions"].append(TAG + "a scripted repair touched only this line.")
+        return {
+            "responses": [
+                {"objection": o["id"], "action": "accept", "text": TAG + "a scripted response."}
+                for o in data["objections"]
+            ],
+            "synthesis": synthesis,
+        }
+
+    def _reaudit(self, data, stance, spec):
+        return {
+            "verdicts": [
+                {"objection": o["id"], "verdict": "resolved", "text": TAG + "a scripted verdict."}
+                for o in data["earlier_objections"]
+            ],
+            "objections": [],
+            "faithful_reason": TAG + "a scripted audit; nothing was compared with the record.",
         }

@@ -195,7 +195,7 @@ def participants_from_names(
 
 
 def default_settings(participants: list[ParticipantSpec] | None = None, /, **overrides) -> Settings:
-    """The first participant's model synthesizes and the second's reads the input as clerk."""
+    """The first participant's model synthesizes, and the second's audits the synthesis."""
     participants = overrides.pop("participants", participants)
     if not participants or len(participants) < 2:
         raise TribunalError("At least 2 participants are needed")
@@ -203,9 +203,9 @@ def default_settings(participants: list[ParticipantSpec] | None = None, /, **ove
     values = {
         "participants": participants,
         "synthesizer": participants[0].model_copy(update={"id": "synthesizer"}),
-        "clerk": participants[1].model_copy(update={"id": "clerk_model"}),
+        "auditor": participants[1].model_copy(update={"id": "auditor"}),
     } | overrides
-    for role in ("synthesizer", "clerk"):
+    for role in ("synthesizer", "auditor"):
         if isinstance(values[role], ParticipantSpec):
             values[role] = _resolved(values[role])
     return Settings(**values)
