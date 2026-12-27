@@ -38,7 +38,7 @@ Status = Literal[
 ]
 EVIDENCE_STATUSES = frozenset({"documented", "user_reported"})
 
-# What a passage of the user's input is doing, as classified by the clerk.
+# What a passage of the user's input is doing, as classified by whoever read it.
 LedgerKind = Literal[
     "reported_event",  # the user says something happened or is the case
     "stated_belief",  # the user's own interpretation, stated outright
@@ -50,7 +50,7 @@ LedgerKind = Literal[
 ]
 # Ledger kinds that count as firm ground when the weakest support of a conclusion is computed.
 GROUNDING_KINDS = frozenset({"reported_event", "document_statement", "constraint"})
-# Ledger kinds the clerk may record without quoting the input.
+# Ledger kinds that may be recorded without quoting the input.
 UNQUOTED_KINDS = frozenset({"implied_assumption", "open_question"})
 
 IssueType = Literal[
@@ -71,6 +71,17 @@ IssueType = Literal[
     "other",
 ]
 Severity = Literal["note", "significant", "critical"]
+# What an auditor may hold against a synthesis.
+AuditIssue = Literal[
+    "misrepresents_record",
+    "unsupported_by_cited",
+    "overstates_certainty",
+    "omits_dissent",
+    "omits_material_point",
+    "reintroduces_withdrawn_claim",
+    "invented_content",
+    "other",
+]
 Mode = Literal[
     "auto",
     "premise_attack",
@@ -84,14 +95,20 @@ Mode = Literal[
 Confidence = Literal["low", "moderate", "high"]
 
 ParticipantId = Annotated[str, Field(pattern=r"^[a-z][a-z0-9_]{0,23}$")]
-RESERVED_IDS = frozenset({"clerk", "synth", "question", "context", "framing", "calc", "ledger"})
+RESERVED_IDS = frozenset({"synth", "question", "context", "framing", "calc", "ledger"})
 LedgerId = Annotated[str, Field(pattern=r"^C[0-9]{1,3}$")]
 StatementId = Annotated[str, Field(pattern=r"^S[0-9]{1,3}$")]
 ChallengeId = Annotated[str, Field(pattern=r"^X[0-9]{1,3}$")]
 FindingId = Annotated[str, Field(pattern=r"^F[0-9]{1,3}$")]
+ObjectionId = Annotated[str, Field(pattern=r"^O[0-9]{1,3}$")]
+# What an objection to the synthesis is about: a finding, the answer (or the reason for having
+# none), a next step by its position, or the synthesis as a whole, for what it leaves out.
+AuditTarget = Annotated[str, Field(pattern=r"^(F[0-9]{1,3}|answer|step:[0-9]{1,2}|synthesis)$")]
 # A reference to something already on the record. The engine resolves it and rejects
 # anything it cannot find. Grammar:
-#   C4               ledger item
+#   C4               the author's own premise (assessment and rebuttal only)
+#   <pid>.C4         a participant's premise
+#   ledger.C4        an item of the ledger supplied with the case
 #   calc:<id>        deterministic calculation result
 #   S2               the author's own statement (assessment and rebuttal only)
 #   <pid>.S2         a participant's statement
@@ -152,7 +169,7 @@ class LedgerItem(StrictModel):
 
 
 class Ledger(StrictModel):
-    """The clerk's reading of the input: a candidate interpretation, never an authority."""
+    """A classification of the evidence supplied by the caller. No model writes one."""
 
     restated_question: Line
     items: list[LedgerItem] = Field(min_length=1, max_length=80)
@@ -179,7 +196,7 @@ class Case(StrictModel):
     # every participant; numeric_claims are checked against them exactly.
     quantities: list[Quantity] = Field(default_factory=list, max_length=200)
     calculations: list[Calculation] = Field(default_factory=list, max_length=100)
-    # A caller-supplied ledger replaces the clerk stage (used by the packet adapter).
+    # The caller's own classification of the evidence (used by the packet adapter).
     ledger: Ledger | None = None
     synthetic: bool = False
 
@@ -231,10 +248,15 @@ def _unique(items, what):
 
 
 class Assessment(StrictModel):
-    """One participant's blind first reading."""
+    """One participant's blind first reading, starting with how it reads the input itself."""
 
+    restated_question: Line
+    # What the input says or needs, classified. Never changes after the seal. At least one is
+    # required unless the caller supplied a ledger.
+    premises: list[LedgerItem] = Field(max_length=80)
+    ambiguities: list[Line] = Field(max_length=20)
     statements: list[Statement] = Field(min_length=1, max_length=40)
-    # Attacks on the user's premises and framing: targets are ledger IDs or "framing".
+    # Attacks on the user's premises and framing: own premises, the supplied ledger, "framing".
     challenges: list[Challenge] = Field(max_length=30)
     alternative_readings: list[Line] = Field(min_length=1, max_length=10)
     answer: Answer | None
@@ -246,14 +268,23 @@ class Assessment(StrictModel):
     @model_validator(mode="after")
     def coherent(self):
         _one_of(self.answer, self.inconclusive_reason)
+        _unique(self.premises, "Premise")
         _unique(self.statements, "Statement")
         _unique(self.challenges, "Challenge")
         return self
 
 
+class Agreement(StrictModel):
+    """The only way agreement gets on the record: said outright, about one claim of a peer."""
+
+    target: Ref
+    text: Line
+
+
 class Review(StrictModel):
     """One participant's attack on the sealed assessments of all participants."""
 
+    agreements: list[Agreement] = Field(max_length=40)
     challenges: list[Challenge] = Field(max_length=40)
     shared_blind_spots: list[Line] = Field(max_length=10)
     # Required when there is nothing to challenge, so silence is never ambiguous.
@@ -310,27 +341,17 @@ class Finding(StrictModel):
         return self
 
 
-class Position(StrictModel):
-    participant: ParticipantId
-    text: Line
-
-
-class Disagreement(StrictModel):
-    topic: Line
-    kind: Literal["empirical", "interpretive", "values", "scope"]
-    positions: list[Position] = Field(min_length=2, max_length=8)
-
-
 class NextStep(StrictModel):
     text: Line
     basis: list[FindingId] = Field(min_length=1, max_length=8)
 
 
 class Synthesis(StrictModel):
+    """What survives. Who holds what is computed from the record, not written here."""
+
     findings: list[Finding] = Field(min_length=1, max_length=40)
     answer: Answer | None  # basis: finding IDs
     inconclusive_reason: Line | None
-    disagreements: list[Disagreement] = Field(max_length=20)
     open_questions: list[Line] = Field(max_length=20)
     change_conditions: list[Line] = Field(min_length=1, max_length=10)
     # Things the user could do or find out. Suggestions, never instructions.
@@ -343,12 +364,77 @@ class Synthesis(StrictModel):
         return self
 
 
+class Objection(StrictModel):
+    id: ObjectionId
+    target: AuditTarget
+    issue: AuditIssue
+    severity: Severity
+    text: Line
+    # Where on the sealed record the reader can check it.
+    evidence: list[Ref] = Field(min_length=1, max_length=12)
+
+
+class Audit(StrictModel):
+    """Another model's judgment of whether the synthesis is faithful to the record."""
+
+    objections: list[Objection] = Field(max_length=30)
+    # Required when there is nothing to object to, so silence is never ambiguous.
+    faithful_reason: Line | None
+
+    @model_validator(mode="after")
+    def coherent(self):
+        if bool(self.objections) == (self.faithful_reason is not None):
+            raise ValueError("Give objections or a faithful_reason, not both")
+        _unique(self.objections, "Objection")
+        return self
+
+
+class Response(StrictModel):
+    objection: ObjectionId
+    action: Literal["accept", "reject"]
+    text: Line
+
+
+class Repair(StrictModel):
+    """The synthesizer's one chance to answer the audit."""
+
+    responses: list[Response] = Field(max_length=30)
+    synthesis: Synthesis
+
+
+class Verdict(StrictModel):
+    objection: ObjectionId
+    verdict: Literal["resolved", "stands"]
+    text: Line
+
+
+class Reaudit(StrictModel):
+    """The second and last audit: what became of each serious objection, and anything new."""
+
+    verdicts: list[Verdict] = Field(min_length=1, max_length=30)
+    objections: list[Objection] = Field(max_length=30)
+    faithful_reason: Line | None
+
+    @model_validator(mode="after")
+    def coherent(self):
+        clean = not self.objections and all(v.verdict == "resolved" for v in self.verdicts)
+        if clean != (self.faithful_reason is not None):
+            raise ValueError(
+                "Give a faithful_reason when every verdict is resolved and there is no new "
+                "objection, and only then"
+            )
+        _unique(self.objections, "Objection")
+        return self
+
+
 ROLE_SCHEMAS = {
-    "ledger": Ledger,
     "assessment": Assessment,
     "review": Review,
     "rebuttal": Rebuttal,
     "synthesis": Synthesis,
+    "audit": Audit,
+    "repair": Repair,
+    "reaudit": Reaudit,
 }
 
 # ---------------------------------------------------------------- configuration
@@ -371,8 +457,8 @@ class ParticipantSpec(StrictModel):
 
 class Settings(StrictModel):
     participants: list[ParticipantSpec] = Field(min_length=2, max_length=6)
-    clerk: ParticipantSpec
     synthesizer: ParticipantSpec
+    auditor: ParticipantSpec
     rounds: int = Field(default=1, ge=0, le=3)  # review-and-rebuttal rounds
     call_timeout_seconds: float = Field(default=600, ge=1, le=3600)
     run_deadline_seconds: float = Field(default=3600, ge=1, le=6 * 3600)
