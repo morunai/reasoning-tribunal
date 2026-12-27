@@ -8,10 +8,12 @@ from .validation import Record
 LIMITATIONS = [
     "Labels are assigned by models. The program checked that quotes occur in the input and that references exist, not that any statement is true or follows from its quote.",
     "The program cannot tell whether a statement follows from its quote, not even when the quote drops a negation. That is why the whole sentence is shown whenever a quote leaves part of it out.",
-    "What counts as an event, a belief or an assumption in your input was decided by the clerk, which is a model unless the ledger was supplied. A wrong classification there makes everything computed from it wrong.",
+    "What counts as an event, a belief or an assumption in your input was decided by the participants, which are models, unless a ledger was supplied. Where two of them quoted the same passage the weaker reading counts; a passage that all of them read too firmly, or that only one of them quoted, has no such check.",
+    "Agreement is reported only where a participant said so outright. Where nobody objected, nothing is reported; it does not mean that they agree.",
     'Numbers are not a reason to reject a reply. The program lists numbers written in digits that it could not find in the input. It does not detect numbers written as words ("ninety percent") or in other numeral systems, does not check challenges and replies, and cannot tell whether a number that does occur is attached to the right thing.',
     "Requests were isolated in this process. Shared training data, provider-side state and prompt injection remain possible; agreement between participants is not confirmation.",
-    "The synthesizer is a fallible model. The answer, the dissents, the disagreements and the suggestions are its own prose.",
+    "The synthesizer is a fallible model. The answer, the findings, the dissents and the suggestions are its own prose.",
+    "The auditor is another fallible model. It can miss a claim that was taken back and returns in other words, and it can object wrongly. That it raised nothing is its opinion, not proof that the synthesis is faithful.",
     "Participant programs on this machine run as you, and the engine does not sandbox them. Replies of a stage are written only when all of its calls have ended, but a local program is trusted not to read other files, such as earlier runs.",
     "Artifacts are access-controlled local files. They are not encrypted or signed.",
 ]
@@ -20,8 +22,9 @@ CACHE_KEYS = ("cache_creation_input_tokens", "cache_read_input_tokens")
 CACHE_APART = frozenset({"claude_cli", "anthropic"})
 
 
-def build(run, record: Record, ledger, synthesis, trace) -> dict:
+def build(run, record: Record, synthesis, trace, audit: dict) -> dict:
     case = run.case
+    ledger = validation.canonical_ledger(record)
     return {
         "schema_version": SCHEMA_VERSION,
         "run_id": run.run_id,
@@ -30,6 +33,7 @@ def build(run, record: Record, ledger, synthesis, trace) -> dict:
         "synthetic_input": case.synthetic,
         "degraded": bool(run.failures),
         "failures": run.failures,
+        "synthesis_status": audit["status"],
         "mode": case.mode,
         "rounds": run.settings.rounds,
         "input": {
@@ -49,14 +53,10 @@ def build(run, record: Record, ledger, synthesis, trace) -> dict:
             else None,
         },
         "ledger": {
-            "source": "caller" if case.ledger else run.settings.clerk.id,
-            "restated_question": ledger.restated_question,
-            "ambiguities": ledger.ambiguities,
+            **ledger,
             "items": [
                 {
-                    "id": item.id,
-                    "kind": item.kind,
-                    "text": item.text,
+                    **shown,
                     "quotes": validation.locations(
                         record,
                         item.quotes,
@@ -68,11 +68,12 @@ def build(run, record: Record, ledger, synthesis, trace) -> dict:
                         item.text, None if item.kind in UNQUOTED_KINDS else item.quotes
                     ),
                 }
-                for item in ledger.items
+                for shown, item in zip(ledger["items"], record.ledger.values(), strict=True)
             ],
         },
         "calculations": record.calculations,
         "participants": [_participant(run, record, spec) for spec in run.settings.participants],
+        "digest": record_digest(run, record, ledger),
         "shared_roles": _shared_roles(run),
         "model_notes": _model_notes(run),
         "challenges": [
@@ -80,6 +81,7 @@ def build(run, record: Record, ledger, synthesis, trace) -> dict:
                 **entry.challenge.model_dump(mode="json"),
                 "quotes": validation.locations(record, entry.challenge.quotes),
                 "ref": entry.ref,
+                "target": entry.target,
                 "raised_by": entry.author,
                 "round": entry.round,
                 "action": entry.action,
@@ -92,11 +94,145 @@ def build(run, record: Record, ledger, synthesis, trace) -> dict:
         ],
         "shared_blind_spots": run.blind_spots,
         "synthesis": _in_the_sources_words(synthesis, trace),
+        "audit": audit | {"independent": _independent(run)},
         "trace": trace,
         "calls": [_call(outcome) for outcome in run.outcomes],
         "totals": _totals(run),
         "data_egress": _egress(run),
         "limitations": LIMITATIONS,
+    }
+
+
+def record_digest(run, record: Record, ledger: dict) -> dict:
+    """Who holds what, taken from the record. No model writes or summarizes any of it."""
+    return {
+        "positions": [_position(record, spec.id) for spec in run.settings.participants],
+        "concessions": run.changes,
+        "agreements": [
+            {
+                "participant": item.author,
+                "round": item.round,
+                "target": item.target,
+                "text": item.text,
+                "state": record.agreement_state(item),
+            }
+            for item in record.agreements
+        ],
+        # Standing serious challenges of one participant against something another one said.
+        "disagreements": [
+            {
+                "ref": entry.ref,
+                "round": entry.round,
+                "raised_by": entry.author,
+                "target": entry.target,
+                "moved_to": record.moved_to(entry),
+                "severity": entry.challenge.severity,
+                "issue": entry.challenge.issue,
+                "text": entry.challenge.text,
+                "reply": entry.reply,
+                "reply_action": entry.action,
+                "resolution": record.resolution(entry),
+            }
+            for entry in record.entries.values()
+            if entry.serious
+            and record.standing(entry)
+            and entry.target not in record.ledger
+            and (owner := entry.target.split(".")[0]) in record.members
+            and owner != entry.author
+        ],
+        "classification_conflicts": [group for group in ledger["overlaps"] if group["conflict"]],
+    }
+
+
+def _position(record: Record, pid: str) -> dict:
+    member = record.members.get(pid)
+    if member is None:
+        return {"participant": pid, "status": "dropped"}
+
+    def said(value) -> tuple:
+        return value.answer and value.answer.text, value.inconclusive_reason
+
+    return {
+        "participant": pid,
+        "status": "complete",
+        "answer": member.answer and member.answer.text,
+        "inconclusive_reason": member.inconclusive_reason,
+        # Stated once, with the first reading.
+        "confidence": member.initial.confidence,
+        "changed": said(member) != said(member.initial),
+    }
+
+
+# ---------------------------------------------------------------- the audit of the synthesis
+
+
+def audit_outcome(first, original=None, repair=None, second=None) -> dict:
+    """What became of every objection ever raised. None stands for a step that has no usable reply."""
+    responses = {x.objection: x for x in repair.responses} if repair else {}
+    verdicts = {x.objection: x for x in second.verdicts} if second else {}
+    shown = []
+    for number, audit in ((1, first), (2, second)):
+        for item in audit.objections if audit else []:
+            response = responses.get(item.id) if number == 1 else None
+            verdict = verdicts.get(item.id) if number == 1 else None
+            if item.severity == "note":
+                outcome = "noted"
+            elif verdict:
+                outcome = verdict.verdict
+            else:
+                # Repaired, but nobody looked again: that does not settle it.
+                outcome = "not re-examined" if repair and number == 1 else "stands"
+            shown.append(
+                {
+                    **item.model_dump(mode="json"),
+                    "id": f"audit{number}.{item.id}",
+                    "response": response and {"action": response.action, "text": response.text},
+                    "verdict": verdict and {"verdict": verdict.verdict, "text": verdict.text},
+                    "outcome": outcome,
+                    "standing": outcome in {"stands", "not re-examined"},
+                }
+            )
+    standing = [x for x in shown if x["standing"]]
+    if first is None or (repair and second is None):
+        status = "unaudited"
+    else:
+        status = "contested" if standing else "audited"
+    last = second or first
+    return {
+        "status": status,
+        "objections": shown,
+        "standing": [x["id"] for x in standing],
+        "answer_contested": any(
+            x["severity"] == "critical" and x["target"] == "answer" for x in standing
+        ),
+        "faithful_reason": last and last.faithful_reason,
+        "repaired": repair is not None,
+        # What the first objections were about, when that text has been replaced. Without what the
+        # model typed as quotes, which stays in audit/1.synthesis.json.
+        "first_synthesis": original.model_dump(
+            mode="json", exclude={"findings": {"__all__": {"quotes"}}}
+        )
+        if repair
+        else None,
+    }
+
+
+def _independent(run) -> bool:
+    """False when the synthesizer's own provider and model checked its text."""
+    one, two = run.settings.synthesizer, run.settings.auditor
+    if (one.provider, one.base_url) != (two.provider, two.base_url):
+        return True
+    names = [_reported(run, spec.id) for spec in (one, two)]
+    return one.model != two.model and not names[0] & names[1]
+
+
+def _reported(run, pid: str) -> set:
+    return {
+        m["reported_model"]
+        for o in run.outcomes
+        if o.job.spec.id == pid
+        for m in o.attempts
+        if m["reported_model"]
     }
 
 
@@ -171,14 +307,8 @@ def _model_notes(run) -> list[dict]:
 
 
 def _shared_roles(run) -> list[dict]:
-    """Where the clerk or the synthesizer is the same provider as somebody it reads."""
-    reported = {}
-    for outcome in run.outcomes:
-        found = reported.setdefault(outcome.job.spec.id, set())
-        found |= {m["reported_model"] for m in outcome.attempts if m["reported_model"]}
-    roles = [("synthesizer", run.settings.synthesizer)]
-    if not run.case.ledger:
-        roles.insert(0, ("clerk", run.settings.clerk))
+    """Where the synthesizer or the auditor is the same provider as somebody it reads."""
+    roles = [("synthesizer", run.settings.synthesizer), ("auditor", run.settings.auditor)]
     return [
         {
             "role": role,
@@ -187,8 +317,8 @@ def _shared_roles(run) -> list[dict]:
             "same_requested_model": spec.model == other.model,
             "requested_model": spec.model,
             # None: at least one of the two was never named by the provider.
-            "same_reported_model": reported[spec.id] == reported[other.id]
-            if reported.get(spec.id) and reported.get(other.id)
+            "same_reported_model": names == others
+            if (names := _reported(run, spec.id)) and (others := _reported(run, other.id))
             else None,
         }
         for role, spec in roles
@@ -270,16 +400,21 @@ def _egress(run) -> list[dict]:
 
 
 def changes(pid: str, number: int, before, after) -> list[dict]:
-    """What a rebuttal actually altered, computed rather than claimed."""
+    """What a rebuttal actually altered, computed rather than claimed.
+
+    `concession` says what kind of change it was: a hedge (from asserted to hedged) is not a mere
+    rewording, and neither is a claim that stays as it was and only cites something else.
+    """
     found = []
 
-    def add(what, action, old, new):
+    def add(what, action, concession, old, new):
         found.append(
             {
                 "participant": pid,
                 "round": number,
                 "what": what,
                 "action": action,
+                "concession": concession,
                 "before": old,
                 "after": new,
             }
@@ -288,13 +423,24 @@ def changes(pid: str, number: int, before, after) -> list[dict]:
     def show(item):
         return {"text": item.text, "status": item.status}
 
+    def cited(item):
+        return item and item.model_copy(
+            update={"basis": [validation.qualified(ref, pid) for ref in item.basis]}
+        )
+
     for name, old in before.statements.items():
+        new = after.statements[name]
         if name in after.retracted - before.retracted:
-            add(name, "retracted", show(old), None)
-        elif after.statements[name] != old:
-            add(name, "revised", show(old), show(after.statements[name]))
-    old = before.answer.text if before.answer else None
-    new = after.answer.text if after.answer else None
-    if (before.answer, before.inconclusive_reason) != (after.answer, after.inconclusive_reason):
-        add("answer", "revised" if new else "withdrawn", old, new)
+            add(name, "retracted", "retracted", show(old), None)
+        elif cited(new) != cited(old):
+            hedged = old.status in validation.ASSERTED and new.status not in validation.ASSERTED
+            kind = "hedged" if hedged else "support" if show(old) == show(new) else "revised"
+            add(name, "revised", kind, show(old), show(new))
+    old, new = before.answer, after.answer
+    if (cited(old), before.inconclusive_reason) != (cited(new), after.inconclusive_reason):
+        if old and new:
+            kind = "support" if old.text == new.text else "revised"
+        else:
+            kind = "withdrawn" if old else "given" if new else "reason"
+        add("answer", "revised" if new else "withdrawn", kind, old and old.text, new and new.text)
     return found

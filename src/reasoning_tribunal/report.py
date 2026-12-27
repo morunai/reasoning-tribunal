@@ -46,6 +46,33 @@ RESOLUTION = {
     "retracted": "conceded by retraction",
     "withdrawn": "withdrawn by the participant who raised it",
 }
+AGREED = {
+    "current": "",
+    "earlier wording": " **This was about an earlier wording, which has changed since.**",
+    "retracted": " **This was about a claim that has since been taken back.**",
+    "challenged later": " **The same participant has since raised a serious challenge to it.**",
+}
+CONCEDED = {
+    "retracted": "took back",
+    "withdrawn": "withdrew",
+    "hedged": "turned into a hedge",
+    "revised": "reworded",
+    "support": "changed what it cites or quotes for",
+    "given": "now gives an",
+    "reason": "changed its reason for giving no",
+}
+AUDITED = {
+    "audited": "No serious objection of the auditor stands.",
+    "contested": "**Contested: serious objections of the auditor stand.**",
+    "unaudited": "**Not audited: a call of the auditor was lost.** Nobody checked this text against "
+    "the record.",
+}
+OBJECTION = {
+    "noted": "a minor point; no answer was required",
+    "resolved": "resolved, in the auditor's judgment",
+    "stands": "stands",
+    "not re-examined": "stands; the text was changed, but the second audit was lost",
+}
 SHORT = 280
 SHOWN = 10  # occurrences of one quote
 # Blank or reordering characters outside the control and format categories.
@@ -128,13 +155,17 @@ def _quotes(quotes, indent="") -> list[str]:
     return lines
 
 
+def _reader(author: str) -> str:
+    return "the supplied ledger" if author == "ledger" else text(author)
+
+
 def _floor(result: dict, traced: dict) -> str:
     """What sits at the bottom, and who says so."""
     source, floor = traced["floor_source"], traced["floor"]
-    kinds = {item["id"]: item["kind"] for item in result["ledger"]["items"]}
-    if source in kinds:
-        judge = "the supplied ledger" if result["ledger"]["source"] == "caller" else "the clerk"
-        return f"what {judge} classed as {LEDGER[kinds[source]]} ({text(source)})"
+    premises = {item["ref"]: item for item in result["ledger"]["items"]}
+    if source in premises:
+        item = premises[source]
+        return f"what {_reader(item['author'])} classed as {LEDGER[item['kind']]} ({text(source)})"
     if source.startswith("calc:"):
         return f"{FLOOR[floor]} that went into a calculation ({text(source)})"
     if source == "framing":
@@ -223,6 +254,12 @@ def _banner(result: dict) -> list[str]:
         shared = [x for x in result["shared_roles"] if x["role"] == role]
         who = "; ".join(f"{x['participant']} ({x['provider']}; {_same_model(x)})" for x in shared)
         lines += [f"Not independent: the {role} uses the same provider as {text(who)}.", ""]
+    if not result["audit"]["independent"]:
+        lines += [
+            "**The audit is not independent:** the auditor is the same provider and model as the "
+            "synthesizer whose text it checked.",
+            "",
+        ]
     if result["model_notes"]:
         listed = "; ".join(
             f"{x['participant']} requested {x['requested']}, reported {x['reported']}"
@@ -242,11 +279,138 @@ CANNOT_TELL = (
 )
 
 
+def _digest(result: dict) -> list[str]:
+    found = result["digest"]
+    lines = [
+        "## What the participants hold",
+        "",
+        "Taken from the record by the program, in the participants' own words. The synthesizer had no "
+        "part in it.",
+        "",
+        "### Where each participant ended",
+        "",
+    ]
+    for item in found["positions"]:
+        name = f"- **{text(item['participant'])}**"
+        if item["status"] == "dropped":
+            lines.append(f"{name}: dropped, no usable first reading")
+            continue
+        facts = (
+            f"{'changed since its first reading' if item['changed'] else 'unchanged throughout'}; "
+            f"{text(item['confidence'])} confidence, stated with the first reading"
+        )
+        said = item["answer"] or "no answer. " + item["inconclusive_reason"]
+        lines.append(f"{name} ({facts}): {text(said)}")
+    lines += [
+        "",
+        "### What each participant took back or changed",
+        "",
+        "Computed by comparing before and after.",
+        "",
+    ]
+    for change in found["concessions"]:
+        before, after = change["before"], change["after"]
+        move = f", {_status(before)} to {_status(after)}" if _status(after) else ""
+        was = before["text"] if isinstance(before, dict) else before
+        now = after["text"] if isinstance(after, dict) else after
+        lines.append(
+            f"- **{text(change['participant'])}** {CONCEDED[change['concession']]} "
+            f"{text(change['what'])} (round {change['round']}{move})"
+        )
+        lines += [f"  - Before: {text(was)}"] if was else []
+        lines += [f"  - Now: {text(now)}"] if now else []
+    lines += [*([] if found["concessions"] else ["- Nothing."]), ""]
+    lines += [
+        "### Explicit agreements",
+        "",
+        "Only what a participant said outright. Nothing is inferred from similar wording or from "
+        "silence, and agreement is not confirmation.",
+        "",
+    ]
+    lines += [
+        f"- **{text(x['participant'])}** agrees with {text(x['target'])} (round {x['round']}): "
+        f"{text(x['text'])}{AGREED[x['state']]}"
+        for x in found["agreements"]
+    ]
+    lines += [*([] if found["agreements"] else ["- None stated."]), ""]
+    lines += [
+        "### Disagreements",
+        "",
+        "Every standing serious challenge of one participant to another.",
+        "",
+    ]
+    for item in found["disagreements"]:
+        lines += _dispute(item)
+    lines += [*([] if found["disagreements"] else ["- None standing. That is not agreement."]), ""]
+    if found["classification_conflicts"]:
+        lines += ["### Passages they read differently", ""]
+        lines += _conflicts(found["classification_conflicts"])
+        lines.append("")
+    return lines
+
+
+def _dispute(item: dict, indent="") -> list[str]:
+    """A standing challenge and the last word of whoever it is aimed at, both uncut."""
+    lines = [
+        f"{indent}- **{text(item['ref'])}**, {text(item['raised_by'])} against {_target(item)} "
+        f"({text(item['severity'])}, {words(item['issue'])}): {text(item['text'])}"
+    ]
+    if item["reply"]:
+        action = item.get("reply_action") or item.get("action")
+        lines.append(f"{indent}  - Last reply ({text(action)}): {text(item['reply'])}")
+    return [*lines, f"{indent}  - Outcome: {RESOLUTION[item['resolution']]}"]
+
+
+def _conflicts(groups) -> list[str]:
+    lines = []
+    for group in groups:
+        place = group["passages"][0]
+        lines.append(f'- "{text(place["text"])}" ({text(place["source"])}, line {place["line"]})')
+        lines += [f"  - {text(x['ref'])}: {LEDGER[x['kind']]}" for x in group["premises"]]
+    return lines
+
+
+def _objection(item: dict) -> list[str]:
+    lines = [
+        f"- **{text(item['id'])}** about {text(item['target'])} ({text(item['severity'])}, "
+        f"{words(item['issue'])}): {text(item['text'])}",
+        f"  - Points at: {refs(item['evidence'])}",
+    ]
+    if said := item["response"]:
+        lines.append(
+            f"  - The synthesizer's response ({text(said['action'])}): {text(said['text'])}"
+        )
+    if said := item["verdict"]:
+        lines.append(f"  - The auditor's verdict ({text(said['verdict'])}): {text(said['text'])}")
+    return [*lines, f"  - Outcome: {OBJECTION[item['outcome']]}"]
+
+
+def _standing_objections(result: dict) -> list[str]:
+    """Directly under the answer, so that nobody reads one without the other."""
+    audit = result["audit"]
+    lines = [
+        f"Audit of this synthesis by another model call: {AUDITED[audit['status']]} The auditor is a "
+        "fallible model too; its verdict is recorded, not proof."
+        + ("" if audit["independent"] else " It is the synthesizer's own model."),
+        "",
+    ]
+    if standing := [x for x in audit["objections"] if x["standing"]]:
+        lines += ["Objections that stand:", ""]
+        for item in standing:
+            lines += _objection(item)
+        lines.append("")
+    if settled := len(audit["objections"]) - len(standing):
+        lines += [f"{settled} other objection(s), minor or resolved, are in the appendix (A5).", ""]
+    return lines
+
+
 def _answer(result: dict) -> list[str]:
     final, traced = result["synthesis"], result["trace"]["answer"]
     everywhere = traced["serious_challenges_in_record"]
+    title = "## Contested answer" if result["audit"]["answer_contested"] else "## Answer"
     if traced["given"]:
-        lines = ["## Answer", "", *paragraphs(final["answer"]["text"]), ""]
+        lines = [title, "", *paragraphs(final["answer"]["text"]), ""]
+        lines += _standing_objections(result)
         lines += _prose_numbers(result, "answer")
         lines += [
             f"Written by a model. The program checked only which findings it cites. {CANNOT_TELL}"
@@ -262,24 +426,17 @@ def _answer(result: dict) -> list[str]:
             _serious(traced),
         ]
     else:
-        lines = ["## Answer", "", "**Inconclusive.**", ""]
+        lines = [title, "", "**Inconclusive.**", ""]
         lines += [*paragraphs(final["inconclusive_reason"]), ""]
+        lines += _standing_objections(result)
         lines += _prose_numbers(result, "inconclusive_reason")
         lines += [f"Written by a model and not checked by the program. {CANNOT_TELL}", ""]
     lines += [
         f"- Standing serious challenges in the whole record: {len(everywhere)}"
         + (f" ({refs(everywhere)})" if everywhere else ""),
         "",
-        "Where each participant ended (computed):",
-        "",
     ]
-    for item in result["participants"]:
-        if item["status"] == "dropped":
-            position = "dropped, no usable first reading"
-        else:
-            position = short(item["answer"]["text"]) if item["answer"] else "no answer"
-        lines.append(f"- {text(item['id'])}: {position}")
-    return [*lines, ""]
+    return lines
 
 
 def _findings(result: dict) -> list[str]:
@@ -292,6 +449,7 @@ def _findings(result: dict) -> list[str]:
         "so.",
         "",
     ]
+    challenges = {item["ref"]: item for item in result["challenges"]}
     for item in result["synthesis"]["findings"]:
         traced = result["trace"]["findings"][item["id"]]
         lines += [
@@ -309,26 +467,14 @@ def _findings(result: dict) -> list[str]:
             lines.append(
                 f"- Contested. Dissent, in the synthesizer's words: {text(item['dissent'])}"
             )
-        lines += [_serious(traced), ""]
+        lines.append(_serious(traced))
+        if item["contested"]:
+            # The challenges themselves, so that the dissent above can be held against them.
+            for ref in traced["serious_challenges"]:
+                lines += _dispute(challenges[ref], "  ")
+        lines.append("")
         lines += _prose_numbers(result, f"{item['id']} dissent")
     return lines
-
-
-def _disagreements(result: dict) -> list[str]:
-    lines = [
-        "## Disagreements",
-        "",
-        "Written by the synthesizer about the participants. Not checked against what they said, and "
-        "not a vote count.",
-        "",
-        *_prose_numbers(result, "disagreement "),
-    ]
-    for item in result["synthesis"]["disagreements"]:
-        lines.append(f"- {text(item['topic'])} ({text(item['kind'])})")
-        lines += [f"  - {text(p['participant'])}: {text(p['text'])}" for p in item["positions"]]
-    if not result["synthesis"]["disagreements"]:
-        lines.append("- None recorded. Agreement is not confirmation.")
-    return [*lines, ""]
 
 
 def _target(item: dict) -> str:
@@ -340,6 +486,7 @@ def _standing(result: dict) -> list[str]:
     entries = {item["ref"]: item for item in result["challenges"]}
     standing = [entries[ref] for ref in result["trace"]["standing_challenges"]]
     serious = [item for item in standing if item["severity"] != "note"]
+    above = {item["ref"] for item in result["digest"]["disagreements"]}
     lines = [
         "## Standing challenges",
         "",
@@ -349,8 +496,13 @@ def _standing(result: dict) -> list[str]:
     ]
     for title, group in (
         ("Against your premises and framing", [x for x in serious if x["resolution"] == "open"]),
-        ("Between participants", [x for x in serious if x["resolution"] != "open"]),
+        (
+            "Against a participant's own words",
+            [x for x in serious if x["resolution"] != "open" and x["ref"] not in above],
+        ),
     ):
+        if not group and title.startswith("Against a"):
+            continue
         lines += [f"### {title}", ""]
         for item in group:
             outcome = "" if item["resolution"] == "open" else f" - {RESOLUTION[item['resolution']]}"
@@ -359,6 +511,11 @@ def _standing(result: dict) -> list[str]:
                 f"({text(item['severity'])}, {words(item['issue'])}{outcome}): {short(item['text'])}"
             )
         lines += [*([] if group else ["- None."]), ""]
+    if above:
+        lines += [
+            f"{len(above)} between participants: see Disagreements above ({refs(sorted(above))}).",
+            "",
+        ]
     if minor := len(standing) - len(serious):
         lines += [f"{minor} minor standing challenge(s) are listed in the appendix.", ""]
     return lines
@@ -366,24 +523,6 @@ def _standing(result: dict) -> list[str]:
 
 def _status(value) -> str:
     return words(value["status"]) if isinstance(value, dict) else ""
-
-
-def _changed(result: dict) -> list[str]:
-    lines = ["## What each participant changed", "", "Computed by comparing before and after.", ""]
-    for item in result["participants"]:
-        if item["status"] == "dropped":
-            lines.append(f"- **{text(item['id'])}**: dropped, no usable first reading.")
-            continue
-        lines.append(f"- **{text(item['id'])}**:" + ("" if item["changes"] else " nothing."))
-        for change in item["changes"]:
-            before, after = change["before"], change["after"]
-            move = f"{_status(before)} to {_status(after)}, " if after and _status(after) else ""
-            now = after["text"] if isinstance(after, dict) else after
-            lines.append(
-                f"  - {text(change['what'])} {text(change['action'])} ({move}round {change['round']})"
-                + (f": {short(now)}" if now else "")
-            )
-    return [*lines, ""]
 
 
 def _open_ends(result: dict) -> list[str]:
@@ -410,24 +549,44 @@ def _open_ends(result: dict) -> list[str]:
 
 def _ledger(result: dict) -> list[str]:
     ledger = result["ledger"]
-    source = (
-        "It was supplied with the case."
-        if ledger["source"] == "caller"
-        else "A model, the clerk, extracted it. The program checked only that the quotes occur."
-    )
     lines = [
         "## A1. How the input was read",
         "",
-        f'{source} The computed "weakest thing underneath" lines depend on this classification, so '
-        "check it: an interpretation listed as an event would be a mistake.",
+        "Each participant classified the input by itself, before it saw anybody else's reading. "
+        "Nothing was merged or reworded. The program checked only that the quotes occur. The computed "
+        '"weakest thing underneath" lines depend on these classifications, so check them: an '
+        "interpretation listed as an event would be a mistake.",
         "",
-        f"Question as understood: {text(ledger['restated_question'])}",
+        "### Classified differently",
+        "",
+        "Quotes that cover a common stretch of the input. The weaker reading counts wherever the "
+        "passage is relied on.",
+        "",
+        *(
+            _conflicts(x for x in ledger["overlaps"] if x["conflict"])
+            or ["- No passage that more than one reader quoted was classed differently."]
+        ),
         "",
     ]
-    for item in ledger["items"]:
-        lines.append(f"- **{text(item['id'])}** ({words(item['kind'])}) {text(item['text'])}")
-        lines += [*_numbers(item["numbers"], "  "), *_quotes(item["quotes"], "  ")]
-    lines += ["", "Ambiguities:", "", *bullets(ledger["ambiguities"]), ""]
+    readings = list(ledger["readings"])
+    if ledger["supplied"]:
+        readings.insert(0, {"participant": "ledger", **ledger["supplied"]})
+    for reading in readings:
+        author = reading["participant"]
+        title = "The ledger supplied with the case" if author == "ledger" else text(author)
+        lines += [
+            f"### {title}",
+            "",
+            f"Question as understood: {text(reading['restated_question'])}",
+            "",
+        ]
+        own = [item for item in ledger["items"] if item["author"] == author]
+        for item in own:
+            lines.append(f"- **{text(item['ref'])}** ({words(item['kind'])}) {text(item['text'])}")
+            lines += [*_numbers(item["numbers"], "  "), *_quotes(item["quotes"], "  ")]
+        if not own:
+            lines.append("- No premises of its own.")
+        lines += ["", "Ambiguities:", "", *bullets(reading["ambiguities"]), ""]
     if result["calculations"]:
         lines += [
             "### Calculations",
@@ -444,11 +603,18 @@ def _ledger(result: dict) -> list[str]:
     return lines
 
 
+def _classed(item: dict) -> str:
+    also = [f"{x['kind'].replace('_', ' ')} by {x['ref']}" for x in item["weakened_by"]]
+    return f"{item['ref']} [{item['kind'].replace('_', ' ')}" + (
+        f"; also classed as {', '.join(also)}]" if also else "]"
+    )
+
+
 def _traces(result: dict) -> list[str]:
     lines = ["## A2. Everything underneath each finding", "", "Computed from the references.", ""]
     for item in result["synthesis"]["findings"]:
         traced = result["trace"]["findings"][item["id"]]
-        under = [f"{x['ref']} [{x['kind']}]".replace("_", " ") for x in traced["ledger"]]
+        under = [_classed(x) for x in traced["ledger"]]
         under += [
             f"{x['ref']} [{', '.join(sorted(set(x['input_statuses'].values())))} inputs]"
             for x in traced["calculations"]
@@ -534,9 +700,44 @@ def _exchange(result: dict) -> list[str]:
     return [*lines, *([] if result["challenges"] else ["- None."]), ""]
 
 
+def _audit_record(result: dict) -> list[str]:
+    audit = result["audit"]
+    lines = [
+        "## A5. The audit of the synthesis",
+        "",
+        "Every objection ever raised, with what became of it. audit1 is about the first synthesis, "
+        "audit2 about the repaired one. At most one repair is made.",
+        "",
+    ]
+    for item in audit["objections"]:
+        lines += _objection(item)
+    if not audit["objections"]:
+        lines.append("- None.")
+    if audit["faithful_reason"]:
+        lines += [
+            "",
+            f"The auditor's reason for calling it faithful: {text(audit['faithful_reason'])}",
+        ]
+    if first := audit["first_synthesis"]:
+        said = first["answer"]["text"] if first["answer"] else first["inconclusive_reason"]
+        lines += [
+            "",
+            "The first synthesis, which the repair replaced:",
+            "",
+            f"- {'Answer' if first['answer'] else 'No answer'}: {text(said)}",
+        ]
+        lines += [
+            f"- {text(x['id'])} ({STATUS[x['status']]}): {text(x['text'])}"
+            + (f" Dissent: {text(x['dissent'])}" if x["dissent"] else "")
+            for x in first["findings"]
+        ]
+        lines += [f"- Next step: {text(x['text'])}" for x in first["next_steps"]]
+    return [*lines, ""]
+
+
 def _calls(result: dict) -> list[str]:
     totals = result["totals"]
-    lines = ["## A5. Calls, and where your input went", ""]
+    lines = ["## A6. Calls, and where your input went", ""]
     for item in result["data_egress"]:
         endpoint = f" at {item['base_url']}" if item["base_url"] else ""
         lines.append(
@@ -570,13 +771,13 @@ def _calls(result: dict) -> list[str]:
     return [*lines, ""]
 
 
-def _audit(result: dict) -> list[str]:
+def _closing(result: dict) -> list[str]:
     return [
-        "## A6. Limitations",
+        "## A7. Limitations",
         "",
         *bullets(result["limitations"]),
         "",
-        "## A7. Audit",
+        "## A8. Checking this record",
         "",
         f"Run ID: {text(result['run_id'])}",
         "",
@@ -611,11 +812,10 @@ def render(result: dict) -> str:
             "",
             *paragraphs(result["input"]["question"]),
             "",
+            *_digest(result),
             *_answer(result),
             *_findings(result),
-            *_disagreements(result),
             *_standing(result),
-            *_changed(result),
             *_open_ends(result),
             "---",
             "",
@@ -625,7 +825,8 @@ def render(result: dict) -> str:
             *_traces(result),
             *_readings(result),
             *_exchange(result),
+            *_audit_record(result),
             *_calls(result),
-            *_audit(result),
+            *_closing(result),
         ]
     )
