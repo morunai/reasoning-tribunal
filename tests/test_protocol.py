@@ -1209,9 +1209,12 @@ def test_differing_model_names_are_recorded_not_judged(case, tmp_path):
     class Named(Spy):
         def complete(self, spec, request, *, deadline, cancel):
             done = super().complete(spec, request, deadline=deadline, cancel=cancel)
-            name = {"ada": "opus-4-20990101", "synth_x": "opus-4-20990102", "bo": "opus"}.get(
-                spec.id
-            )
+            name = {
+                "ada": "sonnet-4-20990101",
+                "synth_x": "sonnet-4-20990102",
+                "bo": "opus",
+                "clerk_x": "claude-opus-4-20990103",  # the alias resolved: not worth a note
+            }.get(spec.id)
             return Completion(done.text, name, None, 0.1)
 
     settings = make_settings(
@@ -1225,12 +1228,12 @@ def test_differing_model_names_are_recorded_not_judged(case, tmp_path):
     folder = run_inquiry(case, settings, tmp_path / "runs", providers=Named())
     result = load_result(folder)
     assert result["model_notes"] == [
-        {"participant": "ada", "requested": "opus", "reported": "opus-4-20990101"},
-        {"participant": "synth_x", "requested": "opus", "reported": "opus-4-20990102"},
+        {"participant": "ada", "requested": "opus", "reported": "sonnet-4-20990101"},
+        {"participant": "synth_x", "requested": "opus", "reported": "sonnet-4-20990102"},
     ]
     shared = {
         (s["role"], s["participant"]): s["same_reported_model"] for s in result["shared_roles"]
     }
-    assert shared["synthesizer", "ada"] is False and shared["clerk", "ada"] is None
+    assert shared["synthesizer", "ada"] is False and shared["clerk", "ada"] is False
     head = (folder / "report.md").read_text().split("## Question")[0]
-    assert "ada requested opus, reported opus-4-20990101" in head
+    assert "ada requested opus, reported sonnet-4-20990101" in head

@@ -294,3 +294,26 @@ def test_source_text_survives_normalization_that_changes_lengths():
 
 def test_a_phrase_repeated_without_end_is_listed_in_part():
     assert len(sources("over and over again " * 5000).locate("over and over again")) == 50
+
+
+@pytest.mark.parametrize(
+    ("text", "quote"),
+    [
+        ("<5 mW is permitted.", "5 mW is permitted."),
+        (">60% is required.", "60% is required."),
+        ("~900 employees left.", "900 employees left."),
+        ("It fell to -5 degrees overnight.", "5 degrees overnight."),
+        ("The fee is $40 per month.", "40 per month."),
+    ],
+)
+def test_a_dropped_operator_sign_or_currency_counts_as_cut(text, quote):
+    (place,) = sources(text).locate(quote)
+    assert place["sentence"] and text.rstrip(".") in place["sentence"]
+
+
+@pytest.mark.parametrize(
+    "text", ["<5 mW is permitted.", "A well-known case - and a long one.", "It is 5-10 metres."]
+)
+def test_a_complete_sentence_is_still_whole(text):
+    (place,) = sources(text).locate(text)
+    assert place["sentence"] is None

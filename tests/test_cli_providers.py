@@ -707,9 +707,14 @@ from pathlib import Path
 from reasoning_tribunal.cli_providers import CodexCLIProvider
 from reasoning_tribunal.contracts import ParticipantSpec, Request
 def work():
-    CodexCLIProvider().complete(
-        ParticipantSpec(id="p", provider="codex_cli", model="hang"),
-        Request("r", "s", "u", {{}}), deadline=time.monotonic() + 60, cancel=threading.Event())
+    # The exit handler kills the CLI and this call raises. An uncaught error in a daemon
+    # thread is printed during interpreter shutdown, which can abort the interpreter.
+    try:
+        CodexCLIProvider().complete(
+            ParticipantSpec(id="p", provider="codex_cli", model="hang"),
+            Request("r", "s", "u", {{}}), deadline=time.monotonic() + 60, cancel=threading.Event())
+    except Exception:
+        pass
 threading.Thread(target=work, daemon=True).start()
 pid = Path({str(home)!r}) / "pid"
 while not pid.exists() or not pid.read_text():
