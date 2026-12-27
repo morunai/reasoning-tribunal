@@ -124,7 +124,8 @@ def test_an_objection_lost_to_a_formal_error_still_stands(case, tmp_path):
     ("second", "kept"),
     [
         ([REAL], []),
-        ([REAL | {"text": "Said in other words.", "id": "O7"}], []),  # same target and issue
+        ([REAL | {"text": REAL["text"].upper() + "!", "id": "O7"}], []),  # the same words
+        ([REAL | {"text": "Said in other words."}], ["audit1.attempt1.O2"]),  # shown twice
         ([REAL | {"severity": "note"}], ["audit1.attempt1.O2"]),  # played down
         ([REAL | {"issue": "other"}], ["audit1.attempt1.O2"]),
         ([REAL | {"target": "synthesis"}], ["audit1.attempt1.O2"]),
@@ -134,6 +135,50 @@ def test_what_counts_as_repeating_an_objection(case, tmp_path, second, kept):
     hook = attempts("audit", objecting(BAD, REAL), objecting(*second))
     folder, _ = go(case, tmp_path, hook)
     assert [name for name in objections(folder) if "attempt" in name] == kept
+    assert verified(folder)
+
+
+def test_another_objection_to_the_same_target_does_not_replace_one(case, tmp_path):
+    """The acceptance tester's case: a stray key costs a reply, and with it a critical objection."""
+    same = {"target": "answer", "issue": "misrepresents_record"}
+    denied = objection(
+        severity="critical",
+        evidence=["ada.S1"],
+        text="The keeper denied issuing clearance.",
+        **same,
+    )
+    lamp = objection(evidence=["bo.S2"], text="The lamp test is missing.", **same)
+
+    def stray(value):
+        objecting(denied)(value)
+        value["comment"] = "An extra key."
+
+    folder, spy = go(case, tmp_path, attempts("audit", stray, objecting(lamp)))
+    assert roles(spy) == ["synthesis", "audit", "audit", "repair", "reaudit"]
+    result, kept = load_result(folder), objections(folder)
+    assert kept["audit1.O1"]["outcome"] == "resolved"  # the lamp test
+    lost = kept["audit1.attempt1.O1"]
+    assert (lost["text"], lost["outcome"], lost["standing"]) == (denied["text"], NAME, True)
+    assert result["synthesis_status"] == "contested" and result["audit"]["answer_contested"]
+    assert denied["text"] in section((folder / "report.md").read_text(), "Contested answer")
+    assert verified(folder)
+
+
+def test_another_challenge_to_the_same_target_does_not_replace_one(case, tmp_path):
+    first = ch("X1", "ada.S2", "critical") | {"text": "It rests on mind reading."}
+    second = ch("X1", "ada.S2") | {"text": "It ignores the Friday event."}
+
+    def stray(value):
+        value.update(challenges=[first, second | {"id": "X2"}], comment="An extra key.")
+
+    def hook(spec, request, nth):
+        if (request.role, spec.id) == ("review", "bo"):
+            return stray if nth == 1 else lambda value: value.update(challenges=[second])
+        return None
+
+    folder, _ = go(case, tmp_path, hook)
+    listed = load_result(folder)["digest"]["unrepeated_challenges"]
+    assert [(x["target"], x["text"]) for x in listed] == [("ada.S2", first["text"])]
     assert verified(folder)
 
 
@@ -211,7 +256,8 @@ def test_what_a_rejected_audit_said_cannot_be_edited_out(case, tmp_path):
 def test_a_challenge_lost_to_a_formal_error_is_listed(case, tmp_path):
     lost = ch("X1", "ada.answer", "critical") | {"text": "It rests on mind reading."}
     invented = ch("X2", "ada.S1", quotes=["He slammed the door"])
-    kept = ch("X3", "ada.S2")
+    said = "SIMULATED: a scripted objection to a statement held as inference."
+    kept = ch("X3", "ada.S2") | {"text": said}  # what the corrected review says as well
 
     def first(value):
         value["challenges"] = [lost, invented, kept, ch("X4", "ada.S4", "note")]
@@ -427,6 +473,15 @@ def test_answers_and_steps_need_a_contested_finding_beneath(disputed, retracted,
     told(disputed, fi("F1", "inference", ["ada.S2"], contested=True), **change)
 
 
+def test_a_missing_answer_cannot_be_explained_by_such_a_claim(record, disputed, retracted):  # noqa: F811
+    finding = fi("F1", "inference", ["ada.C1"])
+    hedged = record.with_rebuttal("ada", rebuttal(revised=[st("S2", text="Perhaps.")]))
+    for state, how in ((disputed, "disputed"), (retracted, "retracted"), (hedged, "hedged")):
+        match = f"inconclusive_reason is word for word the text of ada.S2, which was {how}"
+        rejected(match, told, state, finding, inconclusive_reason=CLAIM)
+        told(state, finding, inconclusive_reason="It is open whether that is so.")
+
+
 @pytest.mark.parametrize("key", ["open_questions", "change_conditions"])
 def test_fields_without_a_basis_cannot_carry_such_a_claim(disputed, retracted, key):
     finding = fi("F1", "inference", ["ada.C1"])
@@ -457,6 +512,7 @@ def test_the_auditor_is_told_exactly_what_the_program_checks(case, tmp_path):
     system = " ".join(next(r.system for _, r in spy.calls if r.role == "audit").split())
     assert "recognizes such a claim only by identical words" not in system
     assert "is not, word for word, the whole text of such a claim" in system
+    assert "the reason for having none" in system
     assert "reworded, or that is copied into a longer text, is yours to find" in system
 
 
