@@ -33,7 +33,7 @@ The latest round of work, before a first real benchmark, changed three things:
 
 State:
 
-- All 0.2 changes are uncommitted in the working tree, by the owner's instruction that no AI may commit, push or publish.
+- The 0.2 changes were kept uncommitted while they were written and reviewed, by the owner's instruction, and were committed to a branch only when the owner asked for it. Nothing has been pushed or published by an AI.
 - The automated tests pass on the current code (section 15).
 - **No acceptance test has passed.** In this round Codex judged raw-first framing met and the other two requirements partly met, and withheld acceptance. Before this round, Codex (gpt-6.3-astra) tested 0.2 three times against the full brief and rejected it each time, with 3 of 10 requirements met, 6 partly met and 1 not met. The one not met was faithful, traceable synthesis, which this round addresses. The high-severity findings of this round's pass were fixed afterwards and not put before Codex again.
 - A live rehearsal of all six benchmark arms with Claude Code and Codex on the synthetic case completed without a rejected or failed call, and a final smoke test on the final tree (one baseline arm, the tribunal without review rounds, and the judge step) passed. Figures are in [validation.md](validation.md).
@@ -525,7 +525,7 @@ Operational:
 
 ## 17. Constraints the work was done under
 
-- No commits, pushes, pull requests, tags or publication by any AI, including subagents and external reviewers.
+- No commits, pushes, pull requests, tags or publication by any AI, including subagents and external reviewers, without the owner's explicit request. The owner asked for the one commit that holds this work.
 - No changes to global MCP configuration, no global installs, no purchase of API credits without approval.
 - Real personal material stays local and out of version control, is never used in fixtures or documentation, and is not sent to any provider without explicit approval. Tests and examples use invented material only.
 - Validation may not be weakened to make tests pass, and test results or model participation may not be invented.

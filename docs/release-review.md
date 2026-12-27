@@ -63,7 +63,16 @@ Fresh Opus 5.6 agents carried out two separate reviews. They executed attacks wi
 | Low: a withdrawn sentence was accepted verbatim as the reason for having no answer | Fixed after the pass |
 | Low: permissions of a reused frozen folder were not restored | Fixed after the pass |
 
-The fixes after this pass have regression tests and were not put before Codex again. This project has therefore still never passed an independent acceptance test.
+The fixes after this pass have regression tests. Codex then re-checked them in a fifth, targeted pass on the final tree (isolated copy, scripted providers, executed):
+
+| Earlier finding | Codex's verdict | What remains |
+|---|---|---|
+| A critical audit objection vanished after a formal rejection | Partly fixed. Replaced, dropped, reworded and downgraded objections, a changed verdict and fully rejected audits all keep the objection standing and the run `contested` or `unaudited`, in 13 runs that verify | Objections are compared ignoring punctuation, so one that differs only in a symbol ("<5" against ">5") counts as repeated and can be resolved with its replacement. Not fixed |
+| The judge step read the key or an outside file, or wrote outside the output folder | Partly fixed. Index entries, sub-folders and symlinks at every level are refused before anything is sent or written | A hard link placed by hand at `eval/output-1.md` is followed. It needs someone with write access to the owner-only output folder. Not fixed |
+| A redacted term returned in a file name | Fixed. 15 variants refused before any plan or call | |
+| Document order was not in the approval fingerprint | Fixed for the run. Every change to what is sent changes the fingerprint, and a stale approval sends nothing | The order in which the judge step reads the outputs is not in its fingerprint. Not fixed |
+
+A complete run through the real MCP server over stdio passed and verified. The two remaining items were left as they are because the implementation was frozen before the benchmark and neither lets text leave the machine without the owner's own action. This project has still never passed an independent acceptance test in full.
 
 
 ### Final live run
@@ -183,4 +192,4 @@ Examples, tests and documentation use invented material only. `scripts/audit_rel
 
 ## State of the changes
 
-The changes for 0.2.0 were left uncommitted in the working tree for the owner to inspect. No AI committed, pushed or published anything.
+The changes for 0.2.0 were kept uncommitted in the working tree while they were written and reviewed. They were committed to a branch only when the owner asked for it. Nothing was pushed or published by an AI.
