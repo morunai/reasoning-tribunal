@@ -44,7 +44,7 @@ def public_name(provider: str) -> str:
 
 
 def specs(settings: Settings):
-    return [*settings.participants, settings.clerk, settings.synthesizer]
+    return [*settings.participants, settings.synthesizer, settings.auditor]
 
 
 def describe_error(exc: BaseException) -> str:
@@ -167,7 +167,7 @@ def unusable(store: Path, exc: OSError) -> TribunalError:
 
 
 def unconfirmed(result: dict) -> list[str]:
-    """Participants (clerk and synthesizer included) that answered as an unnamed model."""
+    """Participants (synthesizer and auditor included) that answered as an unnamed model."""
     found = set()
     for call in result.get("calls") or []:
         if call.get("outcome") == "accepted" and not call.get("reported_model"):
@@ -188,6 +188,26 @@ def sent_to(calls: list[dict] | None) -> list[str]:
     return sorted(names)
 
 
+def audit_state(result: dict) -> dict:
+    """How the synthesis fared when another model compared it with the record.
+
+    None: this record does not say, which is neither good nor bad news.
+    """
+    audit = result.get("audit") or {}
+    standing = [o for o in audit.get("objections") or [] if o.get("standing")]
+    return {
+        "synthesis_status": result.get("synthesis_status"),
+        "answer_contested": audit.get("answer_contested"),
+        "standing_objections": {
+            severity: sum(o.get("severity") == severity for o in standing)
+            for severity in ("critical", "significant")
+        }
+        if audit
+        else None,
+        "audit_independent": audit.get("independent"),
+    }
+
+
 def shortfalls(result: dict) -> dict:
     """What "complete" hides. Goes with that word wherever a run is shown."""
     keys = ("participant", "provider", "stage", "round", "effect", "kind", "message")
@@ -197,6 +217,7 @@ def shortfalls(result: dict) -> dict:
         "unconfirmed_models": unconfirmed(result),
         # A name was reported, but not the requested one: an alias, or another model.
         "model_name_differences": result.get("model_notes") or [],
+        **audit_state(result),
     }
 
 

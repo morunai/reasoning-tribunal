@@ -293,5 +293,12 @@ def mcp(
     guard(action)
 
 
+# --- benchmark harness: begin ---
+from .benchmark import app as benchmark_app  # noqa: E402
+
+app.add_typer(benchmark_app, name="benchmark")
+# --- benchmark harness: end ---
+
+
 if __name__ == "__main__":
     app()
