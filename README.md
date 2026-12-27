@@ -6,7 +6,7 @@
 
 **Several models attack your reasoning, and you see what each conclusion is standing on.**
 
-[![checks](https://github.com/tuantyler21/reasoning-tribunal/actions/workflows/tests.yml/badge.svg)](https://github.com/tuantyler21/reasoning-tribunal/actions/workflows/tests.yml)
+[![checks](https://github.com/morunai/reasoning-tribunal/actions/workflows/tests.yml/badge.svg)](https://github.com/morunai/reasoning-tribunal/actions/workflows/tests.yml)
 ![Python](https://img.shields.io/badge/python-3.12%20%7C%203.13%20%7C%203.14-3776AB?logo=python&logoColor=white)
 ![License](https://img.shields.io/badge/license-MIT-green)
 ![Offline demo](https://img.shields.io/badge/offline%20demo-no%20API%20key-8A2BE2)
@@ -47,7 +47,7 @@ So a model called F2 an inference, but one leg of it is a guess, and three serio
 You need Python 3.12 or later, [uv](https://docs.astral.sh/uv/), and, for real models, the `claude` and `codex` command-line tools installed and logged in. No API key is needed for those two.
 
 ```sh
-git clone https://github.com/tuantyler21/reasoning-tribunal.git
+git clone https://github.com/morunai/reasoning-tribunal.git
 cd reasoning-tribunal
 uv sync
 uv run tribunal providers    # which model CLIs were found; sends nothing

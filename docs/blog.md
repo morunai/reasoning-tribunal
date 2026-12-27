@@ -52,7 +52,7 @@ And that's how **Reasoning Tribunal** happened.
 
 Reasoning Tribunal là một công cụ Python nhỏ chạy cục bộ, được xây dựng để làm cho quá trình đánh giá của nhiều LLM trở nên inspectable và có thể kiểm tra lại.
 
-Toàn bộ mã nguồn, ví dụ hư cấu và bộ test nằm ở [github.com/tuantyler21/reasoning-tribunal](https://github.com/tuantyler21/reasoning-tribunal). Sau khi clone, chỉ cần `uv sync` là chạy được demo offline, không cần API key.
+Toàn bộ mã nguồn, ví dụ hư cấu và bộ test nằm ở [github.com/morunai/reasoning-tribunal](https://github.com/morunai/reasoning-tribunal). Sau khi clone, chỉ cần `uv sync` là chạy được demo offline, không cần API key.
 
 Nó không phải một AI council để bỏ phiếu chọn đáp án. Ba model đồng ý không tự động biến một nhận định thành sự thật, và một model phản biện rất hùng hồn cũng không có nghĩa là nó đúng. Thay vào đó, công cụ cố tách bạch những thứ thường bị trộn lẫn trong câu trả lời của LLM: phát biểu nào có nguồn, điều nào là giả định, con số nào được chương trình tính và phần nào vẫn chỉ là phán đoán của model.
 
@@ -538,4 +538,4 @@ Tôi bắt đầu bằng việc hỏi AI nên chọn phương án nào. Cuối c
 
 **Did it help me understand what I was actually deciding on? A little better, hopefully.**
 
-**Did I end up with another Python repository? Unfortunately, yes.** Nó ở đây: [tuantyler21/reasoning-tribunal](https://github.com/tuantyler21/reasoning-tribunal).
+**Did I end up with another Python repository? Unfortunately, yes.** Nó ở đây: [morunai/reasoning-tribunal](https://github.com/morunai/reasoning-tribunal).
