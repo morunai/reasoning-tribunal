@@ -1,4 +1,4 @@
-"""The staged protocol: freeze, ledger, blind assessment, seal, review, rebuttal, synthesis.
+"""The staged protocol: freeze, blind assessment, seal, review, rebuttal, synthesis, audit.
 
 One driver (`_Inquiry`) runs the stages against a port. The live port calls providers and
 writes artifacts once. The replay port feeds the same driver the stored replies and compares
@@ -56,7 +56,7 @@ from .evidence import TribunalError, canonical, digest, excerpt_numbers, structu
 from .packet import check_packet
 from .quoting import Sources
 from .report import render
-from .result import build, changes
+from .result import audit_outcome, build, changes
 from .status import read_status  # noqa: F401 - part of the public API here
 from .validation import Record, Rejected, known_emails, redacted
 
@@ -538,25 +538,21 @@ class _Inquiry:
             packet_sha256=digest(self.packet[1]) if self.packet else None,
         )
 
-        ledger = self.read_ledger(record)
-        record = record.with_ledger(ledger)
-        self.save("ledger.json", ledger.model_dump(mode="json"))
-
-        record = self.assess(record, ledger)
+        record = self.assess(record)
         for number in range(1, settings.rounds + 1):
-            record = self.review(record, ledger, number)
-            record = self.rebut(record, ledger, number)
+            record = self.review(record, number)
+            record = self.rebut(record, number)
 
-        request = prompts.synthesis_request(record, ledger)
         job = self.job(
             "synthesis",
             settings.synthesizer,
-            request,
+            prompts.synthesis_request(record),
             lambda value: validation.check_synthesis(record, value),
         )
         synthesis = self.required("synthesis", self.batch("synthesis", [job])[0])
+        synthesis, audit = self.audit(record, synthesis)
         trace = validation.trace(record, synthesis)
-        result = build(self, record, ledger, synthesis, trace)
+        result = build(self, record, synthesis, trace, audit)
         report = render(result).encode()
         # Everything that could fail has run: a failed run never holds a closing artifact.
         self.save("synthesis.json", synthesis.model_dump(mode="json"))
@@ -566,20 +562,54 @@ class _Inquiry:
         self.event("close", "complete")
         return result
 
-    def read_ledger(self, record: Record):
-        if self.case.ledger:
-            self.event("ledger", "supplied")
-            return self.case.ledger
-        job = self.job(
-            "ledger",
-            self.settings.clerk,
-            prompts.ledger_request(self.case),
-            lambda value: validation.check_ledger(record, value),
-        )
-        return self.required("ledger", self.batch("ledger", [job])[0])
+    def audit(self, record: Record, first) -> tuple:
+        """One audit; if it objects seriously, one repair and one more audit. Never further.
 
-    def assess(self, record: Record, ledger) -> Record:
-        request = prompts.assessment_request(record, ledger)
+        Returns the synthesis to publish and what became of every objection.
+        """
+        self.save("audit/1.synthesis.json", first.model_dump(mode="json"))
+
+        def ask(role, spec, request, check, name, effect):
+            [outcome] = self.batch(role, [self.job(role, spec, request, check)])
+            if outcome.failure:
+                self.lost(outcome, role, effect)
+                return None
+            self.save(f"audit/{name}.json", outcome.value.model_dump(mode="json"))
+            return outcome.value
+
+        settings = self.settings
+        audit = ask(
+            "audit",
+            settings.auditor,
+            prompts.audit_request(record, self.changes, first),
+            lambda value: validation.check_audit(record, first, value),
+            "1.audit",
+            "the synthesis was not audited",
+        )
+        if audit is None or not validation.serious(audit.objections):
+            return first, audit_outcome(audit)
+        repair = ask(
+            "repair",
+            settings.synthesizer,
+            prompts.synthesis_repair_request(record, first, audit),
+            lambda value: validation.check_repair(record, first, audit, value),
+            "2.repair",
+            "the synthesis was kept as it was, with every objection standing",
+        )
+        if repair is None:
+            return first, audit_outcome(audit)
+        second = ask(
+            "reaudit",
+            settings.auditor,
+            prompts.reaudit_request(record, self.changes, first, audit, repair),
+            lambda value: validation.check_reaudit(record, repair.synthesis, audit, value),
+            "2.audit",
+            "the repaired synthesis was not audited",
+        )
+        return repair.synthesis, audit_outcome(audit, first, repair, second)
+
+    def assess(self, record: Record) -> Record:
+        request = prompts.assessment_request(record)
         jobs = [
             self.job(
                 "assessment",
@@ -609,16 +639,19 @@ class _Inquiry:
         # Nothing that shows one reading to anyone else is built before this line.
         self.event("seal", "complete", sealed=sealed)
         self.port.release()
+        ledger = validation.canonical_ledger(blind)
+        self.save("ledger.json", ledger)
+        self.event("ledger", "built", overlaps=len(ledger["overlaps"]))
         return blind
 
-    def review(self, record: Record, ledger, number: int) -> Record:
-        request = prompts.review_request(record, ledger)
+    def review(self, record: Record, number: int) -> Record:
+        request = prompts.review_request(record)
         jobs = [
             self.job(
                 "review",
                 spec,
                 request,
-                lambda value: validation.check_review(record, value),
+                lambda value, pid=spec.id: validation.check_review(record, pid, value),
                 number,
             )
             for spec in self.present(record)
@@ -637,12 +670,12 @@ class _Inquiry:
             ]
         return after
 
-    def rebut(self, record: Record, ledger, number: int) -> Record:
+    def rebut(self, record: Record, number: int) -> Record:
         jobs = [
             self.job(
                 "rebuttal",
                 spec,
-                prompts.rebuttal_request(record, ledger, spec.id, number),
+                prompts.rebuttal_request(record, spec.id, number),
                 lambda value, pid=spec.id: validation.check_rebuttal(record, pid, number, value),
                 number,
             )
@@ -672,7 +705,7 @@ class _Inquiry:
 
 
 def _specs(settings: Settings) -> list[ParticipantSpec]:
-    return [*settings.participants, settings.clerk, settings.synthesizer]
+    return [*settings.participants, settings.synthesizer, settings.auditor]
 
 
 def _record(case: Case) -> Record:
@@ -702,9 +735,7 @@ def _prepare(case: Case, settings: Settings) -> tuple[Case, Settings, Record, Re
             )
     if case.ledger:
         validation.check_ledger(record, case.ledger)
-        first = prompts.assessment_request(record.with_ledger(case.ledger), case.ledger)
-    else:
-        first = prompts.ledger_request(case)
+    first = prompts.assessment_request(record)
     prompts.budget_check(first, settings.input_byte_budget)
     return case, settings, record, first
 
@@ -728,6 +759,7 @@ def validate_case(case: Case, settings: Settings) -> dict:
     _packet_of(case)
     case, settings, record, first = _prepare(case, settings)
     people = len(settings.participants)
+    planned = people + 2 * people * settings.rounds + 2  # and the synthesis and its audit
     return {
         "status": "valid",
         "synthetic": case.synthetic,
@@ -738,7 +770,8 @@ def validate_case(case: Case, settings: Settings) -> dict:
         "calculations": record.calculations,
         "first_request_bytes": prompts.request_bytes(first),
         "input_byte_budget": settings.input_byte_budget,
-        "planned_calls": (not case.ledger) + people + 2 * people * settings.rounds + 1,
+        "planned_calls": planned,
+        "most_calls": planned + 2,  # one repair and a second audit; retries not counted
         "sends_input_to": sorted({s.provider for s in _specs(settings)} & REMOTE_PROVIDERS),
     }
 

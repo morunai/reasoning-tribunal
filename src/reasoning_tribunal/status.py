@@ -27,7 +27,11 @@ def read_status(folder: Path) -> dict:
     manifest = manifest_of(folder)
     started = peek(folder / "run.json")
     settings = peek(folder / "settings.json")
-    specs = [*settings.get("participants", []), settings.get("clerk"), settings.get("synthesizer")]
+    specs = [
+        *settings.get("participants", []),
+        settings.get("synthesizer"),
+        settings.get("auditor"),
+    ]
     providers = {spec["id"]: spec["provider"] for spec in reversed(specs) if spec}
     # While a stage runs its calls are only listed in the progress file, without their content.
     calls = {
