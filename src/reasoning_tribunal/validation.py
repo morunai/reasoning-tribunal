@@ -1047,7 +1047,8 @@ def _no_disowned_claims(check: _Check, value: Synthesis):
                     f"{where} is word for word the text of {ref}, and does not rest on a contested "
                     f"finding that shows the standing challenge {', '.join(missing[:4])}"
                 )
-    loose = [(f"open question {n}", text) for n, text in enumerate(value.open_questions, 1)]
+    loose = [("inconclusive_reason", value.inconclusive_reason or "")]
+    loose += [(f"open question {n}", text) for n, text in enumerate(value.open_questions, 1)]
     loose += [(f"change condition {n}", text) for n, text in enumerate(value.change_conditions, 1)]
     for where, text in loose:
         for (_, ref), how in record.echoes(text):
@@ -1207,16 +1208,21 @@ def standing_verdicts(raw: str, known, audit: Audit) -> dict[str, Verdict]:
 def unrepeated(attempts: list[tuple[int, list]], accepted, about) -> list[tuple[int, object]]:
     """(attempt, item) for what a rejected attempt said and no later attempt said again.
 
-    `about` says what makes two items the same. A serious point that returns as a note is not
-    repeated: a formal correction is no reason to play it down.
+    Two items are the same when `about` gives the same for both and so do their words, apart from
+    case, spacing and punctuation. Two different points can share a target, so a reworded one is
+    rather shown twice than lost. Nor is a serious point repeated by a note: a formal correction is
+    no reason to play it down.
     """
 
+    def same(item) -> tuple:
+        return *about(item), letters(item.text)
+
     def covers(item) -> set:
-        return {(about(item), item.severity != "note"), (about(item), False)}
+        return {(same(item), item.severity != "note"), (same(item), False)}
 
     kept, later = [], set().union(*map(covers, accepted))
     for number, items in reversed(attempts):
-        kept = [(number, x) for x in items if (about(x), x.severity != "note") not in later] + kept
+        kept = [(number, x) for x in items if (same(x), x.severity != "note") not in later] + kept
         later = later.union(*map(covers, items))
     return kept
 
