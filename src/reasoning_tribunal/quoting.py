@@ -76,6 +76,24 @@ def letters(text: str) -> str:
     return "".join(char for char in normalize(text) if char.isalnum())
 
 
+_BEARING = frozenset("<>≤≥=~≈±%$€£¥₫")
+
+
+def marks(text: str) -> str:
+    """Letters and digits, plus the symbols that change what a number says.
+
+    "<5 mW" quoted as "5 mW" has every letter of its sentence and still says something else,
+    so comparison, approximation, percent, currency and sign symbols count as content.
+    """
+    text = normalize(text)
+    kept = []
+    for i, char in enumerate(text):
+        signed = char in "+-" and text[i + 1 : i + 2].isdigit() and not text[i - 1 : i].isalnum()
+        if char.isalnum() or char in _BEARING or signed:
+            kept.append(char)
+    return "".join(kept)
+
+
 def _spaced(char: str) -> bool:
     """Is this from a script that separates words with spaces?"""
     return ord(char) < 0x0E00 or 0x1E00 <= ord(char) <= 0x1FFF
@@ -458,7 +476,7 @@ class Source:
         while high + 1 < len(self.words) and high - last < _CONTEXT_WORDS and not ends(high):
             high += 1
         sentence = " ".join(self.words[low : high + 1])
-        if letters(sentence) == letters(self.text[span[0] : span[1]]):
+        if marks(sentence) == marks(self.text[span[0] : span[1]]):
             return sentence, True
         if len(sentence) > _CONTEXT_CHARACTERS:
             # A long passage or a script without spaces: show the neighbourhood instead.

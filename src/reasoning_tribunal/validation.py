@@ -930,6 +930,10 @@ def _answer_check(record: Record, value: Synthesis) -> dict:
     basis = value.answer.basis if value.answer else []
     nodes = record.closure([("finding", ref) for ref in basis])
     levels = [(record.level(*node), node[1]) for node in nodes]
+    # A finding is only as firm as its own quotes, whatever label it carries (as in trace()).
+    for kind, ref in nodes:
+        if kind == "finding" and (quoted := record.quote_level(record.findings[ref].quotes)):
+            levels.append((quoted, ref))
     floor, source = _floor(levels) if levels else (None, None)
     text = value.answer.text if value.answer else value.inconclusive_reason
     own, beneath = strangers(text, record.known_numbers()), record.warnings(nodes)
