@@ -56,7 +56,7 @@ from .evidence import TribunalError, canonical, digest, excerpt_numbers, structu
 from .packet import check_packet
 from .quoting import Sources
 from .report import render
-from .result import audit_outcome, build, changes
+from .result import Heard, audit_outcome, build, changes, withdrawals
 from .status import read_status  # noqa: F401 - part of the public API here
 from .validation import Record, Rejected, known_emails, redacted
 
@@ -65,6 +65,8 @@ MAX_REPLY_BYTES = 2_000_000
 GRACE_SECONDS = 2.0
 # How far a duration reported by a provider may exceed what was measured here.
 MARGIN_SECONDS = 5.0
+# Written when the deadline of the run cut the audit short, so that replay stops there as well.
+CUT = "audit/deadline.json"
 PACKET_NAMES = ("packet.json", "packet.yaml", "packet.yml", "packet.md")
 LEFTOVER = re.compile(
     r"calls/(?P<call>.+?)(?:-a[2-9])?\.(?:request\.json|response\.txt|meta\.json)"
@@ -172,7 +174,7 @@ class _Live:
             }
             replace_file(self.folder / PROGRESS, encode({"calls": list(self.calls.values())}))
 
-    def stopped(self) -> InquiryError | None:
+    def stopped(self, name: str | None = None) -> InquiryError | None:
         if self.cancel.is_set():
             return InquiryError("cancelled", "The run was cancelled")
         if time.monotonic() >= self.deadline:
@@ -273,6 +275,7 @@ class _Replay:
     def __init__(self, folder: Path, manifest: dict, terminal: str | None, interrupted: bool):
         self.folder, self.manifest, self.seen = folder, manifest, set()
         self.terminal, self.interrupted = terminal, interrupted
+        self.cut = load(folder / CUT) if CUT in manifest["artifacts"] else None
 
     def _read(self, name: str) -> bytes:
         if name == self.terminal:
@@ -297,10 +300,14 @@ class _Replay:
     def progress(self, *_):
         pass
 
-    def stopped(self):
+    def stopped(self, name: str | None = None) -> InquiryError | None:
+        if self.cut and name and self.cut == {"call": name, "sent": False}:
+            return InquiryError("deadline", "The run passed its deadline")
         return None
 
     def may_retry(self, name: str) -> bool:
+        if self.cut == {"call": name, "sent": True}:
+            return False
         # Only a run that was being stopped gave up on a call it could have retried.
         return not self.interrupted or self._meta(name)["next"] == "retry"
 
@@ -339,6 +346,8 @@ class _Job:
     request: Request
     check: Callable
     round: int | None = None
+    # The run already has a result without this call: a deadline loses the call, not the run.
+    optional: bool = False
 
 
 @dataclass
@@ -347,6 +356,7 @@ class _Outcome:
     value: object = None
     failure: dict | None = None
     attempts: list = field(default_factory=list)
+    rejected: list = field(default_factory=list)  # (attempt, reply) that broke a rule
 
 
 class _Inquiry:
@@ -362,6 +372,8 @@ class _Inquiry:
         self.failures: list[dict] = []
         self.changes: list[dict] = []
         self.blind_spots: list[dict] = []
+        self.unrepeated: list[dict] = []
+        self.cut: dict | None = None
 
     # ------------------------------------------------------------ plumbing
 
@@ -374,12 +386,12 @@ class _Inquiry:
     def save(self, name: str, value):
         self.port.put(name, encode(value))
 
-    def job(self, role, spec, request, check, round_=None) -> _Job:
+    def job(self, role, spec, request, check, round_=None, optional=False) -> _Job:
         # Numbered here, in participant order, so arrival order leaves no trace.
         self.sequence += 1
         name = f"{self.sequence:03}-{role}-{spec.id}" + (f"-r{round_}" if round_ else "")
         self.planned.add(name)
-        return _Job(name, role, spec, request, check, round_)
+        return _Job(name, role, spec, request, check, round_, optional)
 
     def batch(self, stage: str, jobs: list[_Job], round_: int | None = None) -> list[_Outcome]:
         detail = {"round": round_} if round_ else {}
@@ -404,14 +416,16 @@ class _Inquiry:
             outcomes = self.replay_calls(jobs)
         else:
             outcomes = [self.call(job) for job in jobs]
-        self.outcomes += outcomes
+        self.outcomes += [outcome for outcome in outcomes if outcome.attempts]
         for outcome in outcomes:
             status = "failed" if outcome.failure else "sealed"
             self.event(stage, status, call=outcome.job.name, **detail)
         if stage != "assess":
             self.port.release()
         stop = self.port.stopped()
-        if stop and (stop.kind == "cancelled" or any(o.failure for o in outcomes)):
+        if stop and (
+            stop.kind == "cancelled" or any(o.failure and not o.job.optional for o in outcomes)
+        ):
             raise stop
         return outcomes
 
@@ -441,17 +455,25 @@ class _Inquiry:
         outcome, request = _Outcome(job), job.request
         retries, repairs = self.settings.transport_retries, self.settings.max_repairs
         for attempt in count(1):
-            if stop := self.port.stopped():
-                raise stop
             name = job.name + (f"-a{attempt}" if attempt > 1 else "")
+            if stop := self.port.stopped(name):
+                if not job.optional or stop.kind != "deadline":
+                    raise stop
+                self.cut = {"call": name, "sent": False}
+                outcome.failure = {"kind": stop.kind, "message": str(stop), "retryable": False}
+                self.port.progress(job, attempt, "failed", stop.kind)
+                return outcome
             self.port.progress(job, attempt, "running")
             self.save(f"calls/{name}.request.json", request.payload())
             reply = self.port.ask(name, job.spec, request)
             problem, following, next_request = None, None, request
             outcome.failure = reply.failure
             if reply.failure:
-                if reply.failure["retryable"] and retries and self.port.may_retry(name):
-                    retries, following = retries - 1, "retry"
+                if reply.failure["retryable"] and retries:
+                    if self.port.may_retry(name):
+                        retries, following = retries - 1, "retry"
+                    elif job.optional:
+                        self.cut = {"call": name, "sent": True}
             else:
                 try:
                     value = validation.parse_reply(reply.text, ROLE_SCHEMAS[job.role], self.emails)
@@ -459,6 +481,7 @@ class _Inquiry:
                     outcome.value = value
                 except Rejected as exc:
                     problem = str(exc)
+                    outcome.rejected.append((attempt, reply.text))
                     outcome.failure = {
                         "kind": "invalid_reply",
                         "message": "The reply broke the rules: " + problem,
@@ -568,17 +591,42 @@ class _Inquiry:
         Returns the synthesis to publish and what became of every objection.
         """
         self.save("audit/1.synthesis.json", first.model_dump(mode="json"))
+        settings = self.settings
 
-        def ask(role, spec, request, check, name, effect):
-            [outcome] = self.batch(role, [self.job(role, spec, request, check)])
+        def ask(role, spec, request, check, name, effect) -> _Outcome | None:
+            """None: the request was too large and was not sent."""
+            try:
+                prompts.budget_check(request, settings.input_byte_budget)
+            except TribunalError as exc:
+                failure = {"kind": "too_large", "message": str(exc), "retryable": False}
+                job = _Job(f"{role}-{spec.id}", role, spec, request, check)
+                self.lost(_Outcome(job, failure=failure), role, effect)
+                return None
+            [outcome] = self.batch(role, [self.job(role, spec, request, check, optional=True)])
+            if self.cut:
+                self.save(CUT, self.cut)
             if outcome.failure:
                 self.lost(outcome, role, effect)
-                return None
-            self.save(f"audit/{name}.json", outcome.value.model_dump(mode="json"))
-            return outcome.value
+            else:
+                self.save(f"audit/{name}.json", outcome.value.model_dump(mode="json"))
+            return outcome
 
-        settings = self.settings
-        audit = ask(
+        def heard(outcome: _Outcome, synthesis, audit=None) -> Heard:
+            """An objection that was stated once is not lost to a formal correction."""
+            stated = [
+                (n, validation.stated_objections(raw, self.emails, record, synthesis))
+                for n, raw in outcome.rejected
+            ]
+            accepted = None if outcome.failure else outcome.value
+            stood = {}
+            for _, raw in outcome.rejected if audit else []:
+                stood |= validation.standing_verdicts(raw, self.emails, audit)
+            unrepeated = validation.unrepeated(
+                stated, accepted.objections if accepted else [], lambda x: (x.target, x.issue)
+            )
+            return Heard(accepted, tuple(unrepeated), stood)
+
+        outcome = ask(
             "audit",
             settings.auditor,
             prompts.audit_request(record, self.changes, first),
@@ -586,9 +634,11 @@ class _Inquiry:
             "1.audit",
             "the synthesis was not audited",
         )
+        one = heard(outcome, first) if outcome else Heard()
+        audit = one.value
         if audit is None or not validation.serious(audit.objections):
-            return first, audit_outcome(audit)
-        repair = ask(
+            return first, audit_outcome(first, one)
+        outcome = ask(
             "repair",
             settings.synthesizer,
             prompts.synthesis_repair_request(record, first, audit),
@@ -596,9 +646,10 @@ class _Inquiry:
             "2.repair",
             "the synthesis was kept as it was, with every objection standing",
         )
-        if repair is None:
-            return first, audit_outcome(audit)
-        second = ask(
+        if outcome is None or outcome.failure:
+            return first, audit_outcome(first, one)
+        repair = outcome.value
+        outcome = ask(
             "reaudit",
             settings.auditor,
             prompts.reaudit_request(record, self.changes, first, audit, repair),
@@ -606,7 +657,11 @@ class _Inquiry:
             "2.audit",
             "the repaired synthesis was not audited",
         )
-        return repair.synthesis, audit_outcome(audit, first, repair, second)
+        if outcome is None:
+            # Nobody could look at the new text, so the one that was looked at is published.
+            return first, audit_outcome(first, one)
+        two = heard(outcome, repair.synthesis, audit)
+        return repair.synthesis, audit_outcome(first, one, repair, two)
 
     def assess(self, record: Record) -> Record:
         request = prompts.assessment_request(record)
@@ -659,6 +714,7 @@ class _Inquiry:
         after = record
         for outcome in self.batch("review", jobs, number):
             pid = outcome.job.spec.id
+            self.not_repeated(record, pid, number, outcome)
             if outcome.failure:
                 self.lost(outcome, "review", "review missing")
                 continue
@@ -669,6 +725,23 @@ class _Inquiry:
                 for text in outcome.value.shared_blind_spots
             ]
         return after
+
+    def not_repeated(self, record: Record, pid: str, number: int, outcome: _Outcome):
+        """Serious challenges that a rejected review made and the accepted one left out."""
+        stated = [
+            (n, validation.stated_challenges(raw, self.emails, record))
+            for n, raw in outcome.rejected
+        ]
+        accepted = [] if outcome.failure else outcome.value.challenges
+        self.unrepeated += [
+            {
+                "raised_by": pid,
+                "round": number,
+                "attempt": attempt,
+                **item.model_dump(mode="json", include={"target", "severity", "issue", "text"}),
+            }
+            for attempt, item in validation.unrepeated(stated, accepted, lambda x: x.target)
+        ]
 
     def rebut(self, record: Record, number: int) -> Record:
         jobs = [
@@ -695,6 +768,7 @@ class _Inquiry:
             self.save(f"rounds/{number}/{pid}.rebuttal.json", value.model_dump(mode="json"))
             after = after.with_rebuttal(pid, value)
             self.changes += changes(pid, number, record.members[pid], after.members[pid])
+            self.changes += withdrawals(pid, number, record, value)
         return after
 
     def present(self, record: Record):
@@ -904,6 +978,8 @@ def _verify(folder: Path, manifest: dict) -> dict:
     interrupted = failed and manifest["failure"]["kind"] in INTERRUPTED
     port = _Replay(folder, manifest, last if failed else None, interrupted)
     port.seen.add("run.json")
+    if port.cut and float(manifest["wall_seconds"]) < settings.run_deadline_seconds - 1:
+        raise TribunalError("The run did not last until the deadline it says it passed")
     inquiry = _Inquiry(case, settings, manifest["run_id"], port, packet)
     if manifest["simulated"] != inquiry.simulated:
         raise TribunalError("The manifest does not match the run")

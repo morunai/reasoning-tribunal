@@ -82,6 +82,8 @@ trace of what each finding rests on.
   anything reported" is an inference that cites the belief. Do not pad derived_from with items the
   finding does not depend on: the weakest one is printed next to your label.
 - Never cite anything listed in unusable_refs: it is retracted or rests on something retracted.
+- A text that is word for word that of a statement or answer counts as citing it. One that was taken
+  back may not return that way, and a disputed one needs a contested finding.
 - A challenge whose outcome is "revised, not re-examined" or "reinstated" is still open.
 - Include findings about the user's own premises when challenges to them hold up.
 - answer: cite finding IDs only. No answer is right when the record does not support one.
@@ -200,8 +202,9 @@ Go through every finding, the answer (or the reason for having none), every next
 questions and the dissents, and look up what they cite. Ask in particular:
 - Does any finding, or the answer, restate IN OTHER WORDS a claim that was retracted, hedged or left
   under a standing serious challenge? withdrawn_or_hedged, standing_challenges and final_positions
-  list them. The program recognizes such a claim only by identical words, so a paraphrase is yours to
-  find. It is reintroduces_withdrawn_claim when the claim was taken back or hedged, and omits_dissent
+  list them. The program checks one thing only: that the whole text of a finding, the answer, a next
+  step, an open question or a change condition is not, word for word, the whole text of such a claim.
+  A claim that is reworded, or that is copied into a longer text, is yours to find. It is reintroduces_withdrawn_claim when the claim was taken back or hedged, and omits_dissent
   when the challenge to it goes unmentioned.
 - Does what a finding cites say what the finding says? (unsupported_by_cited, invented_content)
 - Is it firmer than what it rests on, or than the participants were? (overstates_certainty)
@@ -214,7 +217,8 @@ objections O1, O2, ...:
 - severity: critical when the reader would be misled about the outcome, significant when a finding is
   misleading, else note.
 - evidence: at least one reference to the record that shows the problem, such as <participant>.S2 or
-  <participant>.r1.X1. Findings of the synthesis are not evidence.
+  <participant>.r1.X1. What was retracted or withdrawn may be cited too, by the name it had. Findings
+  of the synthesis are not evidence.
 - text: what is wrong, and what a faithful text would say.
 Do not manufacture objections, and do not hold back one because the text reads well.
 
@@ -456,7 +460,7 @@ def _to_audit(record: Record, changes: list[dict], synthesis) -> dict:
                 "says_now": c["after"],
             }
             for c in changes
-            if c["concession"] in {"retracted", "hedged", "withdrawn"}
+            if c["concession"] in {"retracted", "hedged", "withdrawn", "challenge"}
         ],
         "standing_challenges": _exchange(record, standing),
         "final_positions": [
@@ -492,12 +496,22 @@ def reaudit_request(record: Record, changes: list[dict], synthesis, audit, repai
     return _request("reaudit", record.case, payload)
 
 
+HONEST = "Fix the problem honestly: lower a status or drop a claim rather than dressing it up."
+# These roles object to others. Telling them to drop something would silence an objection.
+STEADFAST = (
+    "Correct the formal error that is named, and keep every challenge or objection you still hold: "
+    "none has to go because of a formal error. If a quote or a reference cannot be corrected, leave "
+    "out the quote or the reference, not the point. A sound point that you do not repeat is shown to "
+    "the reader as raised and not repeated."
+)
+
+
 def repair_request(request: Request, reply: str, problem: str) -> Request:
     payload = json.loads(request.user)
+    objects = request.role in {"review", "audit", "reaudit"}
     payload["repair"] = {
         "instruction": "Your reply below was rejected by the program that checks the rules. Return a "
-        "corrected, complete reply to the original request. Fix the problem honestly: lower a status "
-        "or drop a claim rather than dressing it up.",
+        "corrected, complete reply to the original request. " + (STEADFAST if objects else HONEST),
         "validation_error": problem,
         "rejected_reply": reply,
     }
