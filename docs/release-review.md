@@ -1,6 +1,80 @@
 # Release review: 0.2.0
 
-A record of what independent review found in this version. Test results and live runs are in [validation.md](validation.md).
+A record of what reviewers found in this version. Test results and live runs are in [validation.md](validation.md).
+
+## Current round: framing, synthesis and benchmark
+
+### What changed
+
+- **No shared interpretation before the seal.** Earlier builds had a clerk, a model that wrote one ledger for everybody. Now every participant reads the raw input and lists its own premises, and the program puts them side by side after the seal.
+- **The synthesis no longer says who holds what.** Positions, agreements and disagreements come from the record. A second model audits the synthesis; a serious objection leads to one correction and one more audit, and what still stands is printed with the answer.
+- **A benchmark harness** compares the tribunal with simpler uses of the same models. See [benchmark.md](benchmark.md).
+
+### Two adversarial reviews
+
+Fresh Opus 5.6 agents carried out two separate reviews. They executed attacks with scripted providers, the mock, fake CLIs and the real MCP server. No real models were used. The findings below were fixed in one round, with regression tests, apart from the limits listed after them.
+
+**Framing and synthesis.** The isolation of the first readings was not broken.
+
+| Severity | Finding |
+|---|---|
+| Critical | Objections of the auditor could vanish without trace, also when the program had handed the auditor a reference that it then refused |
+| Critical | A withdrawn challenge was reported as a standing critical disagreement |
+| Significant | A challenge to a peer's premise was missing from the disagreements |
+| Significant | A retracted claim could return word for word in the synthesis |
+| Significant | Classification conflicts were hidden in the report and dropped from the record |
+| Significant | A limit reached during the audit failed the whole run |
+| Significant | The answer was not marked as contested when critical objections stood against its basis |
+| Significant | After a correction, objections pointed at the wrong finding |
+
+**Benchmark and privacy.** No path was found by which case text reached a provider without exact approval, and no arm's request contained another arm's output.
+
+| Severity | Finding |
+|---|---|
+| Significant | Approval did not bind to the plan that was shown, so a stale approval sent unredacted text to a fake CLI |
+| Significant | The check for leftovers after redaction missed unaccented spellings |
+| Significant | Criterion 14 of the rubric could be earned only by tribunal arms |
+| Significant | Judges were shown the names of participants and models |
+| Minor | Several |
+
+**Left as documented limits:** paraphrased returns of withdrawn claims, hedges that change only the label, a broad premise that lowers many floors, an abandoned provider that can read the disk, `SIGKILL` leaving a CLI running, and `git init` during a benchmark. See [limitations.md](limitations.md).
+
+### Acceptance test by Codex on the current code
+
+**Fourth Codex pass, on this round's code after the first fix round** (gpt-6.3-astra, isolated copy without Git metadata, mock and scripted providers only, executed through the real MCP server over stdio, 25 scripted inquiries and 52 benchmark command invocations).
+
+**Verdict: partly met; acceptance withheld.**
+
+| Requirement | Verdict |
+|---|---|
+| R1. Raw-first independent framing | Met for first-reading requests: identical bytes, no model text, seal before any disclosure, ledger rebuilt exactly from sealed premises, conflicting classifications kept, no agreement inferred from identical wording, tampering detected. A correction request after a rejected reply contains that participant's own rejected reply, and only its own |
+| R2. Constrained synthesis | Partly met. A synthesizer could not state positions; citing withdrawn support, copying a withdrawn sentence and hiding a dispute were rejected; false claims of consensus were accepted but stood next to the computed record |
+| R3. Benchmark harness | Partly met. No provider call without approval; arms isolated; permissions correct |
+
+| Finding | State now |
+|---|---|
+| High: a valid critical objection vanished when the auditor's corrected reply replaced it with a different objection on the same target and issue | Fixed after the pass: an objection counts as repeated only with the same target, issue and wording. Not re-tested by Codex |
+| High: with a hand-edited index and a fresh approval, the judge step read the key or a file outside the output folder; with `eval` replaced by a symlink it wrote outside | Fixed after the pass: only `output-<n>.md` regular files, no symlinks anywhere in the output folder. Not re-tested by Codex |
+| High: a redacted term returned in a document's file name after clean-up and reached the provider double | Fixed after the pass: the leftover check runs on the final outgoing names and text. Not re-tested by Codex |
+| Medium: the order of documents was not covered by the approval fingerprint | Fixed after the pass |
+| Medium: neutral copies rewrote ordinary words that equalled a model name, and missed a self-named model | Partly fixed: only the arm's own names, as whole tokens. A model that names itself another way stays recognizable |
+| Medium: the auditor may be the same model as the synthesizer | Allowed by decision; result, report and summary say the audit is not independent |
+| Medium: a number written in words gets no warning | Not fixed; a documented limit |
+| Low: a withdrawn sentence was accepted verbatim as the reason for having no answer | Fixed after the pass |
+| Low: permissions of a reused frozen folder were not restored | Fixed after the pass |
+
+The fixes after this pass have regression tests and were not put before Codex again. This project has therefore still never passed an independent acceptance test.
+
+
+### Final live run
+
+The live rehearsal of every arm and the final smoke test completed without a rejected or failed call; the figures are in [validation.md](validation.md).
+
+---
+
+# Reviews of earlier 0.2 builds
+
+**Everything below predates the current round.** "Now" and "fixed" refer to the builds of that time. Where a finding is about the clerk or about disagreements written by the synthesizer, that part no longer exists. The entries are kept as a record.
 
 ## What changed since 0.1
 
@@ -96,7 +170,7 @@ What it showed on this build, each with an executed reproduction:
 
 Three passes each found new variants of the same thing: a synthesizer that writes something other than what its sources and participants say. The mechanical checks narrow that and make more of it visible; they do not close it.
 
-## Open points
+## Open points at that time
 
 - The inherent limits: a statement need not follow from its quote, the clerk can mistake a belief for an event, and free prose can claim agreement or certainty.
 - Local model CLIs are not isolated from the user's files, and a provider that ignores its deadline can go on running.
@@ -106,5 +180,7 @@ Three passes each found new variants of the same thing: a synthesizer that write
 ## Privacy and publication
 
 Examples, tests and documentation use invented material only. `scripts/audit_release.py` searches the public files for home directories, email addresses, key-shaped strings and examples that are not marked synthetic. It is a heuristic and does not replace reading the changes. Runs, environment files and private material are ignored by Git.
+
+## State of the changes
 
 The changes for 0.2.0 were left uncommitted in the working tree for the owner to inspect. No AI committed, pushed or published anything.

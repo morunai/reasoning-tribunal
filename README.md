@@ -18,9 +18,9 @@
 
 ---
 
-Reasoning Tribunal is an MCP server and command-line tool. You give it a question and whatever text goes with it. Two or more models read it without seeing each other's work, attack your premises and each other's readings, and answer those attacks. One model then consolidates what is left, and a program checks every reply against rules and keeps a record you can replay.
+Reasoning Tribunal is an MCP server and command-line tool. You give it a question and whatever text goes with it. Two or more models read the raw text without seeing each other's work, attack your premises and each other's readings, and answer those attacks. One model then consolidates what is left, and another checks that text against the record. A program checks every reply against rules, works out who holds what, and keeps a record you can replay.
 
-It is not an oracle or a voting system. It does not establish that a conclusion is true, agreement between models counts for nothing, and "inconclusive" is a valid result. Nothing here shows that using it leads to better decisions; that has not been measured.
+It is not an oracle or a voting system. It does not establish that a conclusion is true, agreement between models counts for nothing, and "inconclusive" is a valid result. Nothing here shows that using it leads to better decisions than asking one model. That has not been measured; a [benchmark harness](docs/benchmark.md) lets you compare on your own case.
 
 ## What it looks like
 
@@ -40,7 +40,7 @@ This excerpt is from the [offline example](examples/crossroads/README.md). **It 
 > - Contested. Dissent, in the synthesizer's words: SIMULATED: a scripted challenge to this still stands.
 > - Standing serious challenges anywhere underneath: 3 (mock_a.X1, mock_b.X1, mock_b.r1.X1)
 
-So a model called F2 an inference, but one leg of it is a guess, and three serious objections to what lies beneath it were never settled. Under the answer, the report also shows where each participant ended, the serious challenges still standing in the whole record, and any number that does not occur in your input. The [full simulated report](examples/crossroads/expected-report.md) has the rest.
+So a model called F2 an inference, but one leg of it is a guess, and three serious objections to what lies beneath it were never settled. The report prints those objections right there. It opens with what the participants hold: where each one ended, what it took back, what they said they agree on, what they still dispute and which passages they read differently. The program takes that part from the record. Under the answer come the objections of the auditing model that still stand and any number that does not occur in your input. The [full simulated report](examples/crossroads/expected-report.md) has the rest.
 
 ## Install
 
@@ -121,8 +121,9 @@ uv run tribunal status            # recent runs
 
 ## Where your text goes
 
-- **To every participant.** Each one receives your whole question, context and documents. Two further roles, the clerk that reads the input first and the synthesizer that consolidates, are played by the same providers. Nothing is shortened or redacted for you.
-- **Through your existing logins.** The Claude Code and Codex adapters run your installed CLIs, so your text goes to their vendors under your account and counts against your usage. A standard run with two participants makes 8 model calls, more if a reply has to be retried or corrected (up to two corrections each).
+- **To every participant.** Each one receives your whole question, context and documents. Two further roles, the synthesizer that consolidates and the auditor that checks its text, are played by the same providers. Nothing is shortened or redacted for you.
+- **With what the others wrote.** After the blind first readings, the reviewing participants, the synthesizer and the auditor also receive what the other providers' models wrote about your material. With `--depth quick` there are no reviews, so only the last two do.
+- **Through your existing logins.** The Claude Code and Codex adapters run your installed CLIs, so your text goes to their vendors under your account and counts against your usage. A standard run with two participants makes 8 model calls, 10 if the auditor objects and the synthesis is corrected, and more if a reply is rejected or a call fails. Every call carries your whole text.
 - **With your email address, in one case.** With a subscription login, Claude Code itself adds your account's email address and the date to its requests, and we found no supported way to turn that off. A reply containing an email address that is not in your input is rejected, but the rejected text stays in the run folder.
 - **Onto your disk, unencrypted.** Each run is a folder under `~/.reasoning-tribunal/runs` (or `$TRIBUNAL_HOME/runs`) with your full input and every model reply. Files are readable by your user only. Delete a run by deleting its folder.
 
@@ -137,10 +138,10 @@ What the program does is check where words came from and compute what a claim le
 | Enforced: the reply is rejected | Computed and shown, not enforced | Still needs you |
 |---|---|---|
 | Every quote occurs in your input, apart from capitals and spacing | The source's own words, the whole sentence when a quote is cut, and any difference from what the model typed | Whether the statement follows from the quote, and whether the source is true |
-| A claim labelled as documented quotes a document; one labelled as reported by you quotes your own text | The weakest thing underneath each finding and the answer | Whether the clerk was right to call something an event rather than a belief |
+| A claim labelled as documented quotes a document; one labelled as reported by you quotes your own text | The weakest thing underneath each finding and the answer | Whether something is an event or a belief. If two participants quote the same passage and disagree, the weaker reading counts and the report says so |
 | An inference leads to something besides the models' own speculation | That an inference rests only on your belief or an assumption | Whether the inference is a good one |
-| Every reference exists; no finding rests on a retracted statement | Serious challenges still standing, under the answer and in the whole record | Whether the critique is sharp and an open challenge matters |
-| A claimed revision or retraction is real | Where each participant ended and what it changed | Whether the synthesis is fair. It can claim that "the majority agreed" |
+| Every reference exists; no finding rests on a retracted statement or repeats one word for word | Serious challenges still standing, under the answer and in the whole record | Whether the critique is sharp and an open challenge matters |
+| A claimed revision or retraction is real | Where each participant ended, what it changed, what it explicitly agrees with and what is disputed | Whether the synthesis is fair. A second model audits it and its standing objections are printed, but that model can be wrong too |
 | Calculation results are copied exactly | Numbers written in digits, with their units, that do not occur in your input | Numbers written as words, and whether a number is attached to the right thing |
 
 First readings are made from identical requests and sealed before anyone sees another's. That does not make models trained on similar data think independently.
@@ -174,11 +175,15 @@ uv run tribunal run examples/queue-migration          # offline by default
 
 Calculations are declared as data and evaluated with decimal arithmetic and units; adding `USD` to `hour` fails. The models receive the results, and a calculation is reported as no firmer than its weakest input. The format is in [docs/evidence-model.md](docs/evidence-model.md).
 
+## Compare it with a single model
+
+`tribunal benchmark run` puts one case to each model alone, to each model criticizing its own draft, and to the tribunal with and without mutual review. It then prepares copies with neutral names for you to score with a fixed rubric. The program never names a winner. Without your approval of the exact plan it prints, it sends nothing. [docs/benchmark.md](docs/benchmark.md) explains the method, its limits and each step.
+
 ## Development
 
 ```sh
 uv sync --extra dev --locked
-uv run pytest                              # 866 passed, 2 skipped (they need real accounts)
+uv run pytest                              # 1096 passed, 2 skipped (they need real accounts)
 uv run ruff check .
 uv run ruff format --check .
 uv run python scripts/check_demo.py        # both offline examples against committed output
@@ -189,9 +194,11 @@ CI is configured to run these on Python 3.12, 3.13 and 3.14. See [CONTRIBUTING.m
 
 ## Limits
 
-- Everything computed about a finding depends on the clerk's reading of your input, and the clerk is a model. Check section A1 of the report.
+- Everything computed about a finding depends on how the participants read your input, and they are models. A belief that all of them take for an event, or that only one of them quotes, goes unnoticed. Check section A1 of the report.
+- A claim that was withdrawn and returns in other words is not recognized by the program. The auditor is asked to look for that, and can miss it.
 - A text you supply can contain instructions aimed at the models. They are told to ignore them and are given no usable tools, but they can still be swayed, and so can the agent that reads the report.
-- The clerk and the synthesizer use the same providers as the participants. The report says so each time.
+- The synthesizer and the auditor use the same providers as the participants. The report says so each time. That the auditor found nothing is its opinion, not proof.
+- Reports are long: about 170,000 characters in one live run on a 3 KB input.
 - The model CLIs run as you and are trusted. This program does not sandbox them or keep them from reading your other files.
 - `verify` shows that a run is consistent with itself. It does not prove which model wrote a reply.
 - Killing the server with `SIGKILL` can leave a model CLI running.
@@ -202,8 +209,9 @@ The full list is in [docs/limitations.md](docs/limitations.md).
 
 - [MCP tools](docs/mcp.md): arguments, results, configuration, troubleshooting
 - [Protocol](docs/protocol.md): stages, rules, failures, stored files, verification
-- [Evidence model](docs/evidence-model.md): ledger, statuses, quotes, traces, packets, calculations
-- [Architecture](docs/architecture.md) and [threat model](docs/threat-model.md)
+- [Benchmark](docs/benchmark.md): comparing the tribunal with single models on your own case
+- [Evidence model](docs/evidence-model.md): premises, statuses, quotes, traces, packets, calculations
+- [Architecture](docs/architecture.md), its [full description](docs/architecture-full.md), a [summary in Vietnamese](docs/architecture-summary.md) and the [threat model](docs/threat-model.md)
 - [Providers](docs/providers.md) and [limitations](docs/limitations.md)
 - [Validation record](docs/validation.md) and [release review](docs/release-review.md)
 - [Vietnamese article about version 0.1](docs/blog.md)

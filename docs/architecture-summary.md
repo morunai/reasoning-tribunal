@@ -1,19 +1,18 @@
 # Tóm tắt kiến trúc 0.2
 
-Bản tóm tắt một trang về kiến trúc sau đợt refactor từ 0.1 lên 0.2. Chi tiết nằm ở [architecture.md](architecture.md), [protocol.md](protocol.md), [mcp.md](mcp.md), [providers.md](providers.md) và [limitations.md](limitations.md). Khi tài liệu và code lệch nhau thì code đúng.
+Bản tóm tắt một trang về kiến trúc hiện tại. Bản đầy đủ bằng tiếng Anh là [architecture-full.md](architecture-full.md); từng phần có ở [protocol.md](protocol.md), [mcp.md](mcp.md), [providers.md](providers.md), [benchmark.md](benchmark.md) và [limitations.md](limitations.md). Khi tài liệu và code lệch nhau thì code đúng.
 
-## Thay đổi so với 0.1
+## Công cụ này làm gì
 
-| | 0.1 | 0.2 |
+Bạn đưa câu hỏi và văn bản thô. Hai model trở lên đọc riêng, phản biện tiền đề của bạn và bài đọc của nhau, rồi trả lời các phản biện đó. Một model tổng hợp, một model khác đối chiếu bản tổng hợp với hồ sơ. Chương trình kiểm luật, tính xem mỗi kết luận dựa vào đâu, và lưu lại toàn bộ để chạy lại được.
+
+## Ba thay đổi trong đợt gần nhất
+
+| | Trước | Bây giờ |
 |---|---|---|
-| Đầu vào | Packet viết tay: claim, phương án, phép tính | Câu hỏi và văn bản thô; packet vẫn chạy được như một định dạng đầu vào |
-| Giao diện | Chỉ có dòng lệnh | MCP server 5 tool và dòng lệnh, chung một engine |
-| Model | API OpenAI/Anthropic, mock | Thêm CLI Claude Code, Codex, Gemini dùng đăng nhập sẵn có trên máy |
-| Phạm vi | So sánh phương án có tính toán | Mọi lập luận bằng văn xuôi; phép tính là tuỳ chọn |
-| Phản biện | Một lượt review | Mọi participant review lẫn nhau, rồi bảo vệ, sửa hoặc rút |
-| Kiểm chứng | Kiểm hash | Chạy lại toàn bộ giao thức từ các câu trả lời đã lưu, so từng byte |
-
-Engine 0.1 (`engine.py`) đã bị xoá, không còn lớp tương thích.
+| Đọc input | Một model (clerk) đọc trước và viết ledger chung cho mọi người | Không còn clerk. Mỗi participant tự đọc bản gốc và tự liệt kê tiền đề; chương trình chỉ xếp chúng cạnh nhau sau khi niêm phong |
+| Tổng hợp | Model tổng hợp tự viết ai bất đồng với ai | Chương trình lấy lập trường, đồng ý và bất đồng từ hồ sơ; một model khác (auditor) kiểm bản tổng hợp |
+| So sánh | Chưa có | `tribunal benchmark` so tribunal với cách hỏi một model |
 
 ## Các tầng
 
@@ -21,6 +20,9 @@ Engine 0.1 (`engine.py`) đã bị xoá, không còn lớp tương thích.
 flowchart TB
     H[Host agent] -->|MCP qua stdio| M[mcp_server]
     U[Người dùng] --> C[cli]
+    C --> BM[benchmark]
+    BM -->|nhánh tribunal, qua MCP| M
+    BM -->|nhánh một model| R
     M --> J[jobs: chạy nền, huỷ, dọn dẹp]
     C --> J
     J --> P[protocol: các giai đoạn]
@@ -30,76 +32,76 @@ flowchart TB
     R --> B[providers: HTTP API]
     R --> K[mock]
     P --> F[(thư mục lượt chạy)]
-    F --> X[result + report]
+    P --> X[result + report]
 ```
-
-| Tầng | Module | Việc |
-|---|---|---|
-| Giao diện | `mcp_server.py`, `cli.py` | Nhận câu hỏi, trả báo cáo; quyết định văn bản được gửi tới provider nào |
-| Điều phối | `jobs.py` | Chạy nền, tối đa hai lượt cùng lúc, huỷ, dọn tiến trình con khi thoát |
-| Giao thức | `protocol.py` | Các giai đoạn, dùng chung cho chạy thật và chạy lại |
-| Luật | `contracts.py`, `validation.py`, `quoting.py`, `prompts.py` | Hình dạng dữ liệu, luật kiểm tra, tìm trích dẫn và số trong input, dựng request |
-| Provider | `registry.py`, `cli_providers.py`, `providers.py`, `mock.py` | Biến tên như `codex` thành participant; gọi model |
-| Lưu trữ | `artifacts.py`, `status.py` | Ghi và băm thư mục lượt chạy; đọc tiến độ |
-| Kết quả | `result.py`, `report.py` | Kết quả có cấu trúc và bản Markdown |
-| Packet | `packet.py`, `evidence.py`, `models.py`, `calculations.py` | Đọc packet 0.1, tính toán thập phân có đơn vị |
 
 ## Luồng một lượt chạy
 
 1. **Đóng băng**: lưu nguyên văn câu hỏi, ngữ cảnh và tài liệu; chạy phép tính nếu có.
-2. **Ledger**: một model làm clerk liệt kê những gì input chứa, phân loại từng mục là sự kiện được kể, niềm tin, giả định ngầm, giá trị, ràng buộc, câu hỏi mở hay nội dung tài liệu.
-3. **Đánh giá mù**: mọi participant nhận cùng một request, giống nhau từng byte, và trả lời song song mà không thấy nhau.
-4. **Niêm phong**: các bản đánh giá được lưu và băm. Cần ít nhất hai bản.
-5. **Review**: mỗi participant phản biện mọi thứ trên hồ sơ.
-6. **Phản hồi**: participant bị phản biện phải bảo vệ, giới hạn lại, sửa hoặc rút.
-7. **Tổng hợp**: một model gom hồ sơ thành các kết luận, bất đồng, câu hỏi mở và bước tiếp theo.
-8. **Đóng**: chương trình tính trace, kết quả, báo cáo và manifest.
+2. **Đọc mù**: mọi participant nhận cùng một request, giống nhau từng byte, không kèm diễn giải của model nào. Mỗi bên liệt kê tiền đề (sự kiện được kể, niềm tin, giả định ngầm, giá trị, ràng buộc, câu hỏi mở, nội dung tài liệu), rồi đưa ra phát biểu, phản biện và câu trả lời.
+3. **Niêm phong**: các bản đọc được lưu và băm. Cần ít nhất hai bản.
+4. **Ledger**: chương trình gộp mọi tiền đề dưới tên riêng như `claude.C1`, không sửa chữ nào. Đoạn được các bên trích chung mà xếp loại khác nhau thì được ghi là xung đột, và **cách đọc yếu hơn được tính**.
+5. **Review**: mỗi participant phản biện mọi thứ trên hồ sơ, và nói thẳng nếu đồng ý với một phát biểu của bên khác.
+6. **Phản hồi**: bên bị phản biện phải bảo vệ, giới hạn lại, sửa hoặc rút.
+7. **Tổng hợp**: một model viết kết luận, câu trả lời hoặc lý do không trả lời được, câu hỏi mở và bước tiếp theo.
+8. **Kiểm bản tổng hợp**: auditor nêu những chỗ bản tổng hợp không trung thực với hồ sơ. Nếu có lỗi nghiêm trọng thì sửa đúng một lần và kiểm lại đúng một lần.
+9. **Đóng**: chương trình tính digest, trace, kết quả, báo cáo và manifest.
 
-Bước 5 và 6 lặp 0 đến 3 vòng, mặc định 1. Hai participant với một vòng là 8 lượt gọi model.
+Bước 5 và 6 lặp 0 đến 3 vòng, mặc định 1. Với hai participant và một vòng: 8 lượt gọi model, tối đa 10 nếu phải sửa bản tổng hợp, chưa tính các lần hỏi lại.
 
-## Các quyết định thiết kế chính
+Mặc định, model của participant thứ nhất viết bản tổng hợp và model của participant thứ hai làm auditor. Với `claude,codex` thì Claude tổng hợp, Codex kiểm.
 
-**Giao diện dễ, bên trong chặt.** Host chỉ cần đưa câu hỏi và văn bản thô. Mọi câu trả lời của model phải là JSON đúng schema; sai luật thì bị từ chối và hỏi lại, tối đa hai lần.
+## Báo cáo
 
-**Một driver cho cả chạy và kiểm chứng.** `protocol.py` chạy các giai đoạn trên một cổng. Cổng thật gọi provider và ghi file. Cổng chạy lại trả về câu trả lời đã lưu và so từng file với đĩa. Không có bản mô tả giao thức thứ hai để lệch.
+**Mở đầu là phần chương trình lấy từ hồ sơ**, bằng lời của các participant: lập trường cuối, những gì đã rút hoặc đổi, đồng ý nói thẳng, bất đồng còn mở, điểm đã nhận và viết lại nhưng chưa ai xem lại, phản biện nằm trong bản bị từ chối mà không được nhắc lại, và các đoạn được đọc khác nhau. Giống câu chữ hay im lặng không được tính là đồng ý.
 
-**Hồ sơ bất biến.** Request chỉ được dựng từ hồ sơ, nên cùng các câu trả lời đã lưu luôn cho cùng request.
+**Sau đó là câu trả lời**, kèm trạng thái kiểm và những phản đối còn đứng:
 
-**Nhãn của model và mức nền của máy đứng cạnh nhau.** Model gán nhãn cho mỗi phát biểu: `documented`, `user_reported`, `inference`, `speculation`, `value_judgment`, `unresolved`. Chương trình tự lần ngược mọi thứ bên dưới và in "mức nền", tức thứ yếu nhất mà phát biểu dựa vào. Chương trình không tự hạ nhãn.
-
-**Trích dẫn in theo lời nguồn.** Trích dẫn phải có trong input. Báo cáo in câu gốc, và đánh dấu khi model cắt bớt hoặc sửa chữ.
-
-**Không biểu quyết.** Phản biện nghiêm trọng chỉ được coi là giải quyết khi mục tiêu bị rút hoặc bị hạ từ khẳng định xuống dè dặt. Phản biện còn đứng được liệt kê dưới câu trả lời, kể cả khi model tổng hợp không nhắc tới.
-
-**Số không có trong input được liệt kê, không bị từ chối.** Luật từ chối trước đó vừa để lọt số bịa vừa chặn văn xuôi bình thường.
-
-**Model CLI chạy cô lập.** Mỗi lượt gọi là một tiến trình con trong thư mục tạm rỗng, biến môi trường theo danh sách cho phép, không kèm lịch sử hội thoại, có biến chặn gọi đệ quy. Câu trả lời của các participant cùng giai đoạn không nằm trên đĩa cho tới khi giai đoạn xong.
-
-**Không thay model âm thầm.** Model báo về khác model yêu cầu thì được ghi ở đầu báo cáo. Provider hỏng thì không có provider khác thế chỗ; lượt chạy bị đánh dấu `degraded` hoặc thất bại.
-
-**Đồng ý gửi dữ liệu nằm ở rìa.** `--providers` của MCP server và `--allow-remote` của dòng lệnh quyết định văn bản được gửi đi đâu. Người gọi tool không nới được.
-
-## MCP
-
-| Tool | Việc |
+| `synthesis_status` | Nghĩa |
 |---|---|
-| `tribunal_run` | Bắt đầu một lượt, trả `run_id` ngay |
-| `tribunal_status` | Tiến độ, có thể chờ tới 50 giây |
-| `tribunal_result` | Báo cáo và kết quả có cấu trúc |
-| `tribunal_verify` | Chạy lại để kiểm chứng, không gọi model |
-| `tribunal_cancel` | Huỷ một lượt đang chạy |
+| `audited` | Không còn phản đối nghiêm trọng nào của auditor |
+| `contested` | Còn ít nhất một phản đối nghiêm trọng |
+| `unaudited` | Không có lượt kiểm dùng được cho bản cuối |
 
-## Thư mục lượt chạy
+Nếu còn phản đối mức `critical` nhắm vào câu trả lời, vào kết luận mà nó dựa vào hoặc vào cả bản tổng hợp, tiêu đề đổi thành "Contested answer". **Auditor cũng là một model có thể sai**; `audited` không phải là bằng chứng.
 
-Mỗi lượt là một thư mục `run-<id>` trong `~/.reasoning-tribunal/runs`: input nguyên văn, ledger, từng request và câu trả lời thô (kể cả bản bị từ chối), các bản niêm phong, từng vòng review, bản tổng hợp, trace, kết quả, báo cáo và `manifest.json` chứa SHA-256 của mọi file. File được ghi một lần rồi chuyển sang chỉ đọc. Lượt chạy không được tiếp tục dở dang.
+Cạnh nhãn do model gán, báo cáo in "mức nền" do chương trình tính, tức thứ yếu nhất mà kết luận dựa vào. Trích dẫn được in theo lời nguồn, có cả câu gốc khi model cắt bớt.
+
+## Khi có trục trặc
+
+- Trả lời sai luật bị từ chối và hỏi lại, tối đa hai lần.
+- Provider hỏng thì không có provider khác thế chỗ; lượt chạy bị đánh dấu `degraded` hoặc thất bại.
+- Hết giờ, quá cỡ hoặc lỗi trong lúc kiểm bản tổng hợp chỉ làm mất phần kiểm, không làm hỏng cả lượt chạy.
+- Lượt chạy không được tiếp tục dở dang.
+
+## Văn bản của bạn đi đâu
+
+- **Tới mọi provider tham gia, ở mỗi lượt gọi, nguyên văn.** Từ bước review, mỗi provider còn nhận cả những gì model của bên khác viết về văn bản đó.
+- Claude Code và Codex chạy trên máy bạn nhưng gửi văn bản tới máy chủ của hãng.
+- `--providers` của MCP server và `--allow-remote` của dòng lệnh quyết định được gửi cho ai. Người gọi tool không nới được.
+- Mỗi lượt nằm trong `~/.reasoning-tribunal/runs`, chỉ tài khoản của bạn đọc được, không mã hoá. `tribunal verify` chạy lại toàn bộ từ các câu trả lời đã lưu và so từng byte.
+
+## Benchmark
+
+`tribunal benchmark run` đưa một vụ đã đóng băng cho: từng model hỏi một lần (A, B), từng model tự phê bình ba lần (E), tribunal không review (C) và tribunal đầy đủ (D). Chương trình đo thời gian, token, chi phí và chuẩn bị các bản mang tên trung tính để bạn chấm theo thang điểm cố định. **Nó không bao giờ tuyên bố bên nào thắng.** Với model thật, không có gì được gửi nếu bạn chưa duyệt đúng kế hoạch vừa in ra.
+
+## Hiện trạng
+
+- Test tự động trên code hiện tại: 1096 qua, 2 bỏ qua (cần tài khoản thật).
+- Một lượt chạy thật với giao thức mới, trên tình huống bịa, đã hoàn tất, nhưng trước đợt sửa lỗi cuối.
+- Trước đợt này Codex đã ba lần từ chối nghiệm thu. Ở đợt này Codex kết luận raw-first đạt, tổng hợp có ràng buộc và benchmark harness đạt một phần, và chưa chấp nhận; các lỗi mức cao nó tìm ra đã được sửa sau đó nhưng chưa được Codex kiểm lại. Diễn tập đủ sáu nhánh benchmark với Claude và Codex thật trên ví dụ tổng hợp chạy xong không có lượt gọi nào bị từ chối hay hỏng; số liệu ở [validation.md](validation.md).
+- **Chưa có gì cho thấy tribunal lập luận tốt hơn hỏi một model.** Chưa chạy trên tư liệu thật.
 
 ## Kiến trúc này không làm được gì
 
-- Không kiểm được một phát biểu có suy ra từ trích dẫn hay có đúng không. Người đọc phải tự so với câu nguồn được in kèm.
-- Không nhận ra câu bị phản biện khi nó quay lại dưới dạng diễn đạt khác.
-- Không chứng minh được model nào đã viết câu trả lời; `verify` luôn báo `authenticity_proven: false`.
-- Không sandbox file: model CLI chạy với quyền của bạn.
-- Provider phớt lờ deadline bị bỏ qua nhưng tiến trình của nó có thể vẫn chạy.
+- Không kiểm được một phát biểu có suy ra từ trích dẫn hay có đúng không.
+- Không nhận ra điều đã rút khi nó quay lại bằng lời khác. Chỉ trùng nguyên văn cả câu mới bị phát hiện; phần còn lại trông vào auditor.
+- Không biết một niềm tin bị xếp nhầm thành sự kiện, trừ khi có bên khác trích cùng đoạn đó và xếp khác.
+- Một tiền đề trích quá rộng có thể kéo mức nền của nhiều kết luận xuống.
+- Chỉ đổi nhãn sang dè dặt mà giữ nguyên câu chữ vẫn được coi là đã giải quyết phản biện.
+- Mức độ nghiêm trọng do bên phản biện hoặc auditor tự chọn.
+- Không sandbox: model CLI chạy với quyền của bạn. Provider phớt lờ deadline có thể vẫn chạy tiếp.
 - Các model không độc lập về thống kê; cô lập chỉ ở mức request.
+- Không chứng minh được model nào đã viết câu trả lời.
 
 Danh sách đầy đủ ở [limitations.md](limitations.md) và [release-review.md](release-review.md).

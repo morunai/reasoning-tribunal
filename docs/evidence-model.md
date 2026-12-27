@@ -1,10 +1,12 @@
 # Evidence model
 
-How the tribunal keeps track of where a claim comes from: the ledger of your input, the status of each statement, quotes, and the computed trace. The second half covers the optional packets and calculations. You need none of this to use the tool; it helps when reading a report closely.
+How the tribunal keeps track of where a claim comes from: the premises found in your input, the status of each statement, quotes, and the computed trace. The second half covers the optional packets and calculations. You need none of this to use the tool; it helps when reading a report closely.
 
-## The ledger
+## Premises and the ledger
 
-The clerk lists what your input contains and sorts each passage into a kind. The kind decides how firm a conclusion resting on it can look.
+Each participant lists by itself, in its blind first reading, what your input contains, and sorts each passage into a kind. These entries are its **premises**, named `claude.C1`, `codex.C1` and so on. After the first readings are sealed the program puts all of them side by side in the **ledger**. No model writes or edits it.
+
+The kind decides how firm a conclusion resting on a passage can look.
 
 | Kind | Meaning | Must quote | Counts as (floor) |
 |---|---|---|---|
@@ -18,7 +20,19 @@ The clerk lists what your input contains and sorts each passage into a kind. The
 
 "He went out to fix the gate" is an event. "He resents me" is a belief, and stays one however often it is quoted.
 
-The program rejects a document's sentence listed as your own report. It cannot detect other mistakes, above all a belief listed as an event, and everything computed later inherits the mistake. Participants see your raw text next to the ledger and are told that the text wins. The report prints the ledger in section A1 so you can check it.
+The program rejects a document's sentence listed as your own report. It cannot tell an event from a belief.
+
+### When readers disagree
+
+If two participants quote a common stretch of the same source and class it differently, the report lists the passage under "Passages they read differently" and in section A1. **The weaker reading counts** wherever the passage is relied on, also in claims by the participant who read it more firmly. Suppose claude lists "he left early because he is tired of me" as an event and codex lists it as a belief. Then every claim that quotes the passage has a floor of `belief` or lower.
+
+This check has three holes:
+
+- If only one participant quotes a passage, nobody contradicts its reading. The same goes if all of them read it too firmly.
+- Only quotes are compared. Premises that quote different sentences are not connected, however similar they are.
+- One premise that quotes a long passage as a belief lowers everything that quotes any part of it, reports of events included.
+
+So check section A1 of the report. It prints every premise with its quotes.
 
 ## Statuses
 
@@ -28,7 +42,7 @@ Every statement and finding has one status, chosen by the model that wrote it. T
 |---|---|
 | `documented` | Quotes a supplied document |
 | `user_reported` | Quotes your question or context |
-| `inference` | Reasoned from something cited in the input, the ledger, the framing or a calculation. It may be about a belief |
+| `inference` | Reasoned from something cited: the input, a premise, the framing or a calculation. It may be about a belief |
 | `speculation` | Possible, without adequate support |
 | `value_judgment` | Depends on what someone wants |
 | `unresolved` | Cannot be settled from the input |
@@ -53,15 +67,15 @@ A finding's **trace** is everything it rests on, followed down through every ref
 8. `speculation`
 9. `unresolved`
 
-A quote that overlaps a passage listed as a belief brings that belief into the trace. A calculation is as weak as its weakest input.
+A quote that overlaps a passage that any participant classed as something weaker brings that premise into the trace. A calculation is as weak as its weakest input.
 
-The floor is a warning, not a score. A sound finding that cites one guess among five solid items still has the floor `speculation`. The report names the item, so you can judge whether it matters.
+The floor is a warning, not a score. A sound finding that cites one guess among five solid items still has the floor `speculation`. The report names the item and whose reading it is, so you can judge whether it matters.
 
 ## Evidence packets
 
 A packet is a JSON, YAML or Markdown file (with YAML front matter) in which you classify the evidence yourself. `tribunal run` accepts a packet file or a directory containing one. It is the only command-line route to the calculation engine; `ask` and the MCP tools have no argument for calculations. The canonical example is [`examples/queue-migration/packet.json`](../examples/queue-migration/packet.json).
 
-The original packet file is kept in the run, and verification repeats its conversion. A packet becomes an ordinary inquiry: sources become documents, evidence becomes the ledger (so there is no clerk call), numeric evidence becomes calculation inputs, and the alternatives are appended to the question. Participants are not limited to those alternatives.
+The original packet file is kept in the run, and verification repeats its conversion. A packet becomes an ordinary inquiry: sources become documents, evidence becomes a supplied ledger that every participant sees in its first reading, numeric evidence becomes calculation inputs, and the alternatives are appended to the question. Participants are not limited to those alternatives, and may add premises that your classification lacks or gets wrong; the weaker reading counts here too.
 
 | Packet kind | Becomes | May hold a number |
 |---|---|---|

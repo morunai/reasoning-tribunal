@@ -17,7 +17,9 @@ Live tests used small synthetic input. [validation.md](validation.md) has the re
 
 Give two to six names, as `participants` in an MCP call or `--participants claude,codex` on the command line. Without names, every allowed and installed CLI takes part. A name may be repeated, with different models if you like: `claude:opus,claude:sonnet`.
 
-The first participant's provider and model also act as synthesizer, the second's as clerk. The report states this overlap.
+The first participant's provider and model also act as synthesizer, the second's as auditor of the synthesis. The report states this overlap. So the order matters: with `claude,codex`, Claude consolidates and Codex audits.
+
+If the first two names are the same provider and model, that model audits its own synthesis. The report then says that the audit is not independent, and the summary has `audit_independent: false`. `true` in that field means only that the two are not known to be the same model.
 
 Providers have to be permitted: by `--providers` when the MCP server starts, or by `--allow-remote` on the command line.
 
@@ -67,7 +69,7 @@ uv run tribunal ask "Is this plan sound?" --context-file plan.md \
 
 ### Other endpoints and settings
 
-A custom `base_url`, another key variable, reasoning effort, timeouts and separate clerk or synthesizer models can be set only from Python:
+A custom `base_url`, another key variable, reasoning effort, timeouts and separate synthesizer or auditor models can be set only from Python:
 
 ```python
 from pathlib import Path
@@ -88,8 +90,8 @@ def local(name, model):
 
 settings = Settings(
     participants=[local("one", "model-a"), local("two", "model-b")],
-    clerk=local("reader", "model-a"),
-    synthesizer=local("editor", "model-b"),
+    synthesizer=local("editor", "model-a"),
+    auditor=local("auditor", "model-b"),
 )
 case = Case(question="Should we adopt event sourcing for the billing ledger?")
 
@@ -101,4 +103,4 @@ An API on your own machine is still recorded as a remote provider, because the p
 
 ## The mock
 
-`mock` follows every rule of the protocol with fixed text. It exists to show and test the machinery, its synthesis never gives an answer, and it cannot be mixed with real participants. `mock` alone becomes two scripted participants that lean different ways.
+`mock` follows every rule of the protocol with fixed text. It exists to show and test the machinery, its synthesis never gives an answer, its audit never objects, and it cannot be mixed with real participants. `mock` alone becomes two scripted participants that lean different ways.
