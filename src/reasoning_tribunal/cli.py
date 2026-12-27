@@ -27,7 +27,7 @@ from .mcp_server import DEFAULT_ALLOWED, DEPTH_ROUNDS, inspect_run, parse_provid
 
 app = typer.Typer(
     no_args_is_help=True,
-    help="Reasoning Tribunal: independent models examine a question, attack each other's "
+    help="Reasoning Tribunal: several models examine a question, attack each other's "
     "reasoning, and say what survives.",
 )
 NAMES = "Comma-separated: claude, codex, gemini, mock, or name:model. "

@@ -65,7 +65,7 @@ UNVERIFIED = (
 log = logging.getLogger("reasoning_tribunal")
 
 INSTRUCTIONS = """\
-Reasoning Tribunal has several independent models examine a question blind, attack each \
+Reasoning Tribunal has several models examine a question blind, each without seeing the others, attack each \
 other's readings and the user's premises, answer those attacks, and consolidate what survives; a \
 further call then audits that consolidation against the record. \
 Use it when the user asks to challenge premises, test a hypothesis, review a decision or a \
@@ -82,7 +82,7 @@ agreement between models is not confirmation."""
 
 # {participants} is filled in for the server at hand; see run_description().
 RUN = """\
-Start an adversarial review of a question by several independent models. Returns at once with a \
+Start an adversarial review of a question by several models in isolated requests. Returns at once with a \
 run_id; the run continues in the background and normally takes minutes.
 
 Pass what the user wrote VERBATIM: do not summarize, translate, pre-interpret, tidy up or add your \
