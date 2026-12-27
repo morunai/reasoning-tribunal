@@ -192,6 +192,30 @@ def test_an_approval_holds_only_for_the_plan_that_was_read(folder, stub, tmp_pat
     assert cli(*command, *yes, shown).exit_code == 0 and len(stub.seen) == 1
 
 
+def test_documents_have_one_order_everywhere_and_the_approval_covers_it(folder, stub, tmp_path):
+    out = tmp_path / "out"
+    (folder / "documents/minutes.md").rename(folder / "documents/Teodric.md")
+    (folder / "documents/Reed.md").write_text("Synthetic second.")
+    redactions(folder, "Teodric => ZONE")
+    command = ["run", folder, "--out", out, "--arms", "A"]
+    shown = fingerprint(cli(*command).output)
+    # Renamed to what redaction makes of it: before, this changed the order but not the approval.
+    (folder / "documents/Teodric.md").rename(folder / "documents/ZONE.md")
+    assert cli(*command, "--approve", "claude", "--plan", shown).exit_code == 0
+    assert approved("judge", out, "--judges", "claude", "--approve", "claude").exit_code == 0
+    orders = [
+        [doc["name"] for doc in json.loads(asked.user)["input"]["documents"]]
+        for _, asked in stub.seen
+    ]
+    assert orders == [["Reed.md", "ZONE.md"]] * 2
+
+    case = benchmark.load_material(folder, "auto").case
+    turned = case.model_copy(update={"documents": case.documents[::-1]})
+    arms = benchmark.plan_arms(REAL, ["A"], 1)
+    assert len({benchmark.run_fingerprint(c, arms, 1) for c in (case, turned)}) == 2
+    assert len({benchmark.judge_fingerprint(c, {}, REAL) for c in (case, turned)}) == 2
+
+
 def test_another_resolved_model_voids_the_approval(folder):
     case = build_case(question="Synthetic?", documents=[], mode="auto")
     other = [REAL[0], REAL[1].model_copy(update={"model": "configured-since"})]
@@ -214,7 +238,10 @@ def test_the_frozen_input_can_be_read_before_approving(folder, stub, tmp_path):
     (out / "frozen/context.txt").write_text("Synthetic, edited.")
     assert cli(*command, "--approve", "claude", "--plan", planned).exit_code == 1 and not stub.seen
     (out / "frozen/context.txt").write_bytes((CONTEXT.replace("Teodric", "P2")).encode())
+    (out / "frozen/context.txt").chmod(0o644)
+    (out / "frozen/documents").chmod(0o755)
     assert cli(*command, "--approve", "claude", "--plan", planned).exit_code == 0
+    assert all(stat.S_IMODE(path.stat().st_mode) & 0o077 == 0 for path in out.rglob("*"))
 
 
 def test_a_tribunal_participant_cannot_start_a_benchmark(folder, stub, tmp_path, monkeypatch):
@@ -304,6 +331,14 @@ def test_a_leftover_in_a_file_name_stops_everything(folder, stub, tmp_path):
     redactions(folder, "Orla Vane => P1")
     result = cli("run", folder, "--out", tmp_path / "out")
     assert result.exit_code == 1 and "file name of document 2" in result.output
+
+
+def test_a_term_recreated_by_tidying_a_file_name_stops_everything(folder, stub, tmp_path):
+    (folder / "documents" / "Blue#Shell.txt").write_text("Synthetic.")
+    redactions(folder, "Blue_Shell => Hidden")
+    result = cli("run", folder, "--out", tmp_path / "out")
+    assert result.exit_code == 1 and "the name of document 1 as it would be sent" in result.output
+    assert not stub.seen and "PLAN" not in result.output
 
 
 @pytest.mark.parametrize("line", ["Teodric", "Teodric =>", "=> P1", "a => b => c"])
@@ -627,28 +662,45 @@ def neutral(report, question="Synthetic?", letters="D", reported=("claude-stub-1
 
 
 def test_names_are_replaced_as_the_report_writes_them():
-    text, kept = neutral(
-        "**claude.S1** against codex.r1.X1; claude-stub-1-20260101 and GPT-5.3-x. Claude's view, "
-        "as ChatGPT says. codex_cli and codex\\_cli. Claudette, a codexical run-" + "a" * 32
+    text, kept, count = neutral(
+        "**claude.S1** against codex.r1.X1, codex.answer; claude-stub-1-20260101. Claude's view. "
+        "codex_cli and codex\\_cli. Claudette, a codexical run-" + "a" * 32
     )
     assert text == (
-        "**Participant 1.S1** against Participant 2.r1.X1; Participant 1 and Participant 2. "
-        "Participant 1's view, as Participant 2 says. Participant 2 and Participant 2. Claudette, a "
-        "codexical (removed)"
+        "**Participant 1.S1** against Participant 2.r1.X1, Participant 2.answer; Participant 1. "
+        "Participant 1's view. Participant 2 and Participant 2. Claudette, a codexical (removed)"
     )
-    assert kept == []
-    assert neutral("As Claude Code, made by Anthropic, I am unsure.", letters="A")[0] == (
-        "As Participant 1, made by Participant 1, I am unsure."
+    assert (kept, count) == ([], 7)
+
+
+def test_only_whole_names_of_the_arm_itself_are_replaced():
+    # Not part of a longer word, escaped or not, and no guessing at other ways to name oneself.
+    prose = "Codex_model, my_codex, codex\\_model and a\\_codex; signed OpenAI_model and GPT-5."
+    assert neutral(prose) == (prose, [], 0)
+    # Arm A is Claude alone.
+    assert neutral("Codex and Claude.", letters="A") == ("Codex and Participant 1.", [], 1)
+
+
+def test_an_alias_that_is_a_plain_word_does_not_rewrite_prose(folder, tmp_path):
+    out = tmp_path / "out"
+    go(folder, out, "--participants", "mock:opal,mock:against", "--arms", "C")
+    full, copy = ((out / p).read_text() for p in ("arms/C/output.md", "eval/output-1.md"))
+    assert "a scripted lean against what" in full and "a scripted lean against what" in copy
+    assert "against Participant 2.C" in copy and "mock" not in copy
+    key = load(out / "eval/key.json")
+    assert key["names_kept_in_prose"] == {"output-1": ["against", "opal"]}
+    assert key["names_replaced"]["output-1"] == copy.count("Participant 1") + copy.count(
+        "Participant 2"
     )
 
 
 def test_a_name_that_the_case_uses_stays_in_prose_only():
     report = '**claude.S1**: "Claude left early." Claude may be tired. Codex disagrees.'
-    text, kept = neutral(report, question="Synthetic: is Claude, my cat, bored?")
+    text, kept, count = neutral(report, question="Synthetic: is Claude, my cat, bored?")
     assert text == (
         '**Participant 1.S1**: "Claude left early." Claude may be tired. Participant 2 disagrees.'
     )
-    assert kept == ["claude"]
+    assert (kept, count) == (["claude"], 2)
 
 
 def test_an_unknown_appendix_is_dropped_whole():
@@ -688,6 +740,51 @@ def test_a_judge_sees_one_output_and_no_key(folder, stub, tmp_path):
     (out / "eval/output-1.md").write_text("Edited.")
     assert "has changed" in cli("judge", out, "--judges", "claude", "--approve", "claude").output
     assert len(stub.seen) == 4
+
+
+def test_a_judge_reads_and_writes_only_inside_the_folder(folder, stub, tmp_path):
+    out = tmp_path / "out"
+    go(folder, out, "--arms", "A", "--approve", "claude")
+    (tmp_path / "unrelated.txt").write_text("Synthetic secret.")
+    stub.seen.clear()
+    assert "\n  eval/output-1.md\n" in cli("judge", out).output
+    index = load(out / "benchmark.json")
+    changed = [
+        ("eval_sha256", "key.json", out / "eval/key.json"),
+        ("eval_sha256", "../../unrelated.txt", tmp_path / "unrelated.txt"),
+        ("frozen_sha256", "documents/../../../unrelated.txt", tmp_path / "unrelated.txt"),
+    ]
+    for part, name, path in changed:
+        listed = {**index[part], name: digest(path.read_bytes())}
+        (out / "benchmark.json").write_text(json.dumps(index | {part: listed}))
+        result = cli("judge", out)
+        assert result.exit_code == 1 and "not an output or an input" in result.output
+    (out / "benchmark.json").write_text(json.dumps(index))
+
+    def refused(place):
+        result = cli("judge", place)
+        assert result.exit_code == 1 and "symbolic link" in result.output
+
+    (tmp_path / "alias").symlink_to(out)
+    refused(tmp_path / "alias")
+    for name in ("eval", "frozen", "eval/output-1.md", "benchmark.json"):
+        (out / name).rename(tmp_path / "elsewhere")
+        (out / name).symlink_to(tmp_path / "elsewhere")
+        refused(out)
+        (out / name).unlink()
+        (tmp_path / "elsewhere").rename(out / name)
+
+    # Exchanged while the judge is thinking.
+    complete = stub.complete
+
+    def swapping(*args, **kwargs):
+        (out / "eval").rename(tmp_path / "elsewhere")
+        (out / "eval").symlink_to(tmp_path / "elsewhere")
+        return complete(*args, **kwargs)
+
+    stub.complete = swapping
+    assert approved("judge", out, "--judges", "claude", "--approve", "claude").exit_code == 1
+    assert not list((tmp_path / "elsewhere").glob("judge-*"))
 
 
 def test_an_incomplete_judgement_is_recorded_not_repaired(folder, stub, tmp_path, monkeypatch):

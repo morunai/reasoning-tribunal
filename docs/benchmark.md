@@ -36,7 +36,7 @@ To keep the comparison fair:
 ## What the result can and cannot show
 
 - **One case is one case.** It can show you what each arm did with this material. It cannot establish that the tribunal is better or worse in general. Running it again can give a different picture, because models vary from run to run.
-- **Blinding is imperfect.** You score files with neutral names in random order, and these copies are neutralized. Participants, providers and models are called Participant 1, Participant 2 and so on, and the run ID and the parts about calls, tokens, models and where the text was sent are left out. A tribunal report still gives itself away by its several participants, its synthesis and audit, its labels and its length. If your case itself uses a name such as Claude, that name stays in running text, because changing it would falsify quotes; `key.json` lists such names.
+- **Blinding is imperfect.** You score files with neutral names in random order, and these copies are neutralized. Participants, providers and models are called Participant 1, Participant 2 and so on, and the run ID and the parts about calls, tokens, models and where the text was sent are left out. A tribunal report still gives itself away by its several participants, its synthesis and audit, its labels and its length. Only the exact names of the participants, providers and models of that arm are replaced, as whole words. **A model that names itself in some other way stays recognizable.** Two kinds of name stay in running text: a name that your case itself uses, because changing it would falsify quotes, and a model alias that is a plain word, such as `opus`. `key.json` lists them and says how many names were replaced in each output.
 - **Effort is matched only roughly.** Seven calls in E and eight in D are similar in number, not in size. The tokens each arm really used are in the measurements, as far as the providers report them. Codex reports no cost.
 - **Rejections are not quite alike.** A tribunal reply must pass many rules and is sent back when it breaks one; a single model's reply only has to be readable. Attempts and rejections are reported. If an arm failed for a passing reason, repeat the benchmark in a new folder rather than reading anything into it.
 - **Times are rough.** Providers may cache the shared input, which favours later arms in time and cost.
@@ -45,7 +45,7 @@ To keep the comparison fair:
 
 ## Privacy and consent
 
-Without `--approve` the command only prints a plan. It lists every provider that would receive the text, which provider and model plays each role in each arm, and how many calls there can be. To make the plan it asks the installed model programs for their version and options; none of your text goes to them.
+Without `--approve` the command only prints a plan, unless every participant is the scripted `mock`. It lists every provider that would receive the text, which provider and model plays each role in each arm, and how many calls there can be. To make the plan it asks the installed model programs for their version and options; none of your text goes to them.
 
 The plan starts with a fingerprint: 12 characters computed from the redacted input, the arms, the participants with their models, the number of critique rounds and the mode. **An approval has two parts, `--approve` with exactly the providers in the plan and `--plan` with its fingerprint.** If either is wrong, or if anything has changed since you read the plan, nothing is sent and the new plan is printed with the reason. Judging is a separate step with its own plan and approval, because it sends every output, whoever wrote it, to each judge.
 
@@ -97,7 +97,7 @@ Orla => PERSON-A
 Northfield Choir => GROUP-1
 ```
 
-Longer entries are applied first. Replacement is exact: capitals matter, and the text is also replaced inside longer words, so avoid very short entries. Afterwards the program searches for what is left of each entry. It ignores capitals and invisible characters, treats spaces, line breaks, dots, underscores and hyphens as the same, and also finds the name written without its accents, as a whole word. If it finds any, it stops, and you add an entry for that spelling. The same is done to document file names.
+Longer entries are applied first. Replacement is exact: capitals matter, and the text is also replaced inside longer words, so avoid very short entries. Afterwards the program searches for what is left of each entry. It ignores capitals and invisible characters, treats spaces, line breaks, dots, underscores and hyphens as the same, and also finds the name written without its accents, as a whole word. If it finds any, it stops, and you add an entry for that spelling. The same is done to document file names, and once more to the names as they are sent, in which unusual characters have become underscores.
 
 **The check cannot catch everything.** It does not notice:
 
@@ -129,7 +129,7 @@ This sends nothing either. It creates only `~/tribunal-result/frozen/`. **Read e
 | `--self-critique-rounds` | `3` | Rounds of critique and revision in E, 1 to 5 |
 | `--mode` | `auto` | Emphasis, as in [the MCP tool](mcp.md#tribunal_run) |
 
-To try everything offline first, add `--participants mock`. The answers are scripted and say nothing about your case.
+To try everything offline first, add `--participants mock` and use another output folder. Nothing leaves your machine, so this needs no approval and runs at once. The answers are scripted and say nothing about your case.
 
 ### 4. Approve and run
 
@@ -158,7 +158,7 @@ uv run tribunal benchmark judge ~/tribunal-result
 uv run tribunal benchmark judge ~/tribunal-result --approve claude,codex --plan 0123456789ab
 ```
 
-The first command shows the plan, the second runs it with the fingerprint printed there. Each call gives a judge the frozen input, one output and the rubric. Judges are not told which arm an output came from, what others there are or how they were scored, though the form of a tribunal report shows that several participants wrote it. They score criteria 1 to 13 and do not do step 14. The scores go to `eval/judge-claude.json` and `eval/judge-codex.json`.
+The first command shows the plan, which lists the output files, and the second runs it with the fingerprint printed there. The command refuses an output folder that contains symbolic links or whose index lists anything but outputs and input. Each call gives a judge the frozen input, one output and the rubric. Judges are not told which arm an output came from, what others there are or how they were scored, though the form of a tribunal report shows that several participants wrote it. They score criteria 1 to 13 and do not do step 14. The scores go to `eval/judge-claude.json` and `eval/judge-codex.json`.
 
 ### 7. Clean up
 
