@@ -16,12 +16,15 @@ from pydantic import ValidationError
 from .calculations import units
 from .contracts import (
     EVIDENCE_STATUSES,
-    GROUNDING_KINDS,
     Answer,
     Assessment,
+    Audit,
     Case,
     Ledger,
+    LedgerItem,
+    Reaudit,
     Rebuttal,
+    Repair,
     Review,
     Statement,
     Synthesis,
@@ -83,6 +86,15 @@ ASSERTED = EVIDENCE_STATUSES | {"inference"}
 ORIGIN = {"documented": True, "user_reported": False}
 
 
+# Who a premise belongs to when it came with the case.
+SUPPLIED = "ledger"
+
+
+def qualified(ref: str, own: str | None) -> str:
+    """A participant's own premise or statement under the name everybody else uses for it."""
+    return f"{own}.{ref}" if own and re.fullmatch(r"[CS]\d{1,3}", ref) else ref
+
+
 def weakest(levels) -> str | None:
     return max(levels, key=FLOOR_ORDER.index, default=None)
 
@@ -129,6 +141,7 @@ class Entry:
     ref: str
     author: str
     round: int  # 0 = raised in the blind assessment
+    target: str
     challenge: object
     action: str | None = None
     reply: str | None = None
@@ -136,12 +149,19 @@ class Entry:
     hedged: bool = False  # the revision turned an assertion into a hedge
 
     @property
-    def target(self):
-        return self.challenge.target
-
-    @property
     def serious(self):
         return self.challenge.severity != "note"
+
+
+@dataclass(frozen=True)
+class Agreed:
+    """One participant's explicit agreement, with the wording it was given to."""
+
+    author: str
+    round: int
+    target: str
+    text: str
+    wording: tuple
 
 
 @dataclass
@@ -151,15 +171,31 @@ class Record:
     case: Case
     calculations: list[dict]
     sources: Sources
-    ledger: dict = field(default_factory=dict)
+    # Every premise under its qualified ID: the supplied ledger's and each participant's own.
+    ledger: dict[str, LedgerItem] = field(default_factory=dict)
     members: dict[str, Member] = field(default_factory=dict)
     entries: dict[str, Entry] = field(default_factory=dict)
+    agreements: list[Agreed] = field(default_factory=list)
     findings: dict = field(default_factory=dict)
 
     def __post_init__(self):
         self.results = {f"calc:{item['id']}": item for item in self.calculations}
         self._known = None
-        self.beliefs = []  # (ledger id, source, spans) of quoted items that ground nothing
+        self._weaker = {}
+        self.passages = []  # (premise, source, spans) for every quote of every premise
+        if self.case.ledger:
+            self._add_premises(SUPPLIED, self.case.ledger.items)
+
+    def _add_premises(self, author: str, items):
+        added = {f"{author}.{item.id}": item for item in items}
+        self.ledger = {**self.ledger, **added}
+        self.passages = self.passages + [
+            (ref, source, spans)
+            for ref, item in added.items()
+            for quote in item.quotes
+            for source, spans in self.sources.spans(quote)
+        ]
+        self._weaker = {}
 
     # ------------------------------------------------------------ state changes
 
@@ -169,21 +205,16 @@ class Record:
             setattr(trial, name, value)
         return trial
 
-    def with_ledger(self, ledger: Ledger):
-        beliefs = [
-            (item.id, source, spans)
-            for item in ledger.items
-            if item.kind not in GROUNDING_KINDS
-            for quote in item.quotes
-            for source, spans in self.sources.spans(quote)
-        ]
-        return self._with(ledger={item.id: item for item in ledger.items}, beliefs=beliefs)
-
     def with_assessment(self, pid: str, value: Assessment):
-        entries = {f"{pid}.{c.id}": Entry(f"{pid}.{c.id}", pid, 0, c) for c in value.challenges}
-        return self._with(
+        entries = {
+            f"{pid}.{c.id}": Entry(f"{pid}.{c.id}", pid, 0, qualified(c.target, pid), c)
+            for c in value.challenges
+        }
+        trial = self._with(
             members={**self.members, pid: Member.of(value)}, entries={**self.entries, **entries}
         )
+        trial._add_premises(pid, value.premises)
+        return trial
 
     def with_review(self, pid: str, number: int, value: Review):
         prefix = f"{pid}.r{number}."
@@ -191,8 +222,15 @@ class Record:
         for item in value.challenges:
             owner, _, name = item.target.rpartition(".")
             words = self.members[owner].words(name) if owner in self.members else None
-            entries[prefix + item.id] = Entry(prefix + item.id, pid, number, item, words=words)
-        return self._with(entries={**self.entries, **entries})
+            entries[prefix + item.id] = Entry(
+                prefix + item.id, pid, number, item.target, item, words=words
+            )
+        agreed = [
+            Agreed(pid, number, a.target, a.text, self.wording(a.target)) for a in value.agreements
+        ]
+        return self._with(
+            entries={**self.entries, **entries}, agreements=[*self.agreements, *agreed]
+        )
 
     def with_rebuttal(self, pid: str, value: Rebuttal):
         entries = dict(self.entries)
@@ -220,8 +258,8 @@ class Record:
         """(kind, canonical ref), or None when nothing on the record has that name."""
         if ref == "framing":
             return "framing", ref
-        if ref in self.ledger:
-            return "ledger", ref
+        if (premise := qualified(ref, own)) in self.ledger:
+            return "ledger", premise
         if ref in self.results:
             return "calculation", ref
         if ref in self.entries:
@@ -245,7 +283,8 @@ class Record:
         return pid in self.members and name in self.members[pid].retracted
 
     def supports(self, kind: str, ref: str) -> list[tuple[str, str]]:
-        """What an entry rests on, one step down: its references and the beliefs it quotes."""
+        """What an entry rests on, one step down: its references, and whatever anybody read as
+        weaker in a passage it quotes."""
         own, quotes, refs = None, [], []
         if kind == "statement":
             own, item = ref.split(".")[0], self.statement(ref)
@@ -255,21 +294,33 @@ class Record:
             refs = self.members[own].answer.basis if self.members[own].answer else []
         elif kind == "finding":
             refs, quotes = self.findings[ref].derived_from, self.findings[ref].quotes
+        elif kind == "ledger":
+            return self.weaker_readings(self.ledger[ref].quotes, self.level(kind, ref))
         nodes = [node for item in refs if (node := self.resolve(item, own))]
-        return nodes + self.quoted_beliefs(quotes)
+        return nodes + self.weaker_readings(quotes)
 
-    def quoted_beliefs(self, quotes) -> list[tuple[str, str]]:
-        """Ledger items that ground nothing and whose passage a quote overlaps.
+    def weaker_readings(self, quotes, level: str | None = None) -> list[tuple[str, str]]:
+        """Premises that overlap one of these quotes and class the passage as something weaker.
 
-        Quoting a belief shows that someone holds it. It is not a report of an event.
+        Quoting a belief shows that someone holds it. It is not a report of an event, and it is
+        enough that one participant read it as a belief. `level` is what the passage is offered
+        as; by default, what the quote itself would be worth.
         """
-        found = {}
-        for quote in quotes:
-            for source, spans in self.sources.spans(quote):
-                for ref, where, held in self.beliefs:
-                    if where is source and any(a < d and c < b for a, b in spans for c, d in held):
-                        found["ledger", ref] = None
-        return list(found)
+        key = (tuple(quotes), level)
+        if key not in self._weaker:
+            found = {}
+            for quote in quotes:
+                offered = level or self.quote_level([quote])
+                for source, spans in self.sources.spans(quote):
+                    for ref, where, held in self.passages:
+                        if (
+                            where is source
+                            and weakest([offered, self.level("ledger", ref)]) != offered
+                            and any(a < d and c < b for a, b in spans for c, d in held)
+                        ):
+                            found["ledger", ref] = None
+            self._weaker[key] = list(found)
+        return self._weaker[key]
 
     def closure(self, nodes) -> list[tuple[str, str]]:
         seen, stack = {}, list(reversed(nodes))
@@ -296,7 +347,7 @@ class Record:
         """Where words that a participant took back live on in that participant's position."""
         if not self.gone(target):
             return []
-        pid, name = target.split(".")
+        pid, _, name = target.rpartition(".")
         member = self.members[pid]
         return self._holders(pid, {words for past, words in member.past if past == name})
 
@@ -338,6 +389,8 @@ class Record:
             return "revised" if entry.hedged or not entry.serious else UNEXAMINED
         if entry.action:
             return {"defend": "defended", "qualify": "qualified"}[entry.action]
+        if entry.target in self.ledger:
+            return "open"  # a premise is the user's, whoever wrote it down
         return "unanswered" if entry.target.split(".")[0] in self.members else "open"
 
     def standing(self, entry: Entry) -> bool:
@@ -347,7 +400,10 @@ class Record:
         return [
             e
             for e in self.entries.values()
-            if e.round == number and e.target.startswith(pid + ".") and not self.gone(e.target)
+            if e.round == number
+            and e.target.startswith(pid + ".")
+            and e.target not in self.ledger
+            and not self.gone(e.target)
         ]
 
     def under_challenge(self, ref: str) -> list[str]:
@@ -385,6 +441,34 @@ class Record:
             if e.serious and refs.intersection(self.bears_on(e)) and self.standing(e)
         ]
 
+    # ------------------------------------------------------------ agreement
+
+    def wording(self, ref: str) -> tuple | None:
+        """What a statement or answer says now, and how firmly. None: it is no longer held."""
+        if self.gone(ref):
+            return None
+        pid, _, name = ref.rpartition(".")
+        member = self.members[pid]
+        item = member.answer if name == "answer" else member.statements[name]
+        return " ".join(item.text.split()), getattr(item, "status", None)
+
+    def agreement_state(self, item: Agreed) -> str:
+        """Current only while what was agreed to is still said, in the same words."""
+        now = self.wording(item.target)
+        if now is None:
+            return "retracted"
+        if now != item.wording:
+            return "earlier wording"
+        later = any(
+            e.author == item.author
+            and e.round > item.round
+            and e.serious
+            and item.target in self.bears_on(e)
+            and self.standing(e)
+            for e in self.entries.values()
+        )
+        return "challenged later" if later else "current"
+
     # ------------------------------------------------------------ strength
 
     def level(self, kind: str, ref: str) -> str:
@@ -402,7 +486,7 @@ class Record:
     def _quantity_level(self, key: str) -> str:
         item = next(q for q in self.case.quantities if q.id == key)
         if item.kind == "quoted":
-            held = self.quoted_beliefs([item.quote])
+            held = self.weaker_readings([item.quote])
             return weakest([self.quote_level([item.quote]), *(self.level(*node) for node in held)])
         return "assumption" if item.kind == "assumption" else "user_reported"
 
@@ -504,8 +588,9 @@ class Record:
 
 
 class _Check:
-    def __init__(self, record: Record, own: str | None = None, kinds: frozenset | None = None):
-        self.record, self.own, self.kinds, self.problems = record, own, kinds, []
+    def __init__(self, record: Record, own: str | None = None):
+        """`own`: the author, who may then cite nothing of anybody else's."""
+        self.record, self.own, self.problems = record, own, []
 
     def fail(self, message: str):
         self.problems.append(message)
@@ -534,17 +619,44 @@ class _Check:
             node = self.record.resolve(ref, self.own)
             if node is None:
                 self.fail(f"{where}: reference {_shown(ref, number)} is not on the record here")
-            elif self.kinds and (
-                node[0] not in self.kinds
-                or (node[0] == "statement" and not node[1].startswith(f"{self.own}."))
-            ):
+            elif self.own and not self.is_own(*node):
                 self.fail(
                     f"{where}: reference {_shown(ref, number)} is not on the record you may cite: "
-                    "ledger items, calculations, framing and your own statements"
+                    "your own premises and statements, calculations, framing and the supplied "
+                    "ledger, if there is one"
                 )
             else:
                 nodes.append(node)
         return nodes
+
+    def is_own(self, kind: str, ref: str) -> bool:
+        if kind in {"calculation", "framing"}:
+            return True
+        author = ref.split(".")[0]
+        return kind in {"ledger", "statement"} and (
+            author == self.own or (kind == "ledger" and author == SUPPLIED)
+        )
+
+    def premises(self, items):
+        """Quotes occur, and nothing only a document says is put in the user's mouth."""
+        for item in items:
+            self.quotes(item.id, item.quotes)
+            for number, quote in enumerate(item.quotes, 1):
+                # Unlocated quotes were reported above; an unstated assumption may rest on any text.
+                places = self.record.sources.locate(quote)
+                if not places or item.kind == "implied_assumption":
+                    continue
+                document = any(place["document"] for place in places)
+                if item.kind == "document_statement" and not document:
+                    self.fail(
+                        f"{item.id}: document_statement needs a quote from a supplied document, but "
+                        f"quote {number} is the user's own text"
+                    )
+                if item.kind != "document_statement" and not self.by_the_user(quote):
+                    self.fail(
+                        f"{item.id}: quote {number} is only in a document, so it cannot be the "
+                        f"user's {item.kind}; use document_statement"
+                    )
 
     def claim(self, where: str, item, refs) -> list[tuple[str, str]]:
         """V1-V4 for anything that carries a status."""
@@ -576,7 +688,7 @@ class _Check:
         for item in challenges:
             nodes = self.refs(item.id, [item.target])
             if kinds and any(kind not in kinds for kind, _ in nodes):
-                self.fail(f"{item.id}: target must be a ledger item or framing")
+                self.fail(f"{item.id}: target must be a premise, a supplied ledger item or framing")
             self.quotes(item.id, item.quotes)
 
 
@@ -598,7 +710,7 @@ def _unbound(quote: str, sources: Sources) -> str:
         )
     return (
         "was not found in the input; copy whole words verbatim from the question, the context or a "
-        "document (not from the ledger), or drop the quote and lower the status"
+        "document (not from anybody's summary of it), or drop the quote and lower the status"
     )
 
 
@@ -675,7 +787,9 @@ def parse_reply(raw: str, model, known: frozenset = frozenset()):
         raise Rejected(
             ["The reply contains an email address that is not in the input; leave it out"]
         )
-    findings = data.get("findings")
+    # A repair carries a whole synthesis inside it.
+    body = data.get("synthesis") if isinstance(data.get("synthesis"), dict) else data
+    findings = body.get("findings")
     for number, item in enumerate(findings if isinstance(findings, list) else []):
         # Lax parsing would read the string "no" as false.
         if isinstance(item, dict) and not isinstance(item.get("contested", False), bool):
@@ -691,33 +805,18 @@ def parse_reply(raw: str, model, known: frozenset = frozenset()):
 
 
 def check_ledger(record: Record, value: Ledger):
+    """The ledger a caller supplied. A participant's premises follow the same rules."""
     check = _Check(record)
-    for item in value.items:
-        check.quotes(item.id, item.quotes)
-        for number, quote in enumerate(item.quotes, 1):
-            # Unlocated quotes were reported above; an unstated assumption may rest on any text.
-            if not (places := record.sources.locate(quote)) or item.kind == "implied_assumption":
-                continue
-            document = any(place["document"] for place in places)
-            if item.kind == "document_statement" and not document:
-                check.fail(
-                    f"{item.id}: document_statement needs a quote from a supplied document, but quote "
-                    f"{number} is the user's own text"
-                )
-            if item.kind != "document_statement" and not check.by_the_user(quote):
-                check.fail(
-                    f"{item.id}: quote {number} is only in a document, so it cannot be the user's "
-                    f"{item.kind}; use document_statement"
-                )
+    check.premises(value.items)
     check.done()
-
-
-OWN_KINDS = frozenset({"ledger", "calculation", "framing", "statement"})
 
 
 def check_assessment(record: Record, pid: str, value: Assessment):
     trial = record.with_assessment(pid, value)
-    check = _Check(trial, pid, OWN_KINDS)
+    check = _Check(trial, pid)
+    if not value.premises and not record.case.ledger:
+        check.fail("premises: list at least one thing the input says or takes for granted")
+    check.premises(value.premises)
     check.statements(value.statements)
     check.challenges(value.challenges, {"ledger", "framing"})
     if value.answer:
@@ -738,21 +837,41 @@ def check_assessment(record: Record, pid: str, value: Assessment):
     check.done()
 
 
-def check_review(record: Record, value: Review):
+def check_review(record: Record, pid: str, value: Review):
     check = _Check(record)
     check.challenges(value.challenges)
+    attacked = {c.target for c in value.challenges if c.severity != "note"}
+    seen = set()
+    for number, item in enumerate(value.agreements, 1):
+        where = f"agreement {number}"
+        for kind, ref in check.refs(where, [item.target]):
+            if kind not in {"statement", "answer"}:
+                check.fail(f"{where}: only a statement or an answer can be agreed with")
+            elif ref.startswith(pid + "."):
+                check.fail(f"{where}: {ref} is your own; you may only agree with others")
+            elif record.gone(ref):
+                check.fail(f"{where}: {ref} was retracted")
+            elif ref in attacked:
+                check.fail(f"{where}: you raise a serious challenge to {ref}, so do not agree too")
+            if ref in seen:
+                check.fail(f"{where}: {ref} is listed twice")
+            seen.add(ref)
     check.done()
 
 
-def _essence(item: Statement):
-    """Case, spacing, punctuation and order do not make a revision."""
+def _essence(item: Statement, pid: str):
+    """Case, spacing, punctuation, order and "S1" for "ada.S1" do not make a revision."""
     quotes = frozenset(map(letters, item.quotes))
-    return letters(item.text), item.status, quotes, frozenset(item.basis)
+    return letters(item.text), item.status, quotes, _basis(item, pid)
 
 
-def _position(value) -> tuple:
+def _basis(item, pid: str) -> frozenset:
+    return frozenset(qualified(ref, pid) for ref in item.basis)
+
+
+def _position(value, pid: str) -> tuple:
     if value.answer:
-        return letters(value.answer.text), frozenset(value.answer.basis)
+        return letters(value.answer.text), _basis(value.answer, pid)
     return letters(value.inconclusive_reason), None
 
 
@@ -779,7 +898,7 @@ def check_rebuttal(record: Record, pid: str, number: int, value: Rebuttal):
             continue
         kind, _ = record.resolve(entry.target)
         name = entry.target.rpartition(".")[2]
-        same_answer = _position(value) == _position(before)
+        same_answer = _position(value, pid) == _position(before, pid)
         if kind == "statement" and (
             (reply.action == "revise" and name not in revised | retracted)
             or (reply.action == "retract" and name not in retracted)
@@ -796,7 +915,7 @@ def check_rebuttal(record: Record, pid: str, number: int, value: Rebuttal):
         old = before.statements.get(item.id)
         if old is None:
             continue
-        if _essence(old) == _essence(item):
+        if _essence(old, pid) == _essence(item, pid):
             check.fail(f"{item.id} is listed as revised but is unchanged")
         raised = item.status in ASSERTED and old.status not in ASSERTED
         if raised:
@@ -806,7 +925,7 @@ def check_rebuttal(record: Record, pid: str, number: int, value: Rebuttal):
     trial = record.with_rebuttal(pid, value)
     # Own material only (as in the blind stage): participants who revise in parallel and cite
     # each other would otherwise hold each other up.
-    check = _Check(trial, pid, OWN_KINDS)
+    check = _Check(trial, pid)
     check.statements(value.revised_statements)
     if value.answer:
         for _, ref in trial.closure(check.refs("answer", value.answer.basis)):
@@ -844,14 +963,132 @@ def check_synthesis(record: Record, value: Synthesis):
         for ref in step.basis:
             if ref not in known:
                 check.fail(f"next step {number}: basis {_shown(ref, 0)} is not a finding")
-    for number, item in enumerate(value.disagreements, 1):
-        names = [p.participant for p in item.positions]
-        if set(names) - trial.members.keys() or len(set(names)) != len(names):
-            check.fail(f"disagreement {number}: positions must name distinct participants")
+    check.done()
+
+
+def serious(objections) -> list:
+    return [item for item in objections if item.severity != "note"]
+
+
+def _objections(check: _Check, synthesis: Synthesis, objections):
+    """An objection is about something in the synthesis and points at something on the record."""
+    findings = {f.id for f in synthesis.findings}
+    for item in objections:
+        kind, _, number = item.target.partition(":")
+        if (kind.startswith("F") and kind not in findings) or (
+            kind == "step" and not 1 <= int(number) <= len(synthesis.next_steps)
+        ):
+            check.fail(f"{item.id}: target {item.target} is not in the synthesis")
+        check.refs(f"{item.id} evidence", item.evidence)
+
+
+def _answers_each(check: _Check, what: str, items, objections):
+    """Every serious objection is dealt with, once, and nothing else is."""
+    names = [item.objection for item in items]
+    for name in dict.fromkeys(n for n in names if names.count(n) > 1):
+        check.fail(f"{name} has more than one {what}")
+    for name in sorted(set(names) - {o.id for o in objections}):
+        check.fail(f"{name} is not an objection you were given")
+    for item in serious(objections):
+        if item.id not in names:
+            check.fail(f"No {what} for {item.severity} objection {item.id}")
+
+
+def check_audit(record: Record, synthesis: Synthesis, value: Audit):
+    check = _Check(record)
+    _objections(check, synthesis, value.objections)
+    check.done()
+
+
+def check_repair(record: Record, before: Synthesis, audit: Audit, value: Repair):
+    check = _Check(record)
+    _answers_each(check, "response", value.responses, audit.objections)
+    if value.synthesis == before and any(r.action == "accept" for r in value.responses):
+        check.fail("An objection is accepted, but the synthesis is unchanged")
+    check.done()
+    check_synthesis(record, value.synthesis)
+
+
+def check_reaudit(record: Record, repaired: Synthesis, audit: Audit, value: Reaudit):
+    check = _Check(record)
+    _answers_each(check, "verdict", value.verdicts, serious(audit.objections))
+    _objections(check, repaired, value.objections)
     check.done()
 
 
 # ---------------------------------------------------------------- derived, never asked
+
+
+def premises(record: Record) -> list[tuple[str, str, LedgerItem]]:
+    """(qualified ID, author, item) for everything anybody read in the input."""
+    return [(ref, ref.split(".")[0], item) for ref, item in record.ledger.items()]
+
+
+def overlaps(record: Record) -> list[dict]:
+    """Passages that more than one party quoted as a premise, and how each classed them.
+
+    Members of a group all cover one common stretch of the same source. Only quotes are compared:
+    similar wording is not evidence that two premises are about the same thing.
+    """
+    shared = {}  # the premises that meet somewhere -> where they meet
+    for source in record.sources.items:
+        spans = sorted(
+            {
+                (a, b, ref)
+                for ref, where, held in record.passages
+                if where is source
+                for a, b in held
+            }
+        )
+        for start in dict.fromkeys(a for a, _, _ in spans):
+            here = [(b, ref) for a, b, ref in spans if a <= start < b]
+            refs = frozenset(ref for _, ref in here)
+            if len({ref.split(".")[0] for ref in refs}) > 1:
+                shared.setdefault(refs, []).append((source, (start, min(b for b, _ in here))))
+    groups = []
+    for refs, places in shared.items():
+        if any(refs < other for other in shared):
+            continue  # part of a larger group
+        ordered = [ref for ref in record.ledger if ref in refs]
+        kinds = {ref: record.ledger[ref].kind for ref in ordered}
+        groups.append(
+            {
+                "premises": [{"ref": ref, "kind": kind} for ref, kind in kinds.items()],
+                "conflict": len(set(kinds.values())) > 1,
+                "passages": [
+                    {"source": source.name, "line": source.place(span)["first_line"]}
+                    | {"text": source.raw(span)}
+                    for source, span in places
+                ],
+            }
+        )
+    return groups
+
+
+def canonical_ledger(record: Record) -> dict:
+    """The union of all premises as they were written. Nothing is merged, reworded or judged."""
+    supplied = record.case.ledger
+    return {
+        "source": "caller" if supplied else "participants",
+        "supplied": supplied
+        and {
+            "restated_question": supplied.restated_question,
+            "ambiguities": supplied.ambiguities,
+        },
+        "readings": [
+            {
+                "participant": pid,
+                "restated_question": member.initial.restated_question,
+                "ambiguities": member.initial.ambiguities,
+            }
+            for pid, member in record.members.items()
+        ],
+        "items": [
+            {"ref": ref, "author": author, **item.model_dump(mode="json", exclude={"id"})}
+            for ref, author, item in premises(record)
+        ],
+        "overlaps": overlaps(record),
+    }
 
 
 def trace(record: Record, value: Synthesis) -> dict:
@@ -878,7 +1115,17 @@ def trace(record: Record, value: Synthesis) -> dict:
             },
             "underneath": record.warnings(nodes),
             "ledger": [
-                {"ref": r, "kind": record.ledger[r].kind} for k, r in nodes if k == "ledger"
+                {
+                    "ref": r,
+                    "kind": record.ledger[r].kind,
+                    # Who classed an overlapping passage as something weaker, and as what.
+                    "weakened_by": [
+                        {"ref": w, "kind": record.ledger[w].kind}
+                        for _, w in record.supports("ledger", r)
+                    ],
+                }
+                for k, r in nodes
+                if k == "ledger"
             ],
             "calculations": [
                 {"ref": r, "input_statuses": record.results[r]["input_statuses"]}
@@ -961,9 +1208,6 @@ def _prose(value: Synthesis) -> list[tuple[str, str | None]]:
         ("inconclusive_reason", value.inconclusive_reason),
         *((f"{f.id} dissent", f.dissent) for f in value.findings),
     ]
-    for number, item in enumerate(value.disagreements, 1):
-        texts.append((f"disagreement {number}", item.topic))
-        texts += [(f"disagreement {number}, {p.participant}", p.text) for p in item.positions]
     texts += [(f"open question {n}", text) for n, text in enumerate(value.open_questions, 1)]
     texts += [(f"change condition {n}", text) for n, text in enumerate(value.change_conditions, 1)]
     return texts + [(f"next step {n}", step.text) for n, step in enumerate(value.next_steps, 1)]
