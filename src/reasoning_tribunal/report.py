@@ -45,6 +45,7 @@ RESOLUTION = {
     "revised": "conceded by turning an assertion into a hedge",
     "retracted": "conceded by retraction",
     "withdrawn": "withdrawn by the participant who raised it",
+    "target withdrawn": "its target was withdrawn",
 }
 AGREED = {
     "current": "",
@@ -60,18 +61,23 @@ CONCEDED = {
     "support": "changed what it cites or quotes for",
     "given": "now gives an",
     "reason": "changed its reason for giving no",
+    "challenge": "withdrew its challenge",
 }
 AUDITED = {
     "audited": "No serious objection of the auditor stands.",
     "contested": "**Contested: serious objections of the auditor stand.**",
-    "unaudited": "**Not audited: a call of the auditor was lost.** Nobody checked this text against "
-    "the record.",
+    "unaudited": "**Not audited: no usable reply of the auditor covers this text.**",
 }
 OBJECTION = {
     "noted": "a minor point; no answer was required",
     "resolved": "resolved, in the auditor's judgment",
     "stands": "stands",
-    "not re-examined": "stands; the text was changed, but the second audit was lost",
+    "not re-examined": "stands; the text was changed, but no usable second audit says that this "
+    "settled it",
+    "not repeated": "stands; raised in a rejected reply and not repeated. The reply was rejected for "
+    "a formal error; this objection had none",
+    "verdict changed": "stands; a reply that was rejected for a formal error said that it stands, and "
+    "the verdict changed only after that rejection",
 }
 SHORT = 280
 SHOWN = 10  # occurrences of one quote
@@ -334,14 +340,40 @@ def _digest(result: dict) -> list[str]:
     ]
     lines += [*([] if found["agreements"] else ["- None stated."]), ""]
     lines += [
-        "### Disagreements",
+        "### Open disagreements",
         "",
-        "Every standing serious challenge of one participant to another.",
+        "Standing serious challenges of one participant to what another one said, or to how it read "
+        "the input: defended, partly conceded or never answered.",
         "",
     ]
     for item in found["disagreements"]:
         lines += _dispute(item)
     lines += [*([] if found["disagreements"] else ["- None standing. That is not agreement."]), ""]
+    if found["conceded_and_reworded"]:
+        lines += [
+            "### Conceded and reworded, not re-examined",
+            "",
+            "The author took the point up and still asserts something in new words. The challenge "
+            "stands until somebody has looked at them.",
+            "",
+        ]
+        for item in found["conceded_and_reworded"]:
+            lines += _dispute(item)
+        lines.append("")
+    if found["unrepeated_challenges"]:
+        lines += [
+            "### Raised in a rejected reply and not repeated",
+            "",
+            "Serious challenges in a review that was rejected for a formal error elsewhere in it. The "
+            "corrected review left them out. Nobody was asked to answer them.",
+            "",
+        ]
+        lines += [
+            f"- {text(x['raised_by'])} against {text(x['target'])} (round {x['round']}, "
+            f"{text(x['severity'])}, {words(x['issue'])}): {text(x['text'])}"
+            for x in found["unrepeated_challenges"]
+        ]
+        lines.append("")
     if found["classification_conflicts"]:
         lines += ["### Passages they read differently", ""]
         lines += _conflicts(found["classification_conflicts"])
@@ -364,21 +396,32 @@ def _dispute(item: dict, indent="") -> list[str]:
 def _conflicts(groups) -> list[str]:
     lines = []
     for group in groups:
-        place = group["passages"][0]
-        lines.append(f'- "{text(place["text"])}" ({text(place["source"])}, line {place["line"]})')
+        places = [
+            f'"{text(x["text"])}" ({text(x["source"])}, line {x["line"]})'
+            for x in group["passages"]
+        ]
+        lines.append("- " + "; ".join(places))
         lines += [f"  - {text(x['ref'])}: {LEDGER[x['kind']]}" for x in group["premises"]]
     return lines
 
 
-def _objection(item: dict) -> list[str]:
+def _objection(item: dict, repaired: bool) -> list[str]:
+    old = repaired and item["version"] == "first"
     lines = [
-        f"- **{text(item['id'])}** about {text(item['target'])} ({text(item['severity'])}, "
-        f"{words(item['issue'])}): {text(item['text'])}",
+        f"- **{text(item['id'])}** about {text(item['target'])}{' of the first version' if old else ''} "
+        f"({text(item['severity'])}, {words(item['issue'])}): {text(item['text'])}",
         f"  - Points at: {refs(item['evidence'])}",
     ]
+    if old and item["target_text"]:
+        lines.insert(1, f"  - {text(item['target'])} then said: {text(item['target_text'])}")
     if said := item["response"]:
         lines.append(
             f"  - The synthesizer's response ({text(said['action'])}): {text(said['text'])}"
+        )
+    if said := item["earlier_verdict"]:
+        lines.append(
+            f"  - The auditor's verdict in a rejected reply ({text(said['verdict'])}): "
+            f"{text(said['text'])}"
         )
     if said := item["verdict"]:
         lines.append(f"  - The auditor's verdict ({text(said['verdict'])}): {text(said['text'])}")
@@ -397,10 +440,10 @@ def _standing_objections(result: dict) -> list[str]:
     if standing := [x for x in audit["objections"] if x["standing"]]:
         lines += ["Objections that stand:", ""]
         for item in standing:
-            lines += _objection(item)
+            lines += _objection(item, audit["repaired"])
         lines.append("")
     if settled := len(audit["objections"]) - len(standing):
-        lines += [f"{settled} other objection(s), minor or resolved, are in the appendix (A5).", ""]
+        lines += [f"{settled} resolved objection(s) are in the appendix (A5).", ""]
     return lines
 
 
@@ -486,7 +529,8 @@ def _standing(result: dict) -> list[str]:
     entries = {item["ref"]: item for item in result["challenges"]}
     standing = [entries[ref] for ref in result["trace"]["standing_challenges"]]
     serious = [item for item in standing if item["severity"] != "note"]
-    above = {item["ref"] for item in result["digest"]["disagreements"]}
+    held = result["digest"]
+    above = {x["ref"] for x in held["disagreements"] + held["conceded_and_reworded"]}
     lines = [
         "## Standing challenges",
         "",
@@ -495,7 +539,10 @@ def _standing(result: dict) -> list[str]:
         "",
     ]
     for title, group in (
-        ("Against your premises and framing", [x for x in serious if x["resolution"] == "open"]),
+        (
+            "Against your premises and framing",
+            [x for x in serious if x["resolution"] == "open" and x["ref"] not in above],
+        ),
         (
             "Against a participant's own words",
             [x for x in serious if x["resolution"] != "open" and x["ref"] not in above],
@@ -513,7 +560,7 @@ def _standing(result: dict) -> list[str]:
         lines += [*([] if group else ["- None."]), ""]
     if above:
         lines += [
-            f"{len(above)} between participants: see Disagreements above ({refs(sorted(above))}).",
+            f"{len(above)} between participants, printed above under What the participants hold ({refs(sorted(above))}).",
             "",
         ]
     if minor := len(standing) - len(serious):
@@ -710,7 +757,7 @@ def _audit_record(result: dict) -> list[str]:
         "",
     ]
     for item in audit["objections"]:
-        lines += _objection(item)
+        lines += _objection(item, audit["repaired"])
     if not audit["objections"]:
         lines.append("- None.")
     if audit["faithful_reason"]:

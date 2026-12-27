@@ -1,5 +1,7 @@
 """The structured result: everything the report shows, derived from the sealed record."""
 
+from dataclasses import dataclass, field
+
 from . import validation
 from .contracts import REMOTE_PROVIDERS, SCHEMA_VERSION, UNQUOTED_KINDS, ParticipantSpec
 from .evidence import digest
@@ -105,6 +107,7 @@ def build(run, record: Record, synthesis, trace, audit: dict) -> dict:
 
 def record_digest(run, record: Record, ledger: dict) -> dict:
     """Who holds what, taken from the record. No model writes or summarizes any of it."""
+    disputes = _disputes(record)
     return {
         "positions": [_position(record, spec.id) for spec in run.settings.participants],
         "concessions": run.changes,
@@ -118,30 +121,38 @@ def record_digest(run, record: Record, ledger: dict) -> dict:
             }
             for item in record.agreements
         ],
-        # Standing serious challenges of one participant against something another one said.
-        "disagreements": [
-            {
-                "ref": entry.ref,
-                "round": entry.round,
-                "raised_by": entry.author,
-                "target": entry.target,
-                "moved_to": record.moved_to(entry),
-                "severity": entry.challenge.severity,
-                "issue": entry.challenge.issue,
-                "text": entry.challenge.text,
-                "reply": entry.reply,
-                "reply_action": entry.action,
-                "resolution": record.resolution(entry),
-            }
-            for entry in record.entries.values()
-            if entry.serious
-            and record.standing(entry)
-            and entry.target not in record.ledger
-            and (owner := entry.target.split(".")[0]) in record.members
-            and owner != entry.author
-        ],
+        # Standing serious challenges of one participant against something another one said or read
+        # in the input. Where the point was taken up in a new wording that still asserts something,
+        # nobody has checked whether that meets it: it stands, but it is not a disagreement.
+        "disagreements": [d for d in disputes if d["resolution"] != validation.UNEXAMINED],
+        "conceded_and_reworded": [d for d in disputes if d["resolution"] == validation.UNEXAMINED],
+        # Lost to a formal correction. Nobody was asked to answer these, and they settle nothing.
+        "unrepeated_challenges": run.unrepeated,
         "classification_conflicts": [group for group in ledger["overlaps"] if group["conflict"]],
     }
+
+
+def _disputes(record: Record) -> list[dict]:
+    return [
+        {
+            "ref": entry.ref,
+            "round": entry.round,
+            "raised_by": entry.author,
+            "target": entry.target,
+            "moved_to": record.moved_to(entry),
+            "severity": entry.challenge.severity,
+            "issue": entry.challenge.issue,
+            "text": entry.challenge.text,
+            "reply": entry.reply,
+            "reply_action": entry.action,
+            "resolution": record.resolution(entry),
+        }
+        for entry in record.entries.values()
+        if entry.serious
+        and record.standing(entry)
+        and (owner := entry.target.split(".")[0]) in record.members
+        and owner != entry.author
+    ]
 
 
 def _position(record: Record, pid: str) -> dict:
@@ -166,45 +177,97 @@ def _position(record: Record, pid: str) -> dict:
 # ---------------------------------------------------------------- the audit of the synthesis
 
 
-def audit_outcome(first, original=None, repair=None, second=None) -> dict:
-    """What became of every objection ever raised. None stands for a step that has no usable reply."""
+def _part(synthesis, target: str) -> str | None:
+    """The text an objection is about. None: the synthesis as a whole."""
+    if target == "answer":
+        return synthesis.answer.text if synthesis.answer else synthesis.inconclusive_reason
+    if target.startswith("step:"):
+        return synthesis.next_steps[int(target[5:]) - 1].text
+    return next((f.text for f in synthesis.findings if f.id == target), None)
+
+
+@dataclass(frozen=True)
+class Heard:
+    """What came of one call of the auditor, rejected attempts included."""
+
+    value: object = None  # the accepted reply, if there was one
+    # (attempt, objection) for what a rejected attempt said and no later one repeated
+    unrepeated: tuple = ()
+    # objection -> the verdict "stands" of a rejected attempt
+    stood: dict = field(default_factory=dict)
+
+
+def audit_outcome(original, first: Heard, repair=None, second: Heard | None = None) -> dict:
+    """What became of every objection ever raised.
+
+    `second` is None when no second audit was asked for, and has no value when it was lost.
+    """
     responses = {x.objection: x for x in repair.responses} if repair else {}
-    verdicts = {x.objection: x for x in second.verdicts} if second else {}
+    verdicts = {x.objection: x for x in second.value.verdicts} if second and second.value else {}
+    stood = second.stood if second else {}
     shown = []
-    for number, audit in ((1, first), (2, second)):
-        for item in audit.objections if audit else []:
-            response = responses.get(item.id) if number == 1 else None
-            verdict = verdicts.get(item.id) if number == 1 else None
+
+    def show(number, about, item, name, outcome, **more):
+        cited = about.answer.basis if about.answer else []
+        shown.append(
+            {
+                **item.model_dump(mode="json"),
+                "id": f"audit{number}.{name}",
+                # What it is about, in the version it is about.
+                "version": "first" if number == 1 else "repaired",
+                "target_text": _part(about, item.target),
+                "response": None,
+                "verdict": None,
+                "earlier_verdict": None,
+                **more,
+                "outcome": outcome,
+                "standing": outcome != "resolved",
+                "contests_answer": item.severity == "critical"
+                and outcome != "resolved"
+                and item.target in {"answer", "synthesis", *cited},
+            }
+        )
+
+    def said(value, key) -> dict | None:
+        return value and {key: getattr(value, key), "text": value.text}
+
+    for number, about, heard in ((1, original, first), (2, repair and repair.synthesis, second)):
+        for item in heard.value.objections if heard and heard.value else []:
+            if number == 2:
+                show(2, about, item, item.id, "noted" if item.severity == "note" else "stands")
+                continue
+            verdict, before = verdicts.get(item.id), stood.get(item.id)
             if item.severity == "note":
                 outcome = "noted"
             elif verdict:
-                outcome = verdict.verdict
+                changed = verdict.verdict == "resolved" and before
+                outcome = "verdict changed" if changed else verdict.verdict
             else:
-                # Repaired, but nobody looked again: that does not settle it.
-                outcome = "not re-examined" if repair and number == 1 else "stands"
-            shown.append(
-                {
-                    **item.model_dump(mode="json"),
-                    "id": f"audit{number}.{item.id}",
-                    "response": response and {"action": response.action, "text": response.text},
-                    "verdict": verdict and {"verdict": verdict.verdict, "text": verdict.text},
-                    "outcome": outcome,
-                    "standing": outcome in {"stands", "not re-examined"},
-                }
+                # Repaired, but no usable reply says that this settled it.
+                outcome = "stands" if before or not repair else "not re-examined"
+            show(
+                1,
+                about,
+                item,
+                item.id,
+                outcome,
+                response=said(responses.get(item.id), "action"),
+                verdict=said(verdict, "verdict"),
+                earlier_verdict=said(before, "verdict"),
             )
-    standing = [x for x in shown if x["standing"]]
-    if first is None or (repair and second is None):
+        for attempt, item in heard.unrepeated if heard else []:
+            show(number, about, item, f"attempt{attempt}.{item.id}", "not repeated")
+    contested = any(x["standing"] and x["severity"] != "note" for x in shown)
+    if first.value is None or (second and second.value is None):
         status = "unaudited"
     else:
-        status = "contested" if standing else "audited"
-    last = second or first
+        status = "contested" if contested else "audited"
+    last = second.value if second else first.value
     return {
         "status": status,
         "objections": shown,
-        "standing": [x["id"] for x in standing],
-        "answer_contested": any(
-            x["severity"] == "critical" and x["target"] == "answer" for x in standing
-        ),
+        "standing": [x["id"] for x in shown if x["standing"]],
+        "answer_contested": any(x["contests_answer"] for x in shown),
         "faithful_reason": last and last.faithful_reason,
         "repaired": repair is not None,
         # What the first objections were about, when that text has been replaced. Without what the
@@ -444,3 +507,24 @@ def changes(pid: str, number: int, before, after) -> list[dict]:
             kind = "withdrawn" if old else "given" if new else "reason"
         add("answer", "revised" if new else "withdrawn", kind, old and old.text, new and new.text)
     return found
+
+
+def withdrawals(pid: str, number: int, record: Record, value) -> list[dict]:
+    """Challenges that a participant took back when they were challenged themselves."""
+    taken = dict.fromkeys(
+        record.entries[reply.challenge].target
+        for reply in value.replies
+        if reply.action == "retract" and record.entries[reply.challenge].target in record.entries
+    )
+    return [
+        {
+            "participant": pid,
+            "round": number,
+            "what": ref.removeprefix(f"{pid}."),
+            "action": "withdrawn",
+            "concession": "challenge",
+            "before": record.entries[ref].challenge.text,
+            "after": None,
+        }
+        for ref in taken
+    ]
