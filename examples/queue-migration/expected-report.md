@@ -46,9 +46,9 @@ Only what a participant said outright. Nothing is inferred from similar wording 
 - **mock\_a** agrees with mock\_b.S1 (round 1): SIMULATED: a scripted agreement with a quotation.
 - **mock\_b** agrees with mock\_a.S1 (round 1): SIMULATED: a scripted agreement with a quotation.
 
-### Disagreements
+### Open disagreements
 
-Every standing serious challenge of one participant to another.
+Standing serious challenges of one participant to what another one said, or to how it read the input: defended, partly conceded or never answered.
 
 - **mock\_b.r1.X1**, mock\_b against mock\_a.S2 (significant, status inflation): SIMULATED: a scripted objection to a statement held as inference.
   - Last reply (defend): SIMULATED: a scripted reply (defend).
@@ -111,7 +111,7 @@ Selected by the program, whether or not the synthesizer mentioned them. The word
 - **mock\_a.X1** against ledger.C4 (significant, hidden assumption): SIMULATED: a scripted challenge to a premise.
 - **mock\_b.X1** against ledger.C4 (significant, hidden assumption): SIMULATED: a scripted challenge to a premise.
 
-1 between participants: see Disagreements above (mock\_b.r1.X1).
+1 between participants, printed above under What the participants hold (mock\_b.r1.X1).
 
 3 minor standing challenge(s) are listed in the appendix.
 
