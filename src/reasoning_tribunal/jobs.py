@@ -200,7 +200,7 @@ def audit_state(result: dict) -> dict:
         "answer_contested": audit.get("answer_contested"),
         "standing_objections": {
             severity: sum(o.get("severity") == severity for o in standing)
-            for severity in ("critical", "significant")
+            for severity in ("critical", "significant", "note")
         }
         if audit
         else None,

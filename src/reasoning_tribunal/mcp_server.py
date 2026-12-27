@@ -318,12 +318,11 @@ def contest(result: dict) -> str | None:
     """What a host must not leave out when it passes on the answer."""
     state = audit_state(result)
     objections = state["standing_objections"] or {}
-    if state["synthesis_status"] not in {"contested", "unaudited"} and not any(objections.values()):
+    if state["synthesis_status"] not in {"contested", "unaudited"}:
         return None
     counted = ", ".join(f"{n} {severity}" for severity, n in objections.items() if n)
     text = (
-        "UNAUDITED SYNTHESIS: a call of the auditor was lost, so nobody checked the final text "
-        "against the record."
+        "UNAUDITED SYNTHESIS: no usable reply of the auditor covers the final text."
         if state["synthesis_status"] == "unaudited"
         else "CONTESTED SYNTHESIS."
     )
@@ -333,7 +332,7 @@ def contest(result: dict) -> str | None:
             "the answer."
         )
     if state["answer_contested"]:
-        text += " One of them says that the answer itself is critically wrong about the record."
+        text += " A critical one is about the answer itself or what it rests on."
     return text
 
 
