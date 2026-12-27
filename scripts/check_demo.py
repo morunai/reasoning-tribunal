@@ -20,8 +20,8 @@ def mock(pid, model):
 
 SETTINGS = Settings(
     participants=[mock("mock_a", "mock-for"), mock("mock_b", "mock-against")],
-    clerk=mock("clerk", "mock"),
     synthesizer=mock("synthesizer", "mock"),
+    auditor=mock("auditor", "mock-auditor"),
 )
 
 
@@ -51,7 +51,7 @@ def summary(result: dict) -> dict:
         "synthetic": result["synthetic_input"],
         "simulated": result["simulated"],
         "degraded": result["degraded"],
-        "ledger_kinds": [item["kind"] for item in result["ledger"]["items"]],
+        "premises": {item["ref"]: item["kind"] for item in result["ledger"]["items"]},
         "calculations": {
             c["id"]: {"value": c["value"], "unit": c["unit"]} for c in result["calculations"]
         },
@@ -61,6 +61,14 @@ def summary(result: dict) -> dict:
             for key, item in result["trace"]["findings"].items()
         },
         "standing_challenges": result["trace"]["standing_challenges"],
+        "agreements": [
+            [a["participant"], a["target"], a["state"]] for a in result["digest"]["agreements"]
+        ],
+        "classification_conflicts": [
+            [p["ref"] for p in group["premises"]]
+            for group in result["digest"]["classification_conflicts"]
+        ],
+        "synthesis_status": result["synthesis_status"],
         "answer": result["synthesis"]["answer"],
     }
 
@@ -83,7 +91,7 @@ def check(update=False):
         if result["synthesis"]["answer"] is not None:
             raise SystemExit("Scripted participants must never produce an answer")
         print(
-            f"{name}: offline run verified, {len(result['ledger']['items'])} ledger items, "
+            f"{name}: offline run verified, {len(result['ledger']['items'])} premises, "
             f"{len(result['calculations'])} calculations, "
             f"{len(json.loads(produced['expected.json'])['standing_challenges'])} standing challenges, "
             "inconclusive."

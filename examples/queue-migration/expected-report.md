@@ -6,6 +6,8 @@ Synthetic input: the case is invented.
 
 Not independent: the synthesizer uses the same provider as mock\_a (mock; different reported model); mock\_b (mock; different reported model).
 
+Not independent: the auditor uses the same provider as mock\_a (mock; different reported model); mock\_b (mock; different reported model).
+
 ## Question
 
 > Should the fictional SaaS retain its legacy background-job system, migrate to a managed queue, or build a replacement in-house?
@@ -18,20 +20,51 @@ Not independent: the synthesizer uses the same provider as mock\_a (mock; differ
 >
 > \- C: Build and operate a replacement in-house; scope and delivery are uncertain.
 
+## What the participants hold
+
+Taken from the record by the program, in the participants' own words. The synthesizer had no part in it.
+
+### Where each participant ended
+
+- **mock\_a** (unchanged throughout; low confidence, stated with the first reading): SIMULATED: a scripted lean in favour of what the question proposes.
+- **mock\_b** (unchanged throughout; low confidence, stated with the first reading): SIMULATED: a scripted lean against what the question proposes.
+
+### What each participant took back or changed
+
+Computed by comparing before and after.
+
+- **mock\_b** turned into a hedge S2 (round 1, inference to speculation)
+  - Before: SIMULATED: a scripted step from the input (against).
+  - Now: SIMULATED: the inference, conceded to be a guess.
+- **mock\_b** took back S3 (round 1)
+  - Before: SIMULATED: a scripted guess with nothing behind it.
+
+### Explicit agreements
+
+Only what a participant said outright. Nothing is inferred from similar wording or from silence, and agreement is not confirmation.
+
+- **mock\_a** agrees with mock\_b.S1 (round 1): SIMULATED: a scripted agreement with a quotation.
+- **mock\_b** agrees with mock\_a.S1 (round 1): SIMULATED: a scripted agreement with a quotation.
+
+### Disagreements
+
+Every standing serious challenge of one participant to another.
+
+- **mock\_b.r1.X1**, mock\_b against mock\_a.S2 (significant, status inflation): SIMULATED: a scripted objection to a statement held as inference.
+  - Last reply (defend): SIMULATED: a scripted reply (defend).
+  - Outcome: answered, not conceded
+
 ## Answer
 
 **Inconclusive.**
 
 > SIMULATED: scripted text cannot support an answer, whether or not the scripts agree.
 
+Audit of this synthesis by another model call: No serious objection of the auditor stands. The auditor is a fallible model too; its verdict is recorded, not proof.
+
 Written by a model and not checked by the program. It cannot tell whether a statement follows from its quote, even when the quote drops a negation; that is why whole sentences are shown.
 
 - Standing serious challenges in the whole record: 3 (mock\_a.X1, mock\_b.X1, mock\_b.r1.X1)
-
-Where each participant ended (computed):
-
-- mock\_a: SIMULATED: a scripted lean in favour of what the question proposes.
-- mock\_b: SIMULATED: a scripted lean against what the question proposes.
 
 ## Findings
 
@@ -54,6 +87,13 @@ The label is **assigned by a model**. The program checked that quotes occur in t
 - In what it rests on (computed): quotes that leave out part of a sentence: 1
 - Contested. Dissent, in the synthesizer's words: SIMULATED: a scripted challenge to this still stands.
 - Standing serious challenges anywhere underneath: 3 (mock\_a.X1, mock\_b.X1, mock\_b.r1.X1)
+  - **mock\_a.X1**, mock\_a against ledger.C4 (significant, hidden assumption): SIMULATED: a scripted challenge to a premise.
+    - Outcome: no participant can answer it; it is for you to weigh
+  - **mock\_b.X1**, mock\_b against ledger.C4 (significant, hidden assumption): SIMULATED: a scripted challenge to a premise.
+    - Outcome: no participant can answer it; it is for you to weigh
+  - **mock\_b.r1.X1**, mock\_b against mock\_a.S2 (significant, status inflation): SIMULATED: a scripted objection to a statement held as inference.
+    - Last reply (defend): SIMULATED: a scripted reply (defend).
+    - Outcome: answered, not conceded
 
 **F3**
 
@@ -62,37 +102,18 @@ The label is **assigned by a model**. The program checked that quotes occur in t
 - Label (by a model): **value judgment** | Weakest thing underneath (computed): **only the way the question is posed**
 - Standing serious challenges anywhere underneath: 0
 
-## Disagreements
-
-Written by the synthesizer about the participants. Not checked against what they said, and not a vote count.
-
-- SIMULATED: the scripted readings lean different ways. (interpretive)
-  - mock\_a: SIMULATED: a scripted lean in favour of what the question proposes.
-  - mock\_b: SIMULATED: a scripted lean against what the question proposes.
-
 ## Standing challenges
 
 Selected by the program, whether or not the synthesizer mentioned them. The wording is the participants'.
 
 ### Against your premises and framing
 
-- **mock\_a.X1** against C4 (significant, hidden assumption): SIMULATED: a scripted challenge to a premise.
-- **mock\_b.X1** against C4 (significant, hidden assumption): SIMULATED: a scripted challenge to a premise.
+- **mock\_a.X1** against ledger.C4 (significant, hidden assumption): SIMULATED: a scripted challenge to a premise.
+- **mock\_b.X1** against ledger.C4 (significant, hidden assumption): SIMULATED: a scripted challenge to a premise.
 
-### Between participants
-
-- **mock\_b.r1.X1** against mock\_a.S2 (significant, status inflation - answered, not conceded): SIMULATED: a scripted objection to a statement held as inference.
+1 between participants: see Disagreements above (mock\_b.r1.X1).
 
 3 minor standing challenge(s) are listed in the appendix.
-
-## What each participant changed
-
-Computed by comparing before and after.
-
-- **mock\_a**: nothing.
-- **mock\_b**:
-  - S2 revised (inference to speculation, round 1): SIMULATED: the inference, conceded to be a guess.
-  - S3 retracted (round 1)
 
 ## Open questions
 
@@ -118,46 +139,74 @@ Suggestions written by the synthesizer.
 
 ## A1. How the input was read
 
-It was supplied with the case. The computed "weakest thing underneath" lines depend on this classification, so check it: an interpretation listed as an event would be a mistake.
+Each participant classified the input by itself, before it saw anybody else's reading. Nothing was merged or reworded. The program checked only that the quotes occur. The computed "weakest thing underneath" lines depend on these classifications, so check them: an interpretation listed as an event would be a mistake.
+
+### Classified differently
+
+Quotes that cover a common stretch of the input. The weaker reading counts wherever the passage is relied on.
+
+- No passage that more than one reader quoted was classed differently.
+
+### The ledger supplied with the case
 
 Question as understood: Should the fictional SaaS retain its legacy background-job system, migrate to a managed queue, or build a replacement in-house?
 
-- **C1** (document statement) E\_jobs (source fact): The fictional SaaS processes 4,000,000 background jobs per month.
+- **ledger.C1** (document statement) E\_jobs (source fact): The fictional SaaS processes 4,000,000 background jobs per month.
   - Quote: "The fictional SaaS processes 4,000,000 background jobs per month." (sources-operations.md, line 3)
-- **C2** (document statement) E\_legacy\_host (source fact): Legacy hosting costs 900 USD per month.
+- **ledger.C2** (document statement) E\_legacy\_host (source fact): Legacy hosting costs 900 USD per month.
   - Quote: "Legacy hosting costs 900 USD per month." (sources-operations.md, line 4)
-- **C3** (document statement) E\_legacy\_hours (supplied claim): Legacy operations require 18 engineer-hours per month.
+- **ledger.C3** (document statement) E\_legacy\_hours (supplied claim): Legacy operations require 18 engineer-hours per month.
   - Quote: "Legacy operations require 18 engineer-hours per month." (sources-operations.md, line 5)
-- **C4** (implied assumption) E\_rate (assumption): An engineer-hour is valued at an assumed 75 USD, not an observed cash expense.
+- **ledger.C4** (implied assumption) E\_rate (assumption): An engineer-hour is valued at an assumed 75 USD, not an observed cash expense.
   - Quote: "An engineer-hour is valued at an assumed 75 USD, not an observed cash expense." (sources-operations.md, line 6)
-- **C5** (implied assumption) E\_managed\_host (assumption): The managed queue quote is an invented 650 USD per month.
+- **ledger.C5** (implied assumption) E\_managed\_host (assumption): The managed queue quote is an invented 650 USD per month.
   - Quote: "The managed queue quote is an invented 650 USD per month." (sources-operations.md, line 7)
-- **C6** (implied assumption) E\_managed\_hours (assumption): Managed operations are estimated at 6 engineer-hours per month.
+- **ledger.C6** (implied assumption) E\_managed\_hours (assumption): Managed operations are estimated at 6 engineer-hours per month.
   - Quote: "Managed operations are estimated at 6 engineer-hours per month." (sources-operations.md, line 8)
-- **C7** (implied assumption) E\_build\_host (assumption): The proposed replacement would cost 500 USD per month to host.
+- **ledger.C7** (implied assumption) E\_build\_host (assumption): The proposed replacement would cost 500 USD per month to host.
   - Quote: "The proposed replacement would cost 500 USD per month to host." (sources-operations.md, line 9)
-- **C8** (implied assumption) E\_build\_hours (assumption): Replacement operations are estimated at 10 engineer-hours per month.
+- **ledger.C8** (implied assumption) E\_build\_hours (assumption): Replacement operations are estimated at 10 engineer-hours per month.
   - Quote: "Replacement operations are estimated at 10 engineer-hours per month." (sources-operations.md, line 10)
-- **C9** (implied assumption) E\_managed\_migration (assumption): Migration to managed queue is estimated at 160 engineer-hours.
+- **ledger.C9** (implied assumption) E\_managed\_migration (assumption): Migration to managed queue is estimated at 160 engineer-hours.
   - Quote: "Migration to managed queue is estimated at 160 engineer-hours." (sources-operations.md, line 11)
-- **C10** (implied assumption) E\_build\_effort (assumption): In-house replacement is estimated at 600 engineer-hours.
+- **ledger.C10** (implied assumption) E\_build\_effort (assumption): In-house replacement is estimated at 600 engineer-hours.
   - Quote: "In-house replacement is estimated at 600 engineer-hours." (sources-operations.md, line 12)
-- **C11** (open question) E\_reliability (unknown): No representative load test has measured latency or delivery reliability for either replacement.
+- **ledger.C11** (open question) E\_reliability (unknown): No representative load test has measured latency or delivery reliability for either replacement.
   - "Sources: - sources-operations.md: Synthetic operations memo - sources-review.md: Synthetic review memo Statements by the author of the packet: - E\_reliability: No representative load test has measured latency or delivery reliability for either replacement." (the model quoted only: "E\_reliability: No representative load test has measured latency or delivery reliability for either replacement.") (context, line 11)
-- **C12** (stated value) E\_preferences (preference): The fictional team values operational simplicity but also wants portable job semantics.
+- **ledger.C12** (stated value) E\_preferences (preference): The fictional team values operational simplicity but also wants portable job semantics.
   - Quote: "E\_preferences: The fictional team values operational simplicity but also wants portable job semantics." (context, line 12)
-- **C13** (document statement) E\_burden (supplied claim): The existing system works, but its operational attention is a reported burden in this fictional memo.
+- **ledger.C13** (document statement) E\_burden (supplied claim): The existing system works, but its operational attention is a reported burden in this fictional memo.
   - Quote: "The existing system works, but its operational attention is a reported burden in this fictional memo." (sources-operations.md, line 15)
-- **C14** (implied assumption) E\_horizon (assumption): The planning horizon is 12 months; no discounting or inflation is modeled.
+- **ledger.C14** (implied assumption) E\_horizon (assumption): The planning horizon is 12 months; no discounting or inflation is modeled.
   - Quote: "The planning horizon is 12 months; no discounting or inflation is modeled." (sources-review.md, line 5)
-- **C15** (implied assumption) E\_stress (assumption): Synthetic stress multiplier, not a probability.
+- **ledger.C15** (implied assumption) E\_stress (assumption): Synthetic stress multiplier, not a probability.
   - Quote: "E\_stress: Synthetic stress multiplier, not a probability." (context, line 13)
-- **C16** (constraint) E\_deadline (constraint): No hard migration deadline is imposed in this fictional case.
+- **ledger.C16** (constraint) E\_deadline (constraint): No hard migration deadline is imposed in this fictional case.
   - Quote: "E\_deadline: No hard migration deadline is imposed in this fictional case." (context, line 14)
 
 Ambiguities:
 
 - The listed alternatives may not be the only ones.
+
+### mock\_a
+
+Question as understood: SIMULATED: the question was not interpreted.
+
+- No premises of its own.
+
+Ambiguities:
+
+- SIMULATED: no ambiguity was looked for.
+
+### mock\_b
+
+Question as understood: SIMULATED: the question was not interpreted.
+
+- No premises of its own.
+
+Ambiguities:
+
+- SIMULATED: no ambiguity was looked for.
 
 ### Calculations
 
@@ -191,8 +240,8 @@ Computed from the references.
 - **F1** cites mock\_a.S1
   - Everything underneath: mock\_a.S1 \[documented\]
 - **F2** cites mock\_a.S2, mock\_b.S2
-  - Everything underneath: C4 \[implied assumption\]; mock\_a.S2 \[inference\]; mock\_a.S1 \[documented\]; mock\_b.S2 \[speculation\]; mock\_b.S1 \[documented\]
-  - Standing challenges underneath: mock\_a.X1 against C4 (significant); mock\_b.X1 against C4 (significant); mock\_b.r1.X1 against mock\_a.S2 (significant)
+  - Everything underneath: ledger.C4 \[implied assumption\]; mock\_a.S2 \[inference\]; mock\_a.S1 \[documented\]; mock\_b.S2 \[speculation\]; mock\_b.S1 \[documented\]
+  - Standing challenges underneath: mock\_a.X1 against ledger.C4 (significant); mock\_b.X1 against ledger.C4 (significant); mock\_b.r1.X1 against mock\_a.S2 (significant)
 - **F3** cites mock\_a.S4
   - Everything underneath: mock\_a.S4 \[value judgment\]; framing
   - Standing challenges underneath: mock\_a.X2 against framing (note); mock\_b.X2 against framing (note)
@@ -208,7 +257,7 @@ Each wrote its first reading from the same request, without seeing the others. S
 - Position: SIMULATED: a scripted lean in favour of what the question proposes.
 - **S1** (quotes a supplied document) SIMULATED: a passage found in the input.
   - "\# SYNTHETIC operations memo Every number and statement in this file is invented for demonstration; no real company is described." (the model quoted only: "Every number and statement in this file is invented for demonstration; no real company is described.") (sources-operations.md, line 2)
-- **S2** (inference) SIMULATED: a scripted step from the input (for). (cites S1, C4)
+- **S2** (inference) SIMULATED: a scripted step from the input (for). (cites S1, ledger.C4)
 - **S3** (speculation) SIMULATED: a scripted guess with nothing behind it.
 - **S4** (value judgment) SIMULATED: the choice depends on priorities. (cites framing)
 
@@ -223,7 +272,7 @@ Other readings it took seriously:
 - Position: SIMULATED: a scripted lean against what the question proposes.
 - **S1** (quotes a supplied document) SIMULATED: a passage found in the input.
   - "\# SYNTHETIC operations memo Every number and statement in this file is invented for demonstration; no real company is described." (the model quoted only: "Every number and statement in this file is invented for demonstration; no real company is described.") (sources-operations.md, line 2)
-- **S2** (speculation) SIMULATED: the inference, conceded to be a guess. (cites S1, C4)
+- **S2** (speculation) SIMULATED: the inference, conceded to be a guess. (cites mock\_b.S1, ledger.C4)
 - **S3** (speculation, retracted) SIMULATED: a scripted guess with nothing behind it.
 - **S4** (value judgment) SIMULATED: the choice depends on priorities. (cites framing)
 - Before round 1, S2 (inference): SIMULATED: a scripted step from the input (against).
@@ -240,11 +289,11 @@ Other readings it took seriously:
 
 ## A4. Every challenge and reply
 
-- **mock\_a.X1** against C4 (significant, hidden assumption): SIMULATED: a scripted challenge to a premise.
+- **mock\_a.X1** against ledger.C4 (significant, hidden assumption): SIMULATED: a scripted challenge to a premise.
   - Outcome: standing; no participant can answer it; it is for you to weigh
 - **mock\_a.X2** against framing (note, scope or framing): SIMULATED: the question may leave out options.
   - Outcome: standing; no participant can answer it; it is for you to weigh
-- **mock\_b.X1** against C4 (significant, hidden assumption): SIMULATED: a scripted challenge to a premise.
+- **mock\_b.X1** against ledger.C4 (significant, hidden assumption): SIMULATED: a scripted challenge to a premise.
   - Outcome: standing; no participant can answer it; it is for you to weigh
 - **mock\_b.X2** against framing (note, scope or framing): SIMULATED: the question may leave out options.
   - Outcome: standing; no participant can answer it; it is for you to weigh
@@ -261,11 +310,19 @@ Other readings it took seriously:
   - Outcome: standing; answered, not conceded
   - Reply (defend): SIMULATED: a scripted reply (defend).
 
-## A5. Calls, and where your input went
+## A5. The audit of the synthesis
+
+Every objection ever raised, with what became of it. audit1 is about the first synthesis, audit2 about the repaired one. At most one repair is made.
+
+- None.
+
+The auditor's reason for calling it faithful: SIMULATED: a scripted audit; nothing was compared with the record.
+
+## A6. Calls, and where your input went
 
 - Your input was sent nowhere. No provider outside this machine was called.
 
-7 calls, 7 attempts, 0.0 s of model time. Tokens in, cached ones included: not reported; out: not reported. Attempts that reported no usage: 7.
+8 calls, 8 attempts, 0.0 s of model time. Tokens in, cached ones included: not reported; out: not reported. Attempts that reported no usage: 8.
 
 - 001-assessment-mock\_a: accepted, 1 attempt(s), 0.0 s, model reported: mock-for
 - 002-assessment-mock\_b: accepted, 1 attempt(s), 0.0 s, model reported: mock-against
@@ -274,19 +331,22 @@ Other readings it took seriously:
 - 005-rebuttal-mock\_a-r1: accepted, 1 attempt(s), 0.0 s, model reported: mock-for
 - 006-rebuttal-mock\_b-r1: accepted, 1 attempt(s), 0.0 s, model reported: mock-against
 - 007-synthesis-synthesizer: accepted, 1 attempt(s), 0.0 s, model reported: mock
+- 008-audit-auditor: accepted, 1 attempt(s), 0.0 s, model reported: mock-auditor
 
-## A6. Limitations
+## A7. Limitations
 
 - Labels are assigned by models. The program checked that quotes occur in the input and that references exist, not that any statement is true or follows from its quote.
 - The program cannot tell whether a statement follows from its quote, not even when the quote drops a negation. That is why the whole sentence is shown whenever a quote leaves part of it out.
-- What counts as an event, a belief or an assumption in your input was decided by the clerk, which is a model unless the ledger was supplied. A wrong classification there makes everything computed from it wrong.
+- What counts as an event, a belief or an assumption in your input was decided by the participants, which are models, unless a ledger was supplied. Where two of them quoted the same passage the weaker reading counts; a passage that all of them read too firmly, or that only one of them quoted, has no such check.
+- Agreement is reported only where a participant said so outright. Where nobody objected, nothing is reported; it does not mean that they agree.
 - Numbers are not a reason to reject a reply. The program lists numbers written in digits that it could not find in the input. It does not detect numbers written as words ("ninety percent") or in other numeral systems, does not check challenges and replies, and cannot tell whether a number that does occur is attached to the right thing.
 - Requests were isolated in this process. Shared training data, provider-side state and prompt injection remain possible; agreement between participants is not confirmation.
-- The synthesizer is a fallible model. The answer, the dissents, the disagreements and the suggestions are its own prose.
+- The synthesizer is a fallible model. The answer, the findings, the dissents and the suggestions are its own prose.
+- The auditor is another fallible model. It can miss a claim that was taken back and returns in other words, and it can object wrongly. That it raised nothing is its opinion, not proof that the synthesis is faithful.
 - Participant programs on this machine run as you, and the engine does not sandbox them. Replies of a stage are written only when all of its calls have ended, but a local program is trusted not to read other files, such as earlier runs.
 - Artifacts are access-controlled local files. They are not encrypted or signed.
 
-## A7. Audit
+## A8. Checking this record
 
 Run ID: run-SYNTHETIC-EXAMPLE
 

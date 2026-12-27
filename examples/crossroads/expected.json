@@ -1,6 +1,24 @@
 {
+  "agreements": [
+    [
+      "mock_a",
+      "mock_b.S1",
+      "current"
+    ],
+    [
+      "mock_b",
+      "mock_a.S1",
+      "current"
+    ]
+  ],
   "answer": null,
   "calculations": {},
+  "classification_conflicts": [
+    [
+      "mock_a.C1",
+      "mock_b.C1"
+    ]
+  ],
   "degraded": false,
   "findings": {
     "F1": {
@@ -16,15 +34,19 @@
       "status": "value_judgment"
     }
   },
-  "ledger_kinds": [
-    "reported_event",
-    "stated_belief",
-    "document_statement",
-    "implied_assumption"
-  ],
   "positions": {
     "mock_a": "SIMULATED: a scripted lean in favour of what the question proposes.",
     "mock_b": "SIMULATED: a scripted lean against what the question proposes."
+  },
+  "premises": {
+    "mock_a.C1": "reported_event",
+    "mock_a.C2": "stated_belief",
+    "mock_a.C3": "document_statement",
+    "mock_a.C4": "implied_assumption",
+    "mock_b.C1": "stated_belief",
+    "mock_b.C2": "stated_belief",
+    "mock_b.C3": "document_statement",
+    "mock_b.C4": "implied_assumption"
   },
   "simulated": true,
   "standing_challenges": [
@@ -35,5 +57,6 @@
     "mock_b.X2",
     "mock_b.r1.X2"
   ],
+  "synthesis_status": "audited",
   "synthetic": true
 }

@@ -20,6 +20,7 @@ LOCAL_ONLY = {
     ".venv",
     ".tribunal",
     ".claude",
+    ".DS_Store",
     ".reasoning-tribunal",
     "private",
     ".pytest_cache",
