@@ -202,8 +202,9 @@ Go through every finding, the answer (or the reason for having none), every next
 questions and the dissents, and look up what they cite. Ask in particular:
 - Does any finding, or the answer, restate IN OTHER WORDS a claim that was retracted, hedged or left
   under a standing serious challenge? withdrawn_or_hedged, standing_challenges and final_positions
-  list them. The program checks one thing only: that the whole text of a finding, the answer, a next
-  step, an open question or a change condition is not, word for word, the whole text of such a claim.
+  list them. The program checks one thing only: that the whole text of a finding, the answer, the reason
+  for having none, a next step, an open question or a change condition is not, word for word, the whole
+  text of such a claim.
   A claim that is reworded, or that is copied into a longer text, is yours to find. It is reintroduces_withdrawn_claim when the claim was taken back or hedged, and omits_dissent
   when the challenge to it goes unmentioned.
 - Does what a finding cites say what the finding says? (unsupported_by_cited, invented_content)

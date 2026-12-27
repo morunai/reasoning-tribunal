@@ -740,7 +740,7 @@ class _Inquiry:
                 "attempt": attempt,
                 **item.model_dump(mode="json", include={"target", "severity", "issue", "text"}),
             }
-            for attempt, item in validation.unrepeated(stated, accepted, lambda x: x.target)
+            for attempt, item in validation.unrepeated(stated, accepted, lambda x: (x.target,))
         ]
 
     def rebut(self, record: Record, number: int) -> Record:
