@@ -20,14 +20,17 @@ from .contracts import (
     Assessment,
     Audit,
     Case,
+    Challenge,
     Ledger,
     LedgerItem,
+    Objection,
     Reaudit,
     Rebuttal,
     Repair,
     Review,
     Statement,
     Synthesis,
+    Verdict,
 )
 from .evidence import TribunalError, canonical, structured
 from .quoting import Sources, letters, normalize, numbers, strangers, substantial
@@ -110,6 +113,8 @@ class Member:
     retracted: frozenset[str] = frozenset()
     # (statement ID or "answer", its words) for every version that was replaced or taken back.
     past: frozenset[tuple[str, str]] = frozenset()
+    # The same for every statement that was asserted in these words and then hedged.
+    hedged: frozenset[tuple[str, str]] = frozenset()
 
     @classmethod
     def of(cls, value: Assessment):
@@ -124,8 +129,14 @@ class Member:
 
     def after(self, value: Rebuttal):
         changed = {s.id for s in value.revised_statements} | set(value.retracted) | {"answer"}
+        hedged = {
+            (s.id, self.words(s.id))
+            for s in value.revised_statements
+            if self.statements[s.id].status in ASSERTED and s.status not in ASSERTED
+        }
         return replace(
             self,
+            hedged=self.hedged | hedged,
             past=self.past | {(name, words) for name in changed if (words := self.words(name))},
             statements={**self.statements, **{s.id: s for s in value.revised_statements}},
             retracted=self.retracted | set(value.retracted),
@@ -181,7 +192,7 @@ class Record:
     def __post_init__(self):
         self.results = {f"calc:{item['id']}": item for item in self.calculations}
         self._known = None
-        self._weaker = {}
+        self._weaker, self._disowned = {}, None
         self.passages = []  # (premise, source, spans) for every quote of every premise
         if self.case.ledger:
             self._add_premises(SUPPLIED, self.case.ledger.items)
@@ -203,6 +214,8 @@ class Record:
         trial = copy.copy(self)
         for name, value in changes.items():
             setattr(trial, name, value)
+        if changes.keys() - {"findings"}:
+            trial._disowned = None
         return trial
 
     def with_assessment(self, pid: str, value: Assessment):
@@ -274,6 +287,15 @@ class Record:
             return "answer", ref
         return None
 
+    def was_ever(self, ref: str) -> bool:
+        """Is, or was, this on the record? A withdrawn answer no longer resolves."""
+        pid, _, name = ref.rpartition(".")
+        return self.resolve(ref) is not None or (
+            name == "answer"
+            and pid in self.members
+            and any(past == name for past, _ in self.members[pid].past)
+        )
+
     def statement(self, ref: str) -> Statement:
         pid, name = ref.split(".")
         return self.members[pid].statements[name]
@@ -297,6 +319,9 @@ class Record:
         elif kind == "ledger":
             return self.weaker_readings(self.ledger[ref].quotes, self.level(kind, ref))
         nodes = [node for item in refs if (node := self.resolve(item, own))]
+        if kind == "finding":
+            # Repeating a claim word for word counts as citing it.
+            nodes += [node for node, _ in self.echoes(self.findings[ref].text, nodes)]
         return nodes + self.weaker_readings(quotes)
 
     def weaker_readings(self, quotes, level: str | None = None) -> list[tuple[str, str]]:
@@ -341,12 +366,18 @@ class Record:
         pid, _, name = target.rpartition(".")
         if name == "answer" and pid in self.members:
             return self.members[pid].answer is None
-        return self.is_retracted(target)
+        return self.is_retracted(target) or self.is_withdrawn(target)
+
+    def is_withdrawn(self, ref: str) -> bool:
+        """A challenge that its author took back after it was challenged itself."""
+        return ref in self.entries and any(
+            e.target == ref and e.action == "retract" for e in self.entries.values()
+        )
 
     def heirs(self, target: str) -> list[str]:
         """Where words that a participant took back live on in that participant's position."""
-        if not self.gone(target):
-            return []
+        if not self.gone(target) or target in self.entries:
+            return []  # a challenge makes no claim of its author's that could live on
         pid, _, name = target.rpartition(".")
         member = self.members[pid]
         return self._holders(pid, {words for past, words in member.past if past == name})
@@ -376,8 +407,10 @@ class Record:
         return [entry.target, *self.moved_to(entry)]
 
     def resolution(self, entry: Entry) -> str:
-        if any(e.target == entry.ref and e.action == "retract" for e in self.entries.values()):
+        if self.is_withdrawn(entry.ref):
             return "withdrawn"
+        if self.is_withdrawn(entry.target):
+            return "target withdrawn"
         if self.moved_to(entry):
             return REINSTATED
         if self.gone(entry.target):
@@ -440,6 +473,57 @@ class Record:
             for e in self.entries.values()
             if e.serious and refs.intersection(self.bears_on(e)) and self.standing(e)
         ]
+
+    # ------------------------------------------------------------ claims that come back
+
+    def echoes(self, text: str, cited=()) -> list[tuple[tuple[str, str], str]]:
+        """Statements and answers whose whole text this is, and that are no longer simply held.
+
+        [(node, "retracted" | "disputed" | "hedged")]. Case, spacing and punctuation do not
+        count; a paraphrase or a longer text that contains the claim is not recognized. A claim
+        one participant took back may be repeated from another one, or from another statement,
+        that is cited and still says it.
+        """
+        if self._disowned is None:
+            self._disowned = self._disown()
+        words = letters(text)
+        found = self._disowned.get(words, {}) if words else {}
+        held = any(
+            kind in {"statement", "answer"} and not self.gone(ref) and self._says(ref) == words
+            for kind, ref in cited
+        )
+        return [(node, how) for node, how in found.items() if not (held and how == "retracted")]
+
+    def _says(self, ref: str) -> str | None:
+        pid, _, name = ref.rpartition(".")
+        return self.members[pid].words(name)
+
+    def _disown(self) -> dict[str, dict]:
+        """Every such text, with who said it and what became of it."""
+        found = {}
+
+        def add(words, ref, how):
+            if words:
+                kind = "answer" if ref.endswith(".answer") else "statement"
+                found.setdefault(words, {})[kind, ref] = how
+
+        for pid, member in self.members.items():
+            for name, words in member.hedged:
+                add(words, f"{pid}.{name}", "hedged")
+                add(member.words(name), f"{pid}.{name}", "hedged")
+        for entry in self.entries.values():
+            if entry.serious and self.standing(entry) and entry.words is not None:
+                for ref in self.bears_on(entry):
+                    add(self._says(ref), ref, "disputed")
+                add(entry.words, entry.target, "disputed")
+        for pid, member in self.members.items():
+            for name in [*member.statements, "answer"]:
+                if self.gone(ref := f"{pid}.{name}"):
+                    add(member.words(name), ref, "retracted")
+                    for past, words in member.past:
+                        if past == name:
+                            add(words, ref, "retracted")
+        return found
 
     # ------------------------------------------------------------ agreement
 
@@ -934,6 +1018,45 @@ def check_rebuttal(record: Record, pid: str, number: int, value: Rebuttal):
     check.done()
 
 
+def _repeats(where: str, ref: str) -> str:
+    return (
+        f"{where} is word for word the text of {ref}, which was taken back; leave the claim out, or "
+        "cite somebody who still makes it"
+    )
+
+
+def _no_disowned_claims(check: _Check, value: Synthesis):
+    """A claim that was taken back or is disputed does not return as text that cites nothing."""
+    record = check.record
+    based = [(f"next step {n}", x.text, x.basis) for n, x in enumerate(value.next_steps, 1)]
+    if value.answer:
+        based.insert(0, ("answer", value.answer.text, value.answer.basis))
+    for where, text, basis in based:
+        nodes = record.closure([("finding", ref) for ref in basis])
+        shown = {
+            challenge
+            for kind, ref in nodes
+            if kind == "finding" and record.findings[ref].contested
+            for challenge in record.serious_underneath(record.closure([(kind, ref)]))
+        }
+        for (_, ref), how in record.echoes(text, nodes):
+            if how == "retracted":
+                check.fail(_repeats(where, ref))
+            elif missing := [c for c in record.under_challenge(ref) if c not in shown]:
+                check.fail(
+                    f"{where} is word for word the text of {ref}, and does not rest on a contested "
+                    f"finding that shows the standing challenge {', '.join(missing[:4])}"
+                )
+    loose = [(f"open question {n}", text) for n, text in enumerate(value.open_questions, 1)]
+    loose += [(f"change condition {n}", text) for n, text in enumerate(value.change_conditions, 1)]
+    for where, text in loose:
+        for (_, ref), how in record.echoes(text):
+            check.fail(
+                f"{where} is word for word the text of {ref}, which was {how}; say what is open "
+                "about it instead of repeating the claim"
+            )
+
+
 def check_synthesis(record: Record, value: Synthesis):
     trial = record.with_synthesis(value)
     check = _Check(trial)
@@ -952,6 +1075,11 @@ def check_synthesis(record: Record, value: Synthesis):
                 "speculation, values, bare answers or challenges); lower the status or cite what it "
                 "is about"
             )
+        echoed = trial.echoes(item.text, nodes)
+        for (_, ref), how in echoed:
+            if how == "retracted":
+                check.fail(_repeats(item.id, ref))
+        nodes = nodes + [node for node, _ in echoed]
         if not item.contested and (disputed := trial.dispute(nodes)):
             check.fail(f"{item.id} must be contested: standing challenge {', '.join(disputed[:4])}")
     known = {f.id for f in value.findings}
@@ -963,6 +1091,8 @@ def check_synthesis(record: Record, value: Synthesis):
         for ref in step.basis:
             if ref not in known:
                 check.fail(f"next step {number}: basis {_shown(ref, 0)} is not a finding")
+    check.done()
+    _no_disowned_claims(check, value)
     check.done()
 
 
@@ -979,7 +1109,11 @@ def _objections(check: _Check, synthesis: Synthesis, objections):
             kind == "step" and not 1 <= int(number) <= len(synthesis.next_steps)
         ):
             check.fail(f"{item.id}: target {item.target} is not in the synthesis")
-        check.refs(f"{item.id} evidence", item.evidence)
+        for place, ref in enumerate(item.evidence, 1):
+            if not check.record.was_ever(ref):
+                check.fail(
+                    f"{item.id} evidence: reference {_shown(ref, place)} was never on the record"
+                )
 
 
 def _answers_each(check: _Check, what: str, items, objections):
@@ -1016,6 +1150,77 @@ def check_reaudit(record: Record, repaired: Synthesis, audit: Audit, value: Reau
     check.done()
 
 
+# ---------------------------------------------------------------- what rejected replies said
+
+
+def _stated(raw: str, key: str, model, known) -> list:
+    """The well-formed entries of one list in a reply that was rejected as a whole."""
+    try:
+        data = structured(raw[raw.find("{") : raw.rfind("}") + 1], ".json")
+    except (ValueError, RecursionError):
+        return []
+    items = data.get(key) if isinstance(data, dict) else None
+    found = []
+    for item in items if isinstance(items, list) else []:
+        try:
+            if not _emails(item) - known:
+                value = model.model_validate(item)
+                canonical(value.model_dump(mode="json")).encode()
+                found.append(value)
+        except ValueError:  # its shape, or text that is not valid Unicode
+            continue
+    return found
+
+
+def stated_objections(raw: str, known, record: Record, synthesis: Synthesis) -> list[Objection]:
+    """Objections in a rejected reply that break no rule themselves."""
+
+    def valid(item) -> bool:
+        check = _Check(record)
+        _objections(check, synthesis, [item])
+        return not check.problems
+
+    return [x for x in _stated(raw, "objections", Objection, known) if valid(x)]
+
+
+def stated_challenges(raw: str, known, record: Record) -> list[Challenge]:
+    """Serious challenges in a rejected review that break no rule themselves."""
+
+    def valid(item) -> bool:
+        check = _Check(record)
+        check.challenges([item])
+        return not check.problems
+
+    return serious(x for x in _stated(raw, "challenges", Challenge, known) if valid(x))
+
+
+def standing_verdicts(raw: str, known, audit: Audit) -> dict[str, Verdict]:
+    """Serious objections that a rejected second audit said still stand."""
+    ids = {item.id for item in serious(audit.objections)}
+    return {
+        item.objection: item
+        for item in _stated(raw, "verdicts", Verdict, known)
+        if item.verdict == "stands" and item.objection in ids
+    }
+
+
+def unrepeated(attempts: list[tuple[int, list]], accepted, about) -> list[tuple[int, object]]:
+    """(attempt, item) for what a rejected attempt said and no later attempt said again.
+
+    `about` says what makes two items the same. A serious point that returns as a note is not
+    repeated: a formal correction is no reason to play it down.
+    """
+
+    def covers(item) -> set:
+        return {(about(item), item.severity != "note"), (about(item), False)}
+
+    kept, later = [], set().union(*map(covers, accepted))
+    for number, items in reversed(attempts):
+        kept = [(number, x) for x in items if (about(x), x.severity != "note") not in later] + kept
+        later = later.union(*map(covers, items))
+    return kept
+
+
 # ---------------------------------------------------------------- derived, never asked
 
 
@@ -1027,30 +1232,24 @@ def premises(record: Record) -> list[tuple[str, str, LedgerItem]]:
 def overlaps(record: Record) -> list[dict]:
     """Passages that more than one party quoted as a premise, and how each classed them.
 
-    Members of a group all cover one common stretch of the same source. Only quotes are compared:
-    similar wording is not evidence that two premises are about the same thing.
+    One group for every set of premises that all cover a common stretch of the same source, with
+    every such stretch. Only quotes are compared: similar wording is not evidence that two premises
+    are about the same thing.
     """
     shared = {}  # the premises that meet somewhere -> where they meet
     for source in record.sources.items:
-        spans = sorted(
-            {
-                (a, b, ref)
-                for ref, where, held in record.passages
-                if where is source
-                for a, b in held
-            }
-        )
-        for start in dict.fromkeys(a for a, _, _ in spans):
-            here = [(b, ref) for a, b, ref in spans if a <= start < b]
-            refs = frozenset(ref for _, ref in here)
+        spans = {
+            (a, b, ref) for ref, where, held in record.passages if where is source for a, b in held
+        }
+        for point in sorted({edge for a, b, _ in spans for edge in (a, b)}):
+            here = [(a, b, ref) for a, b, ref in spans if a <= point < b]
+            refs = frozenset(ref for _, _, ref in here)
             if len({ref.split(".")[0] for ref in refs}) > 1:
-                shared.setdefault(refs, []).append((source, (start, min(b for b, _ in here))))
+                common = max(a for a, _, _ in here), min(b for _, b, _ in here)
+                shared.setdefault(refs, {})[source, common] = None
     groups = []
     for refs, places in shared.items():
-        if any(refs < other for other in shared):
-            continue  # part of a larger group
-        ordered = [ref for ref in record.ledger if ref in refs]
-        kinds = {ref: record.ledger[ref].kind for ref in ordered}
+        kinds = {ref: record.ledger[ref].kind for ref in record.ledger if ref in refs}
         groups.append(
             {
                 "premises": [{"ref": ref, "kind": kind} for ref, kind in kinds.items()],
@@ -1175,7 +1374,10 @@ def trace(record: Record, value: Synthesis) -> dict:
 def _answer_check(record: Record, value: Synthesis) -> dict:
     """What the program can say about the answer, whether or not one was given."""
     basis = value.answer.basis if value.answer else []
-    nodes = record.closure([("finding", ref) for ref in basis])
+    nodes = [("finding", ref) for ref in basis]
+    if value.answer:
+        nodes += [node for node, _ in record.echoes(value.answer.text, record.closure(nodes))]
+    nodes = record.closure(nodes)
     levels = [(record.level(*node), node[1]) for node in nodes]
     # A finding is only as firm as its own quotes, whatever label it carries (as in trace()).
     for kind, ref in nodes:
