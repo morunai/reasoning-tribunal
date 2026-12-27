@@ -149,13 +149,21 @@ def _in_the_sources_words(synthesis, trace) -> dict:
 
 
 def _model_notes(run) -> list[dict]:
-    """Calls answered under another name than requested. Whether that is an alias is not ours to say."""
+    """Calls answered under another name than requested. Whether that is an alias is not ours to say.
+
+    A short family name inside the reported one ("fable" for "claude-fable-5-2") is the normal
+    way a CLI resolves an alias and is not noted; both names stay in the call records.
+    """
     notes = {}
     for outcome in run.outcomes:
         spec = outcome.job.spec
         for item in outcome.attempts:
-            if spec.model and item["reported_model"] not in {None, spec.model}:
-                notes[spec.id, spec.model, item["reported_model"]] = None
+            reported = item["reported_model"]
+            if not spec.model or reported in {None, spec.model}:
+                continue
+            if spec.model.casefold() in reported.casefold().split("-"):
+                continue
+            notes[spec.id, spec.model, reported] = None
     return [
         {"participant": pid, "requested": requested, "reported": reported}
         for pid, requested, reported in notes
