@@ -21,7 +21,7 @@ CASE = Case(question="Is the synthetic bridge safe?")
 
 def settings(provider="mock"):
     a, b = (ParticipantSpec(id=i, provider=provider) for i in ("a", "b"))
-    return Settings(participants=[a, b], clerk=a, synthesizer=a)
+    return Settings(participants=[a, b], synthesizer=a, auditor=a)
 
 
 def read_status(folder):

@@ -351,7 +351,7 @@ def stub(monkeypatch):
 
     registry.participants_from_names = participants_from_names
     registry.default_settings = lambda specs, **over: Settings(
-        participants=specs, clerk=specs[0], synthesizer=specs[0], **over
+        participants=specs, synthesizer=specs[0], auditor=specs[0], **over
     )
     registry.valid_names = sorted
     registry.detect = lambda: {}
@@ -542,7 +542,7 @@ def test_waiting_for_a_run_of_another_server(tmp_path, stub):
     owner = JobManager(tmp_path, frozenset({"mock"}), runner=stub.runner)
     mock = ParticipantSpec(id="a", provider="mock")
     settings = Settings(
-        participants=[mock, mock.model_copy(update={"id": "b"})], clerk=mock, synthesizer=mock
+        participants=[mock, mock.model_copy(update={"id": "b"})], synthesizer=mock, auditor=mock
     )
     run_id = owner.start(Case(question=QUESTION), settings)
     while not (tmp_path / run_id / "status.json").exists():
@@ -760,7 +760,7 @@ def test_run_description_fits_this_server(tmp_path, stub):
     )
     assert "every installed" not in only_mock
     assert "only `question` and `participants` are required on this server" in only_mock
-    for phrase in ("clerk", "synthesizer", "20,000", "600 KB", "degraded", "tribunal_status"):
+    for phrase in ("auditor", "synthesizer", "20,000", "600 KB", "degraded", "tribunal_status"):
         assert phrase in only_mock
 
     assert 'e.g. ["codex", "codex"].' in described(("codex",))

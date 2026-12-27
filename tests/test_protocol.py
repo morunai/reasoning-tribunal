@@ -90,7 +90,7 @@ def test_blind_requests_are_byte_identical_and_name_nobody(case, tmp_path):
     _, spy = go(case, tmp_path)
     first, second = [r for _, r in spy.calls if r.role == "assessment"]
     assert first == second and canonical(first.payload()) == canonical(second.payload())
-    assert set(json.loads(first.user)) == {"input", "ledger", "calculations"}
+    assert set(json.loads(first.user)) == {"input", "calculations"}
     for name in ("ada", "bo", "mock-against"):
         assert f'"{name}' not in first.user + first.system
     reviews = [r for _, r in spy.calls if r.role == "review"]
@@ -110,7 +110,7 @@ def test_nothing_is_shared_before_the_seal(case, tmp_path):
 
     folder, _ = go(case, tmp_path, hook)
     for role, sealed, barrier in seen:
-        later = role in {"review", "rebuttal", "synthesis"}
+        later = role != "assessment"
         assert barrier == later
         assert sealed == (["ada.assessment.json", "bo.assessment.json"] if later else [])
     order = [e["stage"] for e in events(folder)]
@@ -122,14 +122,14 @@ def test_review_requests_are_not_even_built_before_the_seal(case, tmp_path, monk
     original = protocol.prompts.review_request
     built = []
 
-    def spying(record, ledger):
+    def spying(record):
         [folder] = (tmp_path / "runs").iterdir()
         built.append(events(folder)[-1]["stage"])
-        return original(record, ledger)
+        return original(record)
 
     monkeypatch.setattr(protocol.prompts, "review_request", spying)
     go(case, tmp_path)
-    assert built == ["seal"]
+    assert built == ["ledger"]  # the stage that follows the seal
 
 
 @pytest.mark.parametrize("parallel", [True, False])
@@ -171,7 +171,7 @@ def test_parallel_calls_really_overlap(case, tmp_path):
 
 def test_complete_run_is_sealed_readonly_and_replayable(case, tmp_path):
     folder, spy = go(case, tmp_path)
-    assert spy.roles().count("synthesis") == 1 and spy.roles()[0] == "ledger"
+    assert spy.roles().count("synthesis") == 1 and spy.roles()[-1] == "audit"
     assert folder.stat().st_mode & 0o777 == 0o700
     for path in folder.rglob("*"):
         assert path.stat().st_mode & 0o777 == (0o700 if path.is_dir() else 0o400), path
@@ -201,7 +201,7 @@ def test_raw_input_is_frozen_byte_for_byte(tmp_path):
 
 def test_zero_rounds_goes_straight_to_synthesis(case, tmp_path):
     folder, spy = go(case, tmp_path, settings=make_settings(rounds=0))
-    assert sorted(spy.roles()) == ["assessment", "assessment", "ledger", "synthesis"]
+    assert sorted(spy.roles()) == ["assessment", "assessment", "audit", "synthesis"]
     assert verify_run(folder)["status"] == "verified"
 
 
@@ -244,7 +244,7 @@ def test_mock_handles_any_input_and_labels_everything(case_, tmp_path):
     def texts(value, key=""):
         if isinstance(value, dict):
             for name, item in value.items():
-                if name != "found":  # that is the input, not the script
+                if name not in {"found", "passages"}:  # that is the input, not the script
                     yield from texts(item, name)
         elif isinstance(value, list):
             for item in value:
@@ -252,7 +252,7 @@ def test_mock_handles_any_input_and_labels_everything(case_, tmp_path):
         elif key in {"text", "dissent", "reply", "inconclusive_reason", "topic"} and value:
             yield value
 
-    for part in ("synthesis", "challenges", "participants", "ledger"):
+    for part in ("synthesis", "challenges", "participants", "ledger", "digest", "audit"):
         assert all(t.startswith("SIMULATED") for t in texts(result[part]))
 
 
@@ -261,7 +261,8 @@ def test_agreeing_mocks_still_do_not_produce_an_answer(case, tmp_path):
     result = load_result(go(case, tmp_path, settings=settings)[0])
     assert len({p["answer"]["text"] for p in result["participants"]}) == 1
     assert result["synthesis"]["answer"] is None
-    assert result["synthesis"]["disagreements"] == []
+    # The same words from both, and still nobody is said to agree on the answer.
+    assert {a["target"] for a in result["digest"]["agreements"]} == {"a.S1", "b.S1"}
 
 
 # ---------------------------------------------------------------- verification
@@ -278,12 +279,12 @@ def test_hash_tampering_is_detected(case, tmp_path):
 @pytest.mark.parametrize(
     ("name", "old", "new"),
     [
-        ("calls/002-assessment-ada.request.json", "assessment", "assessmint"),
-        ("calls/002-assessment-ada.response.txt", '"confidence": "low"', '"confidence": "high"'),
-        ("calls/002-assessment-ada.meta.json", '"outcome": "accepted"', '"outcome": "failed"'),
+        ("calls/001-assessment-ada.request.json", "assessment", "assessmint"),
+        ("calls/001-assessment-ada.response.txt", '"confidence": "low"', '"confidence": "high"'),
+        ("calls/001-assessment-ada.meta.json", '"outcome": "accepted"', '"outcome": "failed"'),
         ("sealed/bo.assessment.json", '"low"', '"high"'),
         ("rounds/1/bo.rebuttal.json", "conceded", "defended"),
-        ("events/007.json", "seal", "sail"),
+        ("events/005.json", "seal", "sail"),
         ("trace.json", '"speculation"', '"documented"'),
         ("result.json", '"simulated": true', '"simulated": false'),
         ("report.md", "SIMULATED", "GENUINE"),
@@ -341,7 +342,7 @@ def test_invalid_reply_is_repaired_with_the_reason_and_kept(case, tmp_path):
     repair = after.pop("repair")
     assert after == before and second.system == first.system
     assert "F1: nothing it is derived from leads" in repair["validation_error"]
-    call = load_result(folder)["calls"][-1]
+    call = next(c for c in load_result(folder)["calls"] if c["role"] == "synthesis")
     assert [a["outcome"] for a in call["attempts"]] == ["rejected", "accepted"]
     raw = next((folder / "calls").glob("*-synthesis-synth_x.response.txt")).read_text()
     assert raw == repair["rejected_reply"]
@@ -372,15 +373,15 @@ def test_retryable_failures_are_retried_and_others_are_not(case, tmp_path):
     attempts = {
         c["name"]: [a["outcome"] for a in c["attempts"]] for c in load_result(folder)["calls"]
     }
-    assert attempts["002-assessment-ada"] == ["failed", "accepted"]
-    assert attempts["003-assessment-bo"] == ["rejected", "accepted"]
+    assert attempts["001-assessment-ada"] == ["failed", "accepted"]
+    assert attempts["002-assessment-bo"] == ["rejected", "accepted"]
     assert verify_run(folder)["status"] == "verified"
 
     def refuse(spec, request, nth):
         raise ProviderError("auth", "Not signed in")
 
     _, spy = fails(case, tmp_path / "2", "Not signed in", refuse)
-    assert len(spy.calls) == 1
+    assert len(spy.calls) == 2  # one for each participant, and no second try
 
 
 # ---------------------------------------------------------------- failure policy
@@ -441,13 +442,14 @@ def test_lost_review_or_rebuttal_leaves_challenges_standing(case, tmp_path, role
     assert verify_run(folder)["status"] == "verified"
 
 
-@pytest.mark.parametrize("role", ["ledger", "synthesis"])
+@pytest.mark.parametrize("role", ["assessment", "synthesis"])
 def test_unexpected_provider_errors_are_sanitized(case, tmp_path, role):
     def hook(spec, request, nth):
         if request.role == role:
             raise RuntimeError("SECRET-VALUE")
 
-    folder, _ = fails(case, tmp_path, f"{role} stage failed.*RuntimeError", hook)
+    match = "Only 0 of 2 first.*" if role == "assessment" else "synthesis stage failed.*"
+    folder, _ = fails(case, tmp_path, match + "RuntimeError", hook)
     for path in folder.rglob("*"):
         assert path.is_dir() or "SECRET-VALUE" not in path.read_text()
 
@@ -455,15 +457,15 @@ def test_unexpected_provider_errors_are_sanitized(case, tmp_path, role):
 @pytest.mark.parametrize("error", [SystemExit, KeyboardInterrupt, GeneratorExit])
 def test_exit_exceptions_from_a_provider_are_failed_calls(case, tmp_path, error):
     def hook(spec, request, nth):
-        if request.role == "ledger":
+        if request.role == "assessment":
             raise error("SECRET-VALUE")
 
-    folder, _ = fails(case, tmp_path, f"ledger stage failed.*{error.__name__}", hook)
+    folder, _ = fails(case, tmp_path, f"Only 0 of 2 first.*{error.__name__}", hook)
     assert all(p.is_dir() or "SECRET-VALUE" not in p.read_text() for p in folder.rglob("*"))
 
 
 def test_internal_errors_do_not_carry_their_text_out(case, tmp_path, monkeypatch):
-    def broken(record, ledger):
+    def broken(record):
         raise RuntimeError("SECRET-VALUE")
 
     monkeypatch.setattr(protocol.prompts, "synthesis_request", broken)
@@ -534,7 +536,7 @@ def test_deadlines_are_passed_down_and_enforced(case, tmp_path):
         run_inquiry(case, settings, tmp_path / "runs", providers=Timed())
     [folder] = (tmp_path / "runs").iterdir()
     assert load(folder, "manifest.json")["failure"]["kind"] == "deadline"
-    assert len(seen) == 3 and all(left <= 1 for _, left in seen)
+    assert len(seen) == 2 and all(left <= 1 for _, left in seen)
 
     seen.clear()
     settings = make_settings(call_timeout_seconds=1, transport_retries=0)
@@ -544,7 +546,7 @@ def test_deadlines_are_passed_down_and_enforced(case, tmp_path):
 
 
 def test_interrupt_leaves_a_sealed_failed_run(case, tmp_path, monkeypatch):
-    def interrupted(record, ledger):
+    def interrupted(record):
         raise KeyboardInterrupt
 
     monkeypatch.setattr(protocol.prompts, "synthesis_request", interrupted)
@@ -680,7 +682,7 @@ def test_status_is_readable_throughout(case, tmp_path):
         seen.append((request.role, status["status"], status["stage"]))
 
     folder, _ = go(case, tmp_path, hook, run_id=run_id)
-    assert seen[0] == ("ledger", "running", "ledger")
+    assert seen[0] == ("assessment", "running", "assess")
     assert ("synthesis", "running", "synthesis") in seen
     final = read_status(folder)
     assert final["status"] == "complete" and final["failures"] == []
@@ -697,8 +699,8 @@ def test_status_tolerates_half_written_folders(tmp_path):
     (folder / "events").mkdir()
     for name in ("run.json", "manifest.json", "settings.json", "events/001.json"):
         (folder / name).write_text('{"half": ')
-    (folder / "calls/001-ledger-clerk.request.json").write_text("{")
-    (folder / "calls/001-ledger-clerk.meta.json").write_text("{")
+    (folder / "calls/001-assessment-ada.request.json").write_text("{")
+    (folder / "calls/001-assessment-ada.meta.json").write_text("{")
     status = read_status(folder)
     assert status["status"] == "running" and status["calls"][0]["state"] == "running"
     with pytest.raises(TribunalError, match="not finished"):
@@ -716,7 +718,7 @@ def test_calls_usage_models_and_egress_are_recorded(case, tmp_path):
 
     settings = make_settings(
         participants=[mock_spec("ada", None, "claude_cli"), mock_spec("bo", "g", "codex_cli")],
-        clerk=mock_spec("clerk_x", None, "codex_cli"),
+        auditor=mock_spec("audit_x", None, "codex_cli"),
         synthesizer=mock_spec("synth_x", None, "claude_cli"),
     )
     folder = run_inquiry(case, settings, tmp_path / "runs", providers=Remote())
@@ -727,7 +729,7 @@ def test_calls_usage_models_and_egress_are_recorded(case, tmp_path):
     assert result["totals"]["call_seconds"] == 1.25 * calls
     assert [(e["provider"], e["participants"]) for e in result["data_egress"]] == [
         ("claude_cli", ["ada", "synth_x"]),
-        ("codex_cli", ["bo", "clerk_x"]),
+        ("codex_cli", ["audit_x", "bo"]),
     ]
     assert result["calls"][0]["reported_model"] == "claude-x-20260101"
     assert "SIMULATED OFFLINE OUTPUT" not in (folder / "report.md").read_text()
@@ -791,7 +793,7 @@ def test_cached_tokens_count_as_input(case, tmp_path):
         people = [mock_spec("ada", "m", provider), mock_spec("bo", "n", provider)]
         settings = make_settings(
             participants=people,
-            clerk=mock_spec("clerk_x", "m", provider),
+            auditor=mock_spec("audit_x", "m", provider),
             synthesizer=mock_spec("synth_x", "o", provider),
             rounds=0,
         )
@@ -938,7 +940,7 @@ def test_a_participant_cannot_find_a_peers_reply_on_disk(case, tmp_path, paralle
     assert b"SIMULATED" not in files["progress.json"]
     assert not any(b"scripted step from the input" in data for data in files.values())
     states = {c["participant"]: c["state"] for c in status["calls"]}
-    assert states == {"clerk_x": "accepted", "ada": "accepted", "bo": "running"}
+    assert states == {"ada": "accepted", "bo": "running"}
     assert status["stage"] == "assess"
     assert not any("review" in name for name in seen["review"][0] if name != "progress.json")
     assert not (folder / "progress.json").exists()
@@ -954,7 +956,7 @@ def test_blind_replies_reach_the_disk_together_with_the_seal(case, tmp_path, mon
 
     monkeypatch.setattr(protocol._Live, "release", spying)
     go(case, tmp_path)
-    [blind] = [held for held in released if "calls/002-assessment-ada.response.txt" in held]
+    [blind] = [held for held in released if "calls/001-assessment-ada.response.txt" in held]
     assert "sealed/ada.assessment.json" in blind and "sealed/bo.assessment.json" in blind
     assert any(
         json.loads(d)["stage"] == "seal" for n, d in blind.items() if n.startswith("events/")
@@ -968,7 +970,7 @@ def test_a_stage_that_is_cut_short_still_leaves_its_calls(case, tmp_path):
 
     folder, _ = fails(case, tmp_path, "Only 1 of 2", hook)
     names = everything(folder)
-    assert "calls/002-assessment-ada.response.txt" in names and "progress.json" not in names
+    assert "calls/001-assessment-ada.response.txt" in names and "progress.json" not in names
 
 
 # ---------------------------------------------------------------- C3: audit metadata
@@ -1040,7 +1042,7 @@ def test_a_completed_run_cannot_be_passed_off_as_a_failed_one(case, tmp_path):
 def test_a_failed_runs_partial_record_must_replay(case, tmp_path, monkeypatch, name, kind):
     if kind == "interrupted":
 
-        def broken(record, ledger):
+        def broken(record):
             raise RuntimeError
 
         monkeypatch.setattr(protocol.prompts, "synthesis_request", broken)
@@ -1112,7 +1114,7 @@ def test_an_oversized_later_stage_says_what_was_already_sent(case, tmp_path):
     probe = Remote()
     settings = make_settings(
         participants=[mock_spec("ada", None, "claude_cli"), mock_spec("bo", None, "codex_cli")],
-        clerk=mock_spec("clerk_x", None, "codex_cli"),
+        auditor=mock_spec("audit_x", None, "codex_cli"),
         synthesizer=mock_spec("synth_x", None, "claude_cli"),
     )
     run_inquiry(case, settings, tmp_path / "probe", providers=probe)
@@ -1154,7 +1156,7 @@ def test_a_duplicate_key_in_the_run_file_is_rejected(case, tmp_path):
 )
 def test_calls_must_fit_into_their_run(case, tmp_path, key, value):
     folder, _ = go(case, tmp_path)
-    name = "calls/002-assessment-ada.meta.json"
+    name = "calls/001-assessment-ada.meta.json"
     tamper(folder, name, (canonical({**load(folder, name), key: value}) + "\n").encode())
     with pytest.raises(TribunalError, match="within the run|cannot be replayed"):
         verify_run(folder)
@@ -1171,7 +1173,7 @@ def test_a_provider_cannot_claim_an_absurd_duration(case, tmp_path):
 
 
 def test_a_failed_run_cannot_gain_a_reply_nobody_planned(case, tmp_path, monkeypatch):
-    def broken(record, ledger):
+    def broken(record):
         raise RuntimeError
 
     monkeypatch.setattr(protocol.prompts, "synthesis_request", broken)
@@ -1213,7 +1215,7 @@ def test_differing_model_names_are_recorded_not_judged(case, tmp_path):
                 "ada": "sonnet-4-20990101",
                 "synth_x": "sonnet-4-20990102",
                 "bo": "opus",
-                "clerk_x": "claude-opus-4-20990103",  # the alias resolved: not worth a note
+                "audit_x": "claude-opus-4-20990103",  # the alias resolved: not worth a note
             }.get(spec.id)
             return Completion(done.text, name, None, 0.1)
 
@@ -1222,7 +1224,7 @@ def test_differing_model_names_are_recorded_not_judged(case, tmp_path):
             mock_spec("ada", "opus", "claude_cli"),
             mock_spec("bo", "opus", "claude_cli"),
         ],
-        clerk=mock_spec("clerk_x", "opus", "claude_cli"),
+        auditor=mock_spec("audit_x", "opus", "claude_cli"),
         synthesizer=mock_spec("synth_x", "opus", "claude_cli"),
     )
     folder = run_inquiry(case, settings, tmp_path / "runs", providers=Named())
@@ -1234,6 +1236,6 @@ def test_differing_model_names_are_recorded_not_judged(case, tmp_path):
     shared = {
         (s["role"], s["participant"]): s["same_reported_model"] for s in result["shared_roles"]
     }
-    assert shared["synthesizer", "ada"] is False and shared["clerk", "ada"] is False
+    assert shared["synthesizer", "ada"] is False and shared["auditor", "ada"] is False
     head = (folder / "report.md").read_text().split("## Question")[0]
     assert "ada requested opus, reported sonnet-4-20990101" in head

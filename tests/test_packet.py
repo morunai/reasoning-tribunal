@@ -99,16 +99,24 @@ def test_a_packet_that_does_not_fit_fails_clearly(example, data):
         load_case(example)
 
 
-def test_packet_runs_and_replays_without_a_clerk(example, tmp_path):
+def test_a_packets_own_ledger_is_used_as_it_is(example, tmp_path):
     folder = run_inquiry(
         load_case(example),
         make_settings(),
         tmp_path / "runs",
         providers=lambda spec: MockProvider(),
     )
-    assert not list((folder / "calls").glob("*-ledger-*"))
     result = json.loads((folder / "result.json").read_text())
     assert result["ledger"]["source"] == "caller"
+    assert {item["ref"] for item in result["ledger"]["items"]} == {
+        f"ledger.C{n}" for n in range(1, 17)
+    }
+    request = json.loads((folder / "calls/001-assessment-ada.request.json").read_text())
+    given = json.loads(request["user"])["ledger"]["items"]
+    assert [item["ref"] for item in given] == [f"ledger.C{n}" for n in range(1, 17)]
+    # Premises are optional here, and required when nobody classified the evidence.
+    sealed = json.loads((folder / "sealed/ada.assessment.json").read_text())
+    assert sealed["assessment"]["premises"] == []
     assert result["synthesis"]["answer"] is None
     # The run is frozen: changing the packet afterwards changes nothing.
     (example / "sources/operations.md").write_text("changed after the run")

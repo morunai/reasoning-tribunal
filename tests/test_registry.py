@@ -153,8 +153,8 @@ def test_valid_names():
 
 def test_default_settings_records_configured_models():
     bare = [ParticipantSpec(id=i, provider="codex_cli", effort="low") for i in ("a", "b")]
-    settings = default_settings(bare, clerk=ParticipantSpec(id="c", provider="codex_cli"))
-    specs = [*settings.participants, settings.clerk, settings.synthesizer]
+    settings = default_settings(bare, auditor=ParticipantSpec(id="c", provider="codex_cli"))
+    specs = [*settings.participants, settings.synthesizer, settings.auditor]
     assert {s.model for s in specs} == {"configured-model"}
     assert settings.participants[0].effort == "low"
 
@@ -170,7 +170,7 @@ def test_default_settings():
     participants = participants_from_names(["claude:opus", "codex"], ALL)
     settings = default_settings(participants, rounds=2)
     assert (settings.synthesizer.provider, settings.synthesizer.model) == ("claude_cli", "opus")
-    assert (settings.clerk.provider, settings.clerk.model) == ("codex_cli", "configured-model")
+    assert (settings.auditor.provider, settings.auditor.model) == ("codex_cli", "configured-model")
     assert settings.rounds == 2
     with pytest.raises(TribunalError):
         default_settings(participants[:1])

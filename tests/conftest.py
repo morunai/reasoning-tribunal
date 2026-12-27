@@ -50,8 +50,8 @@ def mock_spec(pid, model="mock-for", provider="mock"):
 def make_settings(**changes):
     values = {
         "participants": [mock_spec("ada", "mock-for"), mock_spec("bo", "mock-against")],
-        "clerk": mock_spec("clerk_x", "mock"),
         "synthesizer": mock_spec("synth_x", "mock"),
+        "auditor": mock_spec("audit_x", "mock-auditor"),
     }
     return Settings(**{**values, **changes})
 

@@ -33,12 +33,12 @@ def section(report, title):
 
 def test_the_part_to_read_comes_first_and_is_short(result):
     report = render(result)
-    titles = ["Question", "Answer", "Findings", "Disagreements", "Standing challenges"]
-    titles += ["What each participant changed", "Open questions", "What would change this"]
-    titles += ["Possible next steps", "A1.", "A2.", "A3.", "A4.", "A5.", "A6.", "A7."]
+    titles = ["Question", "What the participants hold", "Answer", "Findings"]
+    titles += ["Standing challenges", "Open questions", "What would change this"]
+    titles += ["Possible next steps", "A1.", "A2.", "A3.", "A4.", "A5.", "A6.", "A7.", "A8."]
     places = [report.index(f"\n## {title}") for title in titles]
     assert places == sorted(places)
-    assert places[8] < report.index("\n# Appendix") < places[9]
+    assert places[7] < report.index("\n# Appendix") < places[8]
 
 
 def test_answer_is_paragraphs_with_a_caveat_and_computed_lines(result):
@@ -65,7 +65,6 @@ def test_labels_say_quoted_never_said(result):
 def test_every_free_text_section_has_its_caveat(result):
     report = render(result)
     for title in (
-        "Disagreements",
         "Open questions",
         "What would change this",
         "Possible next steps",
@@ -74,17 +73,19 @@ def test_every_free_text_section_has_its_caveat(result):
     assert "in the synthesizer's words" in section(report, "Findings")
 
 
-def test_clerk_output_is_shown_and_blamed_on_the_clerk(result):
-    report = render(result)
-    ledger = section(report, "A1.")
+def test_every_reading_of_the_input_is_shown_under_its_readers_name(result):
+    ledger = section(render(result), "A1.")
+    assert ledger.index("### ada") < ledger.index("### bo")
     for item in result["ledger"]["items"]:
+        assert f"- **{text(item['ref'])}** ({item['kind'].replace('_', ' ')})" in ledger
         for quote in item["quotes"]:
             assert f'Quote: "{text(quote["quote"])}"' in ledger
     traced = result["trace"]["findings"]["F2"]
-    traced.update(floor="user_reported", floor_source="C1")
-    assert "what the clerk classed as your report (C1)" in render(result)
-    result["ledger"]["source"] = "caller"
-    assert "what the supplied ledger classed as your report (C1)" in render(result)
+    traced.update(floor="user_reported", floor_source="ada.C1")
+    assert "what ada classed as your report (ada.C1)" in render(result)
+    result["ledger"]["items"][0].update(ref="ledger.C1", author="ledger")
+    traced.update(floor_source="ledger.C1")
+    assert "what the supplied ledger classed as your report (ledger.C1)" in render(result)
 
 
 def test_the_cut_part_of_a_sentence_is_shown(tmp_path):
@@ -169,7 +170,9 @@ def test_every_role_is_told_the_either_or_rules():
     assert "and then dissent is null" in DIRECTIONS["synthesis"]
     assert "change_conditions: at least one" in DIRECTIONS["synthesis"]
     assert "moves the statement from asserted to hedged" in DIRECTIONS["rebuttal"]
-    assert "in that quote" in DIRECTIONS["ledger"]
+    assert "are in that quote" in DIRECTIONS["assessment"].replace("\n   ", " ")
+    assert "faithful_reason is null" in DIRECTIONS["audit"]
+    assert DIRECTIONS["synthesis"] in DIRECTIONS["repair"]
     assert json.dumps(DIRECTIONS)
 
 
@@ -191,7 +194,8 @@ def test_invented_statistics_are_exposed_under_the_answer(case, tmp_path):
     report = (folder / "report.md").read_text()
     line = "Numbers that do not occur in the input (computed): **87%, 18**"
     lines = [x for x in section(report, "Answer").splitlines() if x]
-    assert lines[1] == "> Leave: 87% separate within 18 months." and lines[2] == line
+    assert lines[1] == "> Leave: 87% separate within 18 months."
+    assert lines[2].startswith("Audit of this synthesis") and lines[3] == line
     finding = report[report.index("**F2**") : report.index("**F3**")]
     assert f"- {line}" in finding
     assert "numbers occur in the input" not in report
@@ -253,8 +257,8 @@ def test_a_moved_claim_shows_its_challenge(case, tmp_path):
         return None
 
     folder = run_inquiry(case, make_settings(), tmp_path, providers=Spy(hook))
-    standing = section((folder / "report.md").read_text(), "Standing challenges")
-    assert "- **ada.r1.X1** against bo.S2, now bo.S4 (significant" in standing
+    standing = section((folder / "report.md").read_text(), "What the participants hold")
+    assert "- **ada.r1.X1**, ada against bo.S2, now bo.S4 (significant" in standing
     assert "the claim is back on the record" in standing
 
 
@@ -278,14 +282,16 @@ def test_the_answer_block_shows_what_the_answer_leaves_out(case, tmp_path):
         ]
     )
     folder = run_inquiry(case, settings, tmp_path, providers=Spy(hook))
-    answer = section((folder / "report.md").read_text(), "Answer")
+    report = (folder / "report.md").read_text()
+    answer, held = section(report, "Answer"), section(report, "What the participants hold")
     everywhere = load_result(folder)["trace"]["answer"]["serious_challenges_in_record"]
     assert "Standing serious challenges anywhere underneath: 0" in answer
     assert everywhere
     assert f"Standing serious challenges in the whole record: {len(everywhere)} (" in answer
-    assert "- ada: SIMULATED: a scripted lean in favour" in answer
-    assert "- bo: SIMULATED: a scripted lean against" in answer
-    assert "- cy: no answer" in answer
+    first = "low confidence, stated with the first reading"
+    assert f"- **ada** (unchanged throughout; {first}): SIMULATED: a scripted lean in fav" in held
+    assert f"- **bo** (unchanged throughout; {first}): SIMULATED: a scripted lean against" in held
+    assert f"- **cy** (unchanged throughout; {first}): no answer. SIMULATED: this script" in held
     assert (
         "In everything it rests on (computed): quotes that leave out part of a sentence: 0"
         in answer
@@ -295,7 +301,7 @@ def test_the_answer_block_shows_what_the_answer_leaves_out(case, tmp_path):
 def test_the_program_says_what_it_cannot_tell(result):
     report = render(result)
     assert "cannot tell whether a statement follows from its quote" in section(report, "Answer")
-    limits = section(report, "A6.")
+    limits = section(report, "A7.")
     assert "not even when the quote drops a negation" in limits
     assert "does not sandbox them" in limits
 
@@ -327,7 +333,7 @@ def test_same_model_is_only_claimed_when_reported(result, requested, asked, repo
 
 def test_a_differing_reported_model_is_shown_with_the_requested_one(result):
     result["calls"][0].update(requested_model="opus", reported_model="other-1")
-    assert "model requested: opus; model reported: other-1" in section(render(result), "A5.")
+    assert "model requested: opus; model reported: other-1" in section(render(result), "A6.")
 
 
 def test_the_report_never_prints_the_models_quote_as_the_source(tmp_path):
