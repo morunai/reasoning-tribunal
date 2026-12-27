@@ -182,16 +182,50 @@ def test_every_member_of_a_group_shares_one_passage(case):
     assert groups == [(["ada.C1", "bo.C1"], False), (["bo.C1", "cy.C1"], True)]
 
 
-def test_part_of_a_group_is_not_listed_as_a_group_of_its_own(case):
+def test_a_smaller_group_inside_a_larger_one_keeps_its_own_passage(case):
     record = read(
         case,
         ada=[premise("C1", "reported_event", "Teodric left rehearsal")],
         bo=[premise("C1", "reported_event", WHOLE)],
         cy=[premise("C1", "stated_belief", "left rehearsal early")],
     )
-    [group] = v.overlaps(record)
-    assert [p["ref"] for p in group["premises"]] == ["ada.C1", "bo.C1", "cy.C1"]
-    assert group["passages"][0]["text"] == "left rehearsal"
+    groups = {tuple(p["ref"] for p in g["premises"]): g for g in v.overlaps(record)}
+    assert groups["ada.C1", "bo.C1", "cy.C1"]["passages"][0]["text"] == "left rehearsal"
+    assert groups["ada.C1", "bo.C1"]["passages"][0]["text"] == "Teodric left rehearsal"
+    # Seen only from its end: bo and cy go on together after ada stops.
+    assert groups["bo.C1", "cy.C1"]["passages"][0]["text"] == "left rehearsal early"
+
+
+def test_no_conflicting_passage_is_hidden(case, tmp_path):
+    belief, schedule = "He obviously can’t stand me.", "I am unhappy with the current schedule."
+    readings = {
+        "ada": [premise("C1", "reported_event", WHOLE, schedule, belief)],
+        "bo": [
+            premise("C1", "stated_belief", WHOLE, schedule, belief),
+            premise("C2", "stated_value", belief),
+        ],
+    }
+
+    def hook(spec, request, nth):
+        def reread(value):
+            value.update(premises=readings[spec.id], challenges=[])
+            value["statements"][1]["basis"] = ["S1"]
+
+        return reread if request.role == "assessment" else None
+
+    folder, spy = go(case, tmp_path, hook, make_settings(rounds=0))
+    conflicts = load(folder, "ledger.json")["overlaps"]
+    assert [[p["ref"] for p in g["premises"]] for g in conflicts] == [
+        ["ada.C1", "bo.C1"],
+        ["ada.C1", "bo.C1", "bo.C2"],
+    ]
+    assert [p["text"] for p in conflicts[0]["passages"]] == [WHOLE, schedule]
+    assert load_result(folder)["digest"]["classification_conflicts"] == conflicts
+    shown = next(json.loads(r.user) for _, r in spy.calls if r.role == "synthesis")
+    assert shown["read_differently"] == conflicts
+    report = (folder / "report.md").read_text()
+    line = f'- "{WHOLE}" (context, line 1); "{schedule}" (context, line 4)\n'
+    assert report.count(line) == 2 and report.count(f'- "{belief}" (context, line 3)\n') == 2
 
 
 def test_a_reader_does_not_conflict_with_itself(case):

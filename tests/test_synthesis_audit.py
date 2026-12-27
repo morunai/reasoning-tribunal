@@ -11,7 +11,7 @@ from reasoning_tribunal.evidence import TribunalError, canonical
 from reasoning_tribunal.jobs import JobManager
 from reasoning_tribunal.mcp_server import inspect_run, notice, summary
 from reasoning_tribunal.protocol import load_result, read_status, validate_case, verify_run
-from reasoning_tribunal.result import audit_outcome
+from reasoning_tribunal.result import Heard, audit_outcome
 
 from .conftest import make_settings, mock_spec, tamper
 from .test_protocol import ProviderError, fails, go, load, three
@@ -80,7 +80,7 @@ def digest_of(record, case):  # noqa: F811
     from reasoning_tribunal.result import record_digest
 
     people = [mock_spec("ada"), mock_spec("bo")]
-    run = SimpleNamespace(settings=make_settings(participants=people), changes=[])
+    run = SimpleNamespace(settings=make_settings(participants=people), changes=[], unrepeated=[])
     return record_digest(run, record, v.canonical_ledger(record))
 
 
@@ -350,8 +350,7 @@ def test_minor_points_are_kept_without_a_repair(case, tmp_path):
     [kept] = result["audit"]["objections"]
     assert result["synthesis_status"] == "audited" and kept["outcome"] == "noted"
     report = (folder / "report.md").read_text()
-    assert "1 other objection(s), minor or resolved" in section(report, "Answer")
-    assert kept["text"] in section(report, "A5.")
+    assert kept["text"] in section(report, "Answer") and kept["text"] in section(report, "A5.")
 
 
 def test_one_repair_and_one_more_audit_can_settle_it(case, tmp_path):
@@ -427,7 +426,7 @@ def test_a_lost_audit_leaves_an_unaudited_degraded_run(case, tmp_path):
     result = load_result(folder)
     assert result["synthesis_status"] == "unaudited" and result["degraded"]
     report = (folder / "report.md").read_text()
-    assert "**Not audited: a call of the auditor was lost.**" in section(report, "Answer")
+    assert "**Not audited: no usable reply of the auditor covers" in section(report, "Answer")
     assert "the synthesis was not audited" in report[: report.index("## Question")]
     checked = verify_run(folder)
     assert checked["status"] == "verified" and checked["degraded"]
@@ -457,10 +456,10 @@ def test_no_objection_is_ever_dropped():
         }
     )
     kept = {
-        "lost": audit_outcome(None),
-        "once": audit_outcome(first),
-        "half": audit_outcome(first, original, fixed),
-        "full": audit_outcome(first, original, fixed, second),
+        "lost": audit_outcome(original, Heard()),
+        "once": audit_outcome(original, Heard(first)),
+        "half": audit_outcome(original, Heard(first), fixed, Heard()),
+        "full": audit_outcome(original, Heard(first), fixed, Heard(second)),
     }
     assert {name: [x["id"] for x in out["objections"]] for name, out in kept.items()} == {
         "lost": [],
@@ -470,9 +469,9 @@ def test_no_objection_is_ever_dropped():
     }
     assert {name: (out["status"], out["standing"]) for name, out in kept.items()} == {
         "lost": ("unaudited", []),
-        "once": ("contested", ["audit1.O2"]),
-        "half": ("unaudited", ["audit1.O2"]),
-        "full": ("contested", ["audit2.O2"]),
+        "once": ("contested", ["audit1.O1", "audit1.O2"]),
+        "half": ("unaudited", ["audit1.O1", "audit1.O2"]),
+        "full": ("contested", ["audit1.O1", "audit2.O2", "audit2.O3"]),
     }
     with pytest.raises(TribunalError):
         v.parse_reply(json.dumps({"objections": []}), Review)
@@ -564,7 +563,7 @@ def test_a_host_is_told_to_present_the_objections_with_the_answer(case, tmp_path
     status = inspect_run(JobManager(folder.parent, frozenset({"mock"})), folder.name)
     found = status["summary"]
     assert found["synthesis_status"] == "contested" and found["answer_contested"] is True
-    assert found["standing_objections"] == {"critical": 1, "significant": 1}
+    assert found["standing_objections"] == {"critical": 1, "significant": 1, "note": 0}
     assert status["next"].startswith("CONTESTED SYNTHESIS.")
     assert "1 critical, 1 significant. Present them together with the answer." in status["next"]
     assert "tribunal_result" in status["next"]
@@ -581,7 +580,7 @@ def test_an_unaudited_result_says_so_and_a_clean_one_does_not(case, tmp_path):
     folder, _ = go(case, tmp_path / "2")
     status = inspect_run(JobManager(folder.parent, frozenset()), folder.name)
     assert status["next"].startswith("Call tribunal_result")
-    assert status["summary"]["standing_objections"] == {"critical": 0, "significant": 0}
+    assert status["summary"]["standing_objections"] == {"critical": 0, "significant": 0, "note": 0}
     # An older or partial record says nothing, and that is not a clean audit.
     assert summary({})["synthesis_status"] is summary({})["standing_objections"] is None
 
