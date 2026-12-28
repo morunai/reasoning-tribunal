@@ -1,0 +1,133 @@
+/*
+ * Every colour, font and duration of the app. Nothing else in src/ may name a colour.
+ *
+ * Structure uses one hue, --primary. The --ep-* and --rel-* colours carry meaning only and always stand next to a glyph
+ * or a word. --flag (amber) means "standing" or "contested" and nothing else. tests/unit/contrast.test.ts computes the
+ * contrast of every pair of text and surface in both themes.
+ */
+:root {
+  color-scheme: light;
+
+  /* Surfaces, from back to front */
+  --background: #f6f9fb;
+  --panel: #edf2f6;
+  --popover: #ffffff;
+  --muted: #e3eaf0;
+  --accent: #d6ecf3;
+
+  /* Text */
+  --foreground: #0e1a25;
+  --muted-foreground: #475a6b;
+  --accent-foreground: #0b4b60;
+  --primary-foreground: #ffffff;
+
+  /* Lines and structure */
+  --primary: #00647f;
+  --border: #ccd7e0;
+  --border-strong: #7a90a2;
+  --grid-line: #dfe7ed;
+
+  /* What a claim rests on (epistemic class) */
+  --ep-direct_evidence: #0a6a4a;
+  --ep-self_report: #1b5aa8;
+  --ep-inference: #3d4f5e;
+  --ep-hypothesis: #6a46b0;
+  --ep-normative: #97316c;
+  --ep-unresolved: #5b636b;
+
+  /* Recorded links */
+  --rel-cites: #00647f;
+  --rel-challenges: #a83a1f;
+  --rel-objects: #97316c;
+  --rel-revises: #0a6a4a;
+
+  /* Layers. The line style differs too: solid, dashed, double. */
+  --origin-experiment: var(--primary);
+  --origin-post_hoc_analysis: var(--ep-hypothesis);
+  --origin-decision_recommendation: var(--ep-normative);
+
+  --flag: #855200;
+  --critical: #a5281b;
+  --mark: #f7e3a3;
+  --chart: #2b85a0;
+
+  /* Same in both themes */
+  --radius: 2px;
+  --chamfer: 10px;
+  --dur-state: 120ms;
+  --dur-reveal: 220ms;
+  --ease-reveal: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@media print {
+  :root {
+    --background: #ffffff;
+    --panel: #ffffff;
+    --foreground: #000000;
+  }
+}
+
+/* Paper is always light, so the dark values stop at the printer. */
+@media not print {
+  .dark {
+    color-scheme: dark;
+
+    --background: #0a1119;
+    --panel: #0e1823;
+    --popover: #111d2a;
+    --muted: #182735;
+    --accent: #0f3341;
+
+    --foreground: #dde8f0;
+    --muted-foreground: #93a8ba;
+    --accent-foreground: #a9e6f7;
+    --primary-foreground: #04202a;
+
+    --primary: #5ccfee;
+    --border: #1f3142;
+    --border-strong: #4a677f;
+    --grid-line: #14222f;
+
+    --ep-direct_evidence: #6fdcae;
+    --ep-self_report: #8fbcff;
+    --ep-inference: #bccbd8;
+    --ep-hypothesis: #c4adff;
+    --ep-normative: #f0a3cd;
+    --ep-unresolved: #a4b1bd;
+
+    --rel-cites: #5ccfee;
+    --rel-challenges: #ff9d85;
+    --rel-objects: #f0a3cd;
+    --rel-revises: #6fdcae;
+
+    --flag: #f2b84b;
+    --critical: #ff9a8f;
+    --mark: #57461a;
+    --chart: #3da5c4;
+  }
+}
+
+@theme inline {
+  --font-sans: "Manrope Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-panel: var(--panel);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--foreground);
+  --color-card: var(--background);
+  --color-card-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-input: var(--border-strong);
+  --color-ring: var(--primary);
+  --color-flag: var(--flag);
+  --color-critical: var(--critical);
+  --color-mark: var(--mark);
+}

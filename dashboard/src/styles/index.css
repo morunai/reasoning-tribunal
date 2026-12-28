@@ -1,0 +1,258 @@
+@import "tailwindcss";
+@import "@fontsource-variable/manrope/wght.css";
+@import "@fontsource-variable/jetbrains-mono/wght.css";
+@import "./tokens.css";
+@import "./knowns.css";
+@import "./report.css";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+  html {
+    font-size: 16px;
+  }
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.55;
+    -webkit-text-size-adjust: 100%;
+  }
+  button,
+  [role="button"],
+  summary {
+    cursor: pointer;
+  }
+  ::selection {
+    background: var(--accent);
+    color: var(--accent-foreground);
+  }
+  :focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+  main:focus-visible {
+    outline: none;
+  }
+}
+
+@layer components {
+  /* Labels of the console: identifiers, headings of columns, stamps. */
+  .label {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 1.45;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+  }
+  .measure {
+    max-width: 68ch;
+  }
+  .num {
+    /* Also in header cells, which utilities align to the left. */
+    text-align: right !important;
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  /* One cut corner. Browsers without corner-shape show a square one. */
+  .chamfer {
+    border-radius: 0;
+  }
+  @supports (corner-shape: bevel) {
+    .chamfer {
+      border-top-right-radius: var(--chamfer);
+      corner-shape: bevel;
+    }
+  }
+
+  /* Corner brackets: only around the one object that is selected or inspected. */
+  .brackets {
+    position: relative;
+  }
+  .brackets::after {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    pointer-events: none;
+    --b: var(--primary);
+    background:
+      linear-gradient(var(--b), var(--b)) 0 0 / 14px 2px,
+      linear-gradient(var(--b), var(--b)) 0 0 / 2px 14px,
+      linear-gradient(var(--b), var(--b)) 100% 0 / 14px 2px,
+      linear-gradient(var(--b), var(--b)) 100% 0 / 2px 14px,
+      linear-gradient(var(--b), var(--b)) 0 100% / 14px 2px,
+      linear-gradient(var(--b), var(--b)) 0 100% / 2px 14px,
+      linear-gradient(var(--b), var(--b)) 100% 100% / 14px 2px,
+      linear-gradient(var(--b), var(--b)) 100% 100% / 2px 14px;
+    background-repeat: no-repeat;
+    animation: brackets-close var(--dur-reveal) var(--ease-reveal) backwards;
+  }
+
+  /* A line with small terminals from a claim to each of its exhibits. Children are the exhibits. */
+  .wire {
+    position: relative;
+    padding-left: 20px;
+  }
+  .wire > * {
+    position: relative;
+  }
+  .wire > *::before {
+    content: "";
+    position: absolute;
+    top: 9px;
+    left: -20px;
+    width: 14px;
+    height: 1px;
+    background: var(--rel-cites);
+    transform-origin: left;
+  }
+  .wire > *::after {
+    content: "";
+    position: absolute;
+    top: 7px;
+    left: -7px;
+    width: 5px;
+    height: 5px;
+    background: var(--rel-cites);
+  }
+  .wire-trunk {
+    position: absolute;
+    left: -20px;
+    top: -12px;
+    width: 1px;
+    height: calc(100% + 12px);
+    background: var(--rel-cites);
+    transform-origin: top;
+  }
+  /* The trunk ends at the last exhibit. */
+  .wire > *:last-child > .wire-trunk {
+    height: 22px;
+  }
+  /* Drawn when the claim is selected. */
+  .wire[data-live] > *::before {
+    animation: wire-across var(--dur-reveal) var(--ease-reveal) 80ms backwards;
+  }
+  .wire[data-live] > * > .wire-trunk {
+    animation: wire-down var(--dur-reveal) var(--ease-reveal) backwards;
+  }
+
+  /* The content of a newly inspected object. */
+  .resolve {
+    animation: resolve var(--dur-reveal) var(--ease-reveal) backwards;
+  }
+  /* Once, on what a search has found. */
+  .pulse-once {
+    animation: pulse-once 600ms ease-out 1;
+  }
+
+  /* Backdrop of canvases (graph, timeline). Very low contrast; never behind long text. */
+  .dot-grid {
+    background-image: radial-gradient(var(--border) 1px, transparent 1px);
+    background-size: 20px 20px;
+  }
+
+  /* The three layers of a bundle: a rule of its own colour and line style, next to a text label. */
+  .origin {
+    border-left: 2px solid var(--origin-experiment);
+    padding-left: 0.875rem;
+  }
+  .origin[data-origin="post_hoc_analysis"] {
+    border-left-style: dashed;
+    border-left-color: var(--origin-post_hoc_analysis);
+  }
+  .origin[data-origin="decision_recommendation"] {
+    border-left-style: double;
+    border-left-width: 5px;
+    border-left-color: var(--origin-decision_recommendation);
+  }
+  .origin-tag {
+    color: var(--origin-experiment);
+  }
+  .origin-tag[data-origin="post_hoc_analysis"] {
+    color: var(--origin-post_hoc_analysis);
+  }
+  .origin-tag[data-origin="decision_recommendation"] {
+    color: var(--origin-decision_recommendation);
+  }
+
+  .field {
+    height: 2rem;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
+    background: var(--background);
+    padding: 0 0.625rem;
+    font-size: 13px;
+  }
+  .field:hover {
+    border-color: var(--primary);
+  }
+  /* A checkbox that is a small square, filled when it is on. */
+  .check {
+    appearance: none;
+    flex: none;
+    width: 14px;
+    height: 14px;
+    border: 1px solid var(--border-strong);
+    background: var(--background);
+  }
+  .check:checked {
+    border-color: var(--primary);
+    background: linear-gradient(var(--primary), var(--primary)) center / 8px 8px no-repeat;
+  }
+  @media (pointer: coarse) {
+    .field {
+      height: 2.5rem;
+      font-size: 16px;
+    }
+    .check {
+      width: 18px;
+      height: 18px;
+    }
+  }
+}
+
+@keyframes brackets-close {
+  from {
+    inset: -10px;
+    opacity: 0;
+  }
+}
+@keyframes wire-across {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes wire-down {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes resolve {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@keyframes pulse-once {
+  40% {
+    outline: 3px solid var(--primary);
+    outline-offset: 5px;
+  }
+}
+
+/* Set by src/app/settings.ts when the system or the reader asks for less motion. */
+html[data-motion="reduced"] *,
+html[data-motion="reduced"] *::before,
+html[data-motion="reduced"] *::after,
+html[data-motion="reduced"] ::backdrop {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}

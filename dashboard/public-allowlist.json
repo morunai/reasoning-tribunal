@@ -4,6 +4,41 @@
       "path": "public/demo/demo-bundle.json",
       "sha256": "024424b793920c9950a7d2d249965a3af3d4737b5cb49461a93847bef6312a1b",
       "reviewed": "2026-12-28: exported with --synthetic from the invented case examples/crossroads; frozen input compared byte for byte with that folder; scanned for e-mail addresses, local paths and credentials, none found. Not yet read by a person."
+    },
+    {
+      "path": "../docs/assets/assumption-promoted.jpg",
+      "sha256": "bf765210b02c809867701c59c341bb02aad870b77619ba07a46636fd78d6de22",
+      "reviewed": "Published in this repository before the dashboard existed (commit 9c8c14a or earlier). Recorded as it was; not reviewed again for this list."
+    },
+    {
+      "path": "../docs/assets/hero.jpg",
+      "sha256": "b2f0a6bd9c891be8dcd4c488ae2ef7d12694c457e3eb62e9fd125aa0692d182f",
+      "reviewed": "Published in this repository before the dashboard existed (commit 9c8c14a or earlier). Recorded as it was; not reviewed again for this list."
+    },
+    {
+      "path": "../docs/assets/integrity-not-authenticity.jpg",
+      "sha256": "3a29ee69ea1a52b7e6aded202f3934934bd54fcd4c8f23ae7897437a28a00195",
+      "reviewed": "Published in this repository before the dashboard existed (commit 9c8c14a or earlier). Recorded as it was; not reviewed again for this list."
+    },
+    {
+      "path": "../docs/assets/migration-sensitivity.jpg",
+      "sha256": "3d825a58d98f36521193119863ec39c7a1819372163c123f120371714a424683",
+      "reviewed": "Published in this repository before the dashboard existed (commit 9c8c14a or earlier). Recorded as it was; not reviewed again for this list."
+    },
+    {
+      "path": "../docs/assets/one-way-phases.jpg",
+      "sha256": "f63d306b8ac1393a14057c9f5f114eb04c723f283976848246038b67976f2cc5",
+      "reviewed": "Published in this repository before the dashboard existed (commit 9c8c14a or earlier). Recorded as it was; not reviewed again for this list."
+    },
+    {
+      "path": "../docs/assets/source-fact-mismatch.jpg",
+      "sha256": "57d0d6069a7ffe8fe89b29fbcdfe4667fe3bd624cfb4a619f37dbcb8fb62ad05",
+      "reviewed": "Published in this repository before the dashboard existed (commit 9c8c14a or earlier). Recorded as it was; not reviewed again for this list."
+    },
+    {
+      "path": "../docs/assets/tamper-verify.jpg",
+      "sha256": "4a4117051f4821123a5be3bff9906f8a3098616611fdc2c9b9582e45a1852a70",
+      "reviewed": "Published in this repository before the dashboard existed (commit 9c8c14a or earlier). Recorded as it was; not reviewed again for this list."
     }
   ]
 }

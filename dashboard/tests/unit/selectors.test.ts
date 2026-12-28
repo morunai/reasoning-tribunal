@@ -1,0 +1,94 @@
+import { describe, expect, it } from "vitest";
+import { citedBy, filterEntries, NO_FILTERS } from "@/lib/evidence";
+import { createResolver, tribunalArms } from "@/lib/resolver";
+import { armAnswer, conditionLabels, evidenceSize, METRICS, outcomeCounts, referenceArm, studyOptions } from "@/lib/selectors";
+import { ratio } from "@/lib/format";
+import { demo, full } from "../fixtures/bundles";
+
+const bundle = demo();
+const [d, c] = tribunalArms(bundle);
+const metric = (id: string) => METRICS.flatMap((g) => g.metrics).find((m) => m.id === id)!;
+
+describe("counts", () => {
+  it("keeps question and context apart from documents", () => {
+    expect(evidenceSize(bundle.case)).toMatchObject({ passages: { document: 2, context: 9, question: 2 }, documents: 1, documentBytes: 539, dated: 0, first: null });
+    expect(evidenceSize(full().case)).toMatchObject({ dated: 3, first: "2020-03-01T18:05", last: "2020-05-20T21:12" });
+  });
+
+  it("counts the outcomes of the demonstration", () => {
+    expect(d!.id).toBe("D");
+    expect(outcomeCounts(d!.tribunal.challenges)).toMatchObject({ answered_by_revision: 15, not_put_to_a_participant: 20, unanswered: 0 });
+    expect(outcomeCounts(c!.tribunal.challenges)).toMatchObject({ answered_by_revision: 0, not_put_to_a_participant: 22, unanswered: 0 });
+    expect(metric("standing").value(d!.tribunal)).toBe(26);
+  });
+
+  it("splits the challenges completely", () => {
+    for (const arm of [d!, c!]) {
+      const parts = Object.values(outcomeCounts(arm.tribunal.challenges)).reduce((a, b) => a + b, 0);
+      expect(parts).toBe(metric("challenges").value(arm.tribunal));
+    }
+  });
+
+  it("says for every number what it counts and what it does not show", () => {
+    for (const m of METRICS.flatMap((g) => g.metrics)) {
+      expect(m.counts.length, m.id).toBeGreaterThan(10);
+      expect(m.not.length, m.id).toBeGreaterThan(10);
+    }
+  });
+});
+
+describe("arms", () => {
+  it("compares with a complete arm A only", () => {
+    expect(referenceArm(bundle.arms)?.id).toBe("A");
+    expect(referenceArm(bundle.arms.map((arm) => (arm.id === "A" ? { ...arm, status: "failed" as const } : arm)))).toBeNull();
+    expect(ratio(264893, 2609)).toBe("101.5×");
+    expect(ratio(null, 5)).toBe("–");
+    expect(ratio(5, 0)).toBe("–");
+  });
+
+  it("says why there is no answer", () => {
+    const run = structuredClone(d!);
+    run.tribunal.answer.text = null;
+    run.tribunal.answer.inconclusive_reason = "Nothing to go on.";
+    expect(armAnswer(run)).toEqual({ text: null, reason: "Nothing to go on." });
+    run.tribunal.answer.text = "";
+    expect(armAnswer(run).reason).toBe("Nothing to go on.");
+    const failed = { ...bundle.arms[0]!, status: "failed" as const, output_markdown: null, error: { kind: "timeout", message: "No reply." } };
+    expect(armAnswer(failed)).toEqual({ text: null, reason: "timeout: No reply." });
+    expect(armAnswer({ ...failed, status: "not_run", error: null }).reason).toMatch(/never ran/);
+  });
+});
+
+describe("decision study", () => {
+  it("falls back to the options and conditions of the analysis", () => {
+    const rich = full();
+    const options = studyOptions(rich.decision_study!, rich.analysis!.decision);
+    expect(options.get("stay")).toEqual({ label: "Stay in Harrowmere", statusQuo: true });
+    expect(conditionLabels(rich).get("wants-work")).toBe("She wants the work itself");
+    const own = { ...rich.decision_study!, options: [{ id: "x", label: "Own option" }] };
+    expect(studyOptions(own, rich.analysis!.decision).get("x")).toEqual({ label: "Own option", statusQuo: null });
+  });
+});
+
+describe("evidence filters", () => {
+  const { case: input } = full();
+  const ids = (filters: Partial<typeof NO_FILTERS>, cited: Set<string> | null = null) =>
+    filterEntries(input.entries, { ...NO_FILTERS, ...filters }, cited).map((e) => e.id);
+
+  it("filters by text, kind, thread, flag and day", () => {
+    expect(ids({})).toHaveLength(16);
+    expect(ids({ text: "BEANS" })).toEqual(["E0001"]);
+    expect(ids({ kinds: { document: true, context: false, question: false } })).toHaveLength(5);
+    expect(ids({ thread: "garden" })).toEqual(["E0001", "E0003"]);
+    expect(ids({ flag: "edited" })).toEqual(["E0003"]);
+    expect(ids({ from: "2020-03-09", to: "2020-05-20" })).toEqual(["E0002", "E0003"]);
+  });
+
+  it("finds what an object or a participant quotes", () => {
+    const resolver = createResolver(full());
+    expect([...citedBy(resolver, "F6", "C")]).toEqual(["offer-letter:3"]);
+    expect([...citedBy(resolver, "D:F1", "C")]).toEqual(["context:7"]);
+    expect(citedBy(resolver, "by:claude", "D").size).toBeGreaterThan(5);
+    expect(citedBy(resolver, "F99", "D").size).toBe(0);
+  });
+});

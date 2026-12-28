@@ -1,0 +1,217 @@
+/** The one place where recorded codes become words. */
+import type {
+  ArmStatus,
+  AuditIssue,
+  ChallengeOutcome,
+  Concession,
+  EpistemicClass,
+  Floor,
+  IssueType,
+  LedgerKind,
+  ObjectionOutcome,
+  Origin,
+  ReplyAction,
+  ReviewStatus,
+  Severity,
+  Status,
+  SynthesisStatus,
+} from "./bundle-types";
+import type { ObjectKind } from "./resolver";
+
+export const ORIGIN: Record<Origin, { label: string; explain: string }> = {
+  experiment: { label: "Recorded by the run", explain: "The run itself recorded this. Recorded does not mean true." },
+  post_hoc_analysis: {
+    label: "Written after the run",
+    explain: "A model wrote this after the run. It is a candidate explanation, not a finding.",
+  },
+  decision_recommendation: {
+    label: "Recommendation",
+    explain: "A model recommends this under stated conditions. It is not a finding.",
+  },
+};
+
+export const EPISTEMIC: Record<EpistemicClass, { label: string; explain: string }> = {
+  direct_evidence: {
+    label: "Quoted document",
+    explain: "The quoted words are in a supplied document. That does not make them true.",
+  },
+  self_report: { label: "Self-report", explain: "The person says so in the question or the context." },
+  inference: { label: "Inference", explain: "Reasoned from something that is cited." },
+  hypothesis: { label: "Hypothesis", explain: "Possible, but without adequate support, or an assumption or a belief." },
+  normative: { label: "Value judgment", explain: "Depends on what someone wants." },
+  unresolved: { label: "Unresolved", explain: "Cannot be settled from the input." },
+};
+
+export const STATUS: Record<Status, string> = {
+  documented: "documented",
+  user_reported: "reported by the person",
+  inference: "inference",
+  speculation: "speculation",
+  value_judgment: "value judgment",
+  unresolved: "unresolved",
+};
+
+export const LEDGER: Record<LedgerKind, string> = {
+  reported_event: "reported event",
+  stated_belief: "stated belief",
+  implied_assumption: "implied assumption",
+  stated_value: "stated value",
+  constraint: "constraint",
+  open_question: "open question",
+  document_statement: "statement in a document",
+};
+
+export const FLOOR: Record<Floor, string> = {
+  documented: "documented",
+  user_reported: "reported by the person",
+  inference: "inference",
+  argument: "argument cited as support",
+  value_judgment: "value judgment",
+  belief: "belief",
+  assumption: "assumption",
+  speculation: "speculation",
+  unresolved: "unresolved",
+};
+
+/** In the order in which they are always listed. */
+export const OUTCOME: Record<ChallengeOutcome, { label: string; counts: string; not: string }> = {
+  answered_by_revision: {
+    label: "Answered by a revision",
+    counts: "The participant changed the challenged wording.",
+    not: "That the new wording meets the point. Some revisions were never looked at again; those challenges still stand.",
+  },
+  answered_by_withdrawal: {
+    label: "Answered by a withdrawal",
+    counts: "The challenged statement was taken back.",
+    not: "That the statement was false.",
+  },
+  challenge_withdrawn: {
+    label: "Challenge withdrawn",
+    counts: "The challenger took the challenge back.",
+    not: "That the challenged statement is right.",
+  },
+  defended: {
+    label: "Defended",
+    counts: "The participant kept its statement and gave a reason.",
+    not: "That the reason is good. The challenge still stands.",
+  },
+  qualified: {
+    label: "Qualified",
+    counts: "The participant kept its statement and limited it in the reply.",
+    not: "That the limit is in the statement itself. The challenge still stands.",
+  },
+  reinstated: {
+    label: "Reinstated",
+    counts: "The claim was given up, but the same words still stand in another statement or in the participant's answer.",
+    not: "That the challenge is right.",
+  },
+  unanswered: {
+    label: "Unanswered",
+    counts: "It was put to a participant, and no reply came.",
+    not: "That the challenge was correct.",
+  },
+  not_put_to_a_participant: {
+    label: "Not put to a participant",
+    counts: "Raised against a premise or the framing; no participant was asked to reply.",
+    not: "That somebody failed to answer. Nobody was asked.",
+  },
+};
+export const OUTCOMES = Object.keys(OUTCOME) as ChallengeOutcome[];
+
+export const ISSUE: Record<IssueType, string> = {
+  unsupported_premise: "unsupported premise",
+  hidden_assumption: "hidden assumption",
+  mind_reading: "mind reading",
+  confirmation_bias: "confirmation bias",
+  motivated_reasoning: "motivated reasoning",
+  alternative_explanation: "alternative explanation",
+  counterexample: "counterexample",
+  causal_error: "causal error",
+  contradictory_evidence: "contradictory evidence",
+  missing_information: "missing information",
+  value_as_fact: "value stated as fact",
+  scope_or_framing: "scope or framing",
+  status_inflation: "status claimed too high",
+  arithmetic: "arithmetic",
+  other: "other",
+};
+
+export const AUDIT_ISSUE: Record<AuditIssue, string> = {
+  misrepresents_record: "misrepresents the record",
+  unsupported_by_cited: "not supported by what it cites",
+  overstates_certainty: "overstates certainty",
+  omits_dissent: "omits dissent",
+  omits_material_point: "omits a material point",
+  reintroduces_withdrawn_claim: "brings back a withdrawn claim",
+  invented_content: "invented content",
+  other: "other",
+};
+
+export const SEVERITY: Record<Severity, string> = { note: "note", significant: "significant", critical: "critical" };
+
+export const REPLY: Record<ReplyAction, string> = {
+  defend: "defended the statement",
+  qualify: "qualified the statement",
+  revise: "revised the statement",
+  retract: "took the statement back",
+};
+
+export const OBJECTION_OUTCOME: Record<ObjectionOutcome, string> = {
+  resolved: "resolved: the auditor accepted the correction",
+  stands: "stands",
+  noted: "noted: a remark that needed no answer",
+  "verdict changed": "first upheld, then called resolved",
+  "not re-examined": "corrected, but not looked at again",
+  "not repeated": "made only in a rejected reply",
+};
+
+export const CONCESSION: Record<Concession, string> = {
+  revised: "wording changed",
+  hedged: "from asserted to not asserted",
+  support: "same words, other sources",
+  retracted: "taken back",
+  withdrawn: "answer withdrawn",
+  given: "answer given",
+  reason: "reason changed",
+  challenge: "challenge taken back",
+};
+
+export const ARM_STATUS: Record<ArmStatus, string> = {
+  complete: "complete",
+  partial: "partial",
+  failed: "failed",
+  not_run: "not run",
+};
+
+export const SYNTHESIS: Record<SynthesisStatus, string> = {
+  audited: "audited",
+  contested: "contested by the audit",
+  unaudited: "no usable audit",
+};
+
+export const REVIEW: Record<ReviewStatus, string> = {
+  unreviewed: "not reviewed",
+  confirmed: "confirmed by a reviewer",
+  disputed: "disputed by a reviewer",
+  rejected: "rejected by a reviewer",
+};
+
+export const KIND: Record<ObjectKind, string> = {
+  finding: "Finding",
+  statement: "Statement",
+  ledger_item: "Premise",
+  challenge: "Challenge",
+  objection: "Audit objection",
+  participant: "Participant",
+  participant_answer: "Participant's answer",
+  answer: "Answer",
+  next_step: "Suggested step",
+  open_question: "Open question",
+  change_condition: "What would change the answer",
+  framing: "Framing of the question",
+  synthesis: "Synthesis",
+  entry: "Input passage",
+  hypothesis: "Hypothesis",
+};
+
+export const SOURCE_KIND = { document: "Supplied document", context: "Context", question: "Question" } as const;
