@@ -9,7 +9,7 @@ import type { Decision } from "@/lib/bundle-types";
 import { cn } from "@/lib/utils";
 import "./decision.css";
 import { columnsFor, elbow, facetsOf, mapItems, mapWidth, place, PORT_Y, REVERSIBILITY, type MapItem } from "./layout";
-import { OptionStamps } from "./marks";
+import { Id, OptionStamps } from "./marks";
 import { FacetBody, unstatedText, type OptionsState } from "./options";
 
 const PAD = 24;
@@ -60,7 +60,9 @@ function ItemBox({ item }: { item: MapItem }) {
   const { unstated } = facetsOf(option);
   return (
     <div className={cn(box, "bg-panel p-3.5", rules.length ? "border-primary outline outline-primary" : "border-border-strong")}>
-      <p className="label mb-1.5 text-muted-foreground">Option</p>
+      <p className="label mb-1.5 text-muted-foreground">
+        Option <Id>{option.id}</Id>
+      </p>
       <p className="mb-2 text-[15px] leading-snug font-semibold">{option.label}</p>
       <OptionStamps option={option} chosen={option.id === state.chosen} rules={rules} />
       {option.description && <p className="mt-2">{option.description}</p>}

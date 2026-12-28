@@ -1,7 +1,7 @@
 import { useBundle } from "@/app/bundle-context";
 import { useArmScope } from "@/app/arm-context";
 import { useInspector } from "@/inspector/inspector-context";
-import { KIND } from "@/lib/labels";
+import { KIND, ORIGIN } from "@/lib/labels";
 import type { Resolved } from "@/lib/resolver";
 import { cn } from "@/lib/utils";
 import { ClassGlyph, FlagGlyph } from "./glyph";
@@ -11,6 +11,8 @@ export function KindGlyph({ target }: { target: Resolved }) {
   if (target.kind === "finding" || target.kind === "statement" || target.kind === "ledger_item") {
     return <ClassGlyph value={target.data.epistemic_class} className="size-2.5" />;
   }
+  // The diamond of a hypothesis, so that text written after the run is told from the record without its colour.
+  if (target.kind === "hypothesis") return <ClassGlyph value="hypothesis" className="size-2.5" />;
   return target.kind === "challenge" || target.kind === "objection" ? <FlagGlyph standing={target.data.standing} className="size-2.5" /> : null;
 }
 
@@ -36,9 +38,10 @@ export function RefLink({ to, arm, className }: { to: string; arm?: string | nul
       onClick={() => open(to, from)}
       aria-label={`${KIND[target.kind]} ${label}`}
       aria-pressed={current?.id === target.id}
-      title={`${KIND[target.kind]}: ${target.text.slice(0, 160)}`}
+      title={`${KIND[target.kind]}${target.origin === "experiment" ? "" : ` (${ORIGIN[target.origin].label.toLowerCase()})`}: ${target.text.slice(0, 160)}`}
       className={cn(
         "ref-link inline-flex items-center gap-1 border border-border bg-background px-1 align-baseline font-mono text-[12px] leading-[1.5] whitespace-nowrap text-primary",
+        target.origin === "post_hoc_analysis" && "border-dashed border-(--origin-post_hoc_analysis) text-(--origin-post_hoc_analysis)",
         "hover:border-primary aria-pressed:border-primary aria-pressed:bg-accent pointer-coarse:py-1",
         className,
       )}

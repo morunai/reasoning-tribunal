@@ -50,7 +50,7 @@ export function DataTable<Row>({
                     {column.cell(row)}
                   </th>
                 ) : (
-                  <TableCell key={column.id} className={cn("py-1.5 pr-4 pl-0 align-top whitespace-normal", column.numeric && "num", column.className)}>
+                  <TableCell key={column.id} className={cn("py-1.5 pr-4 pl-0 align-top", column.numeric ? "num" : "whitespace-normal", column.className)}>
                     {column.cell(row)}
                   </TableCell>
                 ),

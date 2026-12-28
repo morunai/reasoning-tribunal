@@ -1,18 +1,24 @@
 /** The "Decision Study" tab: ways of deciding, side by side. A separate experiment, never a ranking. */
-import type { ReactNode } from "react";
+import { ChevronDown } from "lucide-react";
+import { useState, type ReactNode } from "react";
 import { ArmScope } from "@/app/arm-context";
 import { useBundle } from "@/app/bundle-context";
 import { useMedia } from "@/app/use-media";
 import { DataTable } from "@/components/shared/data-table";
+import { LongText } from "@/components/shared/long-text";
 import { Facts, Section } from "@/components/shared/layout";
 import { OriginBlock } from "@/components/shared/origin";
 import { RefList } from "@/components/shared/ref-link";
 import { Empty } from "@/components/ui/knowns/empty";
 import type { DecisionStudy, ReasonedText, StudyArm, Verdict } from "@/lib/bundle-types";
-import { duration, integer, NONE, ratio } from "@/lib/format";
-import { METHOD } from "@/lib/labels";
-import { conditionLabels, studyOptions, studyReference } from "@/lib/selectors";
+import { duration, integer, NONE, plural, ratio } from "@/lib/format";
+import { METHOD, NO_LISTED_CONDITIONS } from "@/lib/labels";
+import { cn } from "@/lib/utils";
+import { conditionLabels, negativeText, scoresDiffer, scoresOf, statusQuoText, studyOptions, studyReference } from "@/lib/selectors";
 
+/** Stays in sight while the rows scroll. A table with joined borders does not keep a border on a cell that sticks. */
+// The view has a padding of 1.5rem, which a sticky cell would keep above itself.
+const head = "sticky top-0 @5xl:-top-6 z-10 bg-background py-2 text-left align-top shadow-[inset_0_-1px_var(--border-strong)]";
 const none = <span className="text-muted-foreground">none stated</span>;
 
 function Reasons({ items }: { items: ReasonedText[] }) {
@@ -26,6 +32,13 @@ function Reasons({ items }: { items: ReasonedText[] }) {
       ))}
     </ul>
   );
+}
+
+/** One line of the comparison. With `brief` it is closed at first and shows only how much there is. */
+interface Row {
+  name: string;
+  cell: (arm: StudyArm) => ReactNode;
+  brief?: (arm: StudyArm) => string;
 }
 
 export function DecisionStudyTab() {
@@ -59,50 +72,56 @@ function Study({ study }: { study: DecisionStudy }) {
       return arm.verdict ? render(arm.verdict) : <span className="text-muted-foreground">no verdict</span>;
     };
 
-  const rows: [name: string, cell: (arm: StudyArm) => ReactNode][] = [
-    [
-      "Verdict",
-      given((v) => (
+  const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
+  const toggle = (name: string) => setOpen((now) => (now.has(name) ? new Set([...now].filter((x) => x !== name)) : new Set([...now, name])));
+  const howMany = (count: (verdict: Verdict) => number) => (arm: StudyArm) => (arm.verdict ? integer(count(arm.verdict)) : NONE);
+
+  const rows: Row[] = [
+    { name: "Way of deciding", cell: (arm) => arm.label },
+    {
+      name: "Verdict",
+      cell: given((v) => (
         <>
-          <p className="font-semibold">{options.get(v.chosen_option)?.label ?? v.chosen_option}</p>
-          <p className="mt-1">{v.statement}</p>
+          <p className="font-semibold">
+            <span className="font-mono text-[12px] text-muted-foreground">{v.chosen_option}</span> {options.get(v.chosen_option)?.label}
+          </p>
+          <LongText className="mt-1" text={v.statement} rest="The rest of the statement" />
         </>
       )),
-    ],
-    [
-      "Status quo",
-      given((v) => {
-        const statusQuo = options.get(v.chosen_option)?.statusQuo;
-        return statusQuo == null ? "the study does not mark which option is the status quo" : statusQuo ? "chooses the status quo" : "chooses a change from the status quo";
-      }),
-    ],
-    [
-      "Holds only if",
-      given((v) =>
+    },
+    { name: "Status quo", cell: given((v) => statusQuoText(options.get(v.chosen_option))) },
+    { name: "Calls", cell: (arm) => integer(arm.calls) },
+    { name: "Time", cell: (arm) => duration(arm.wall_seconds) },
+    { name: "Tokens in and out", cell: (arm) => (arm.input_tokens === null && arm.output_tokens === null ? NONE : `${integer(arm.input_tokens)} in, ${integer(arm.output_tokens)} out`) },
+    {
+      name: "Holds only if",
+      cell: given((v) =>
         v.conditional_on.length ? (
           <ul className="space-y-1">
             {v.conditional_on.map((id) => (
-              <li key={id}>{conditions.get(id) ?? id}</li>
+              <li key={id}>
+                <span className="font-mono text-[12px] text-muted-foreground">{id}</span> {conditions.get(id)}
+              </li>
             ))}
           </ul>
         ) : (
-          none
+          <span className="text-muted-foreground">{NO_LISTED_CONDITIONS}</span>
         ),
       ),
-    ],
-    ["Because", given((v) => <Reasons items={v.because} />)],
-    ["Would reverse if", given((v) => <Reasons items={v.would_reverse_if} />)],
-    [
-      "Next actions",
-      given((v) =>
+    },
+    { name: "Because", cell: given((v) => <Reasons items={v.because} />), brief: howMany((v) => v.because.length) },
+    { name: "Would reverse if", cell: given((v) => <Reasons items={v.would_reverse_if} />), brief: howMany((v) => v.would_reverse_if.length) },
+    {
+      name: "Next actions",
+      brief: howMany((v) => v.next_actions.length),
+      cell: given((v) =>
         v.next_actions.length ? (
           <ol className="list-decimal space-y-1.5 pl-4">
             {v.next_actions.map((action, i) => (
               <li key={i}>
                 {action.text}
                 <span className="block text-[12px] text-muted-foreground">
-                  {action.by_when ? `by ${action.by_when}, ` : ""}
-                  {action.reversible ? "can be undone" : "cannot be undone"}
+                  When: {action.by_when ?? "no date given"}. {action.reversible ? "Can be undone." : "Cannot be undone."}
                 </span>
               </li>
             ))}
@@ -111,11 +130,12 @@ function Study({ study }: { study: DecisionStudy }) {
           none
         ),
       ),
-    ],
-    ["Its own note on confidence", given((v) => v.confidence_note || none)],
-    [
-      "Objections raised",
-      (arm) =>
+    },
+    { name: "Its own note on confidence", cell: given((v) => (v.confidence_note ? <LongText text={v.confidence_note} rest="The rest of the note" /> : none)) },
+    {
+      name: "Objections raised",
+      brief: (arm) => `${integer(arm.objections_raised.length)}, of which ${integer(arm.objections_raised.filter((o) => o.decision_relevant).length)} bear on the decision`,
+      cell: (arm) =>
         arm.objections_raised.length ? (
           <ul className="space-y-2.5">
             {arm.objections_raised.map((o, i) => (
@@ -130,7 +150,7 @@ function Study({ study }: { study: DecisionStudy }) {
         ) : (
           none
         ),
-    ],
+    },
   ];
 
   const { assessment } = study;
@@ -165,40 +185,47 @@ function Study({ study }: { study: DecisionStudy }) {
         )}
       </Section>
 
-      <Section title="Verdicts side by side">
+      <Section title="Verdicts side by side" lead="Closed rows show how many items there are. A longer list is not a better one.">
         <OriginBlock origin="decision_recommendation">
           {wide ? (
-          <div role="region" aria-label="Verdicts side by side" tabIndex={0} className="overflow-x-auto">
+          <div role="region" aria-label="Verdicts side by side" tabIndex={0} className="max-h-[80dvh] overflow-auto @5xl:max-h-none @5xl:overflow-visible">
             <table className="w-full table-fixed border-collapse text-[13px]" style={{ minWidth: `${8 + study.arms.length * 17}rem` }}>
               <thead>
-                <tr className="border-b border-border-strong">
-                  <th scope="col" className="w-32 py-1.5 text-left">
+                <tr>
+                  <th scope="col" className={cn(head, "w-36")}>
                     <span className="sr-only">Part</span>
                   </th>
                   {study.arms.map((arm) => (
-                    <th key={arm.id} scope="col" className="py-1.5 pr-6 text-left align-top font-semibold">
-                      <span className="font-mono text-[12px]">{arm.id}</span> {arm.label}
-                      <span className="block font-normal text-muted-foreground">
-                        {METHOD[arm.method]}
-                        {arm.models.length > 0 && `: ${arm.models.join(", ")}`}
-                      </span>
+                    <th key={arm.id} scope="col" className={cn(head, "pr-6 font-semibold")}>
+                      <span className="font-mono">{arm.id}</span> {METHOD[arm.method]}
+                      {arm.models.length > 0 && <span className="block text-[12px] font-normal text-muted-foreground">{arm.models.join(", ")}</span>}
                     </th>
                   ))}
                 </tr>
               </thead>
               <tbody>
-                {rows.map(([name, cell]) => (
-                  <tr key={name} className="border-b border-border">
-                    <th scope="row" className="py-2.5 pr-4 text-left align-top font-medium text-muted-foreground">
-                      {name}
-                    </th>
-                    {study.arms.map((arm) => (
-                      <td key={arm.id} className="py-2.5 pr-6 align-top leading-relaxed">
-                        {cell(arm)}
-                      </td>
-                    ))}
-                  </tr>
-                ))}
+                {rows.map(({ name, cell, brief }) => {
+                  const closed = brief && !open.has(name);
+                  return (
+                    <tr key={name} className="border-b border-border">
+                      <th scope="row" className="py-2.5 pr-4 text-left align-top font-medium text-muted-foreground">
+                        {brief ? (
+                          <button type="button" aria-expanded={!closed} onClick={() => toggle(name)} className="flex items-start gap-1 text-left text-primary">
+                            <ChevronDown aria-hidden className={cn("mt-1 size-3 flex-none", closed && "-rotate-90")} />
+                            {name}
+                          </button>
+                        ) : (
+                          name
+                        )}
+                      </th>
+                      {study.arms.map((arm) => (
+                        <td key={arm.id} className="py-2.5 pr-6 align-top leading-relaxed">
+                          {closed ? <span className="text-muted-foreground tabular-nums">{brief(arm)}</span> : cell(arm)}
+                        </td>
+                      ))}
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -206,15 +233,23 @@ function Study({ study }: { study: DecisionStudy }) {
             study.arms.map((arm) => (
               <article key={arm.id} className="border-t border-border-strong py-3 first-of-type:border-t-0">
                 <h3 className="font-semibold">
-                  {arm.id}: {arm.label}
+                  {arm.id}: {METHOD[arm.method]}
                 </h3>
-                <p className="text-[13px] text-muted-foreground">{METHOD[arm.method]}</p>
-                {rows.map(([name, cell]) => (
-                  <div key={name} className="mt-3">
-                    <h4 className="text-[12px] text-muted-foreground">{name}</h4>
-                    <div>{cell(arm)}</div>
-                  </div>
-                ))}
+                {rows.map(({ name, cell, brief }) =>
+                  brief ? (
+                    <details key={name} className="mt-3">
+                      <summary className="text-[13px]">
+                        <h4 className="inline text-primary">{name}</h4> <span className="text-muted-foreground">{brief(arm)}</span>
+                      </summary>
+                      <div className="mt-1">{cell(arm)}</div>
+                    </details>
+                  ) : (
+                    <div key={name} className="mt-3">
+                      <h4 className="text-[12px] text-muted-foreground">{name}</h4>
+                      <div>{cell(arm)}</div>
+                    </div>
+                  ),
+                )}
               </article>
             ))
           )}
@@ -247,11 +282,7 @@ function Study({ study }: { study: DecisionStudy }) {
           <OriginBlock origin="decision_recommendation">
             <p className="text-[13px] text-muted-foreground">By {assessment.by === "human" ? "a person" : assessment.by}</p>
             {assessment.negative_result !== null && (
-              <p className="measure mt-2 font-medium">
-                {assessment.negative_result
-                  ? "Negative result: the extra effort of more agents added nothing material."
-                  : "The assessor found that the extra effort added something material."}
-              </p>
+              <p className="measure mt-2 font-medium">{negativeText(assessment.negative_result)}</p>
             )}
             {assessment.notes && <p className="measure mt-2 whitespace-pre-line">{assessment.notes}</p>}
             {assessment.rubric.length > 0 && (
@@ -269,21 +300,27 @@ function Study({ study }: { study: DecisionStudy }) {
                           header: arm.id,
                           className: "min-w-36",
                           cell: (r: { criterion: string }) => {
-                            const score = assessment.scores?.find((s) => s.arm === arm.id && s.criterion === r.criterion);
-                            return score ? (
+                            const scores = scoresOf(assessment, arm.id, r.criterion);
+                            if (!scores.length) return NONE;
+                            return (
                               <>
-                                <span className="tabular-nums">{score.score}</span>
-                                {score.note && <span className="block text-[12px] text-muted-foreground">{score.note}</span>}
+                                {scoresDiffer(scores) && <p className="mb-1 text-[12px] font-medium">The assessors differ</p>}
+                                <ul className="space-y-2">
+                                  {scores.map((score, i) => (
+                                    <li key={i} data-score>
+                                      <span className="font-semibold tabular-nums">{score.score}</span>
+                                      {score.note && <span className="block text-[12px] text-muted-foreground">{score.note}</span>}
+                                    </li>
+                                  ))}
+                                </ul>
                               </>
-                            ) : (
-                              NONE
                             );
                           },
                         }))
                       : []),
                   ]}
                 />
-                <p className="mt-2 text-[12px] text-muted-foreground">Judgments stand per criterion. They are not added up, because the criteria do not share a scale.</p>
+                <p className="mt-2 text-[12px] text-muted-foreground">Each score is one assessor's judgment for one criterion{assessment.scores ? ` (${plural(assessment.scores.length, "score")} in all)` : ""}. This page does not add them up.</p>
               </div>
             )}
           </OriginBlock>

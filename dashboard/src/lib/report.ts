@@ -21,6 +21,7 @@ import {
   FLOOR,
   ISSUE,
   LEDGER,
+  NO_LISTED_CONDITIONS,
   OBJECTION_OUTCOME,
   ORIGIN,
   OUTCOME,
@@ -31,7 +32,7 @@ import {
   SYNTHESIS,
 } from "./labels";
 import { tribunalArms } from "./resolver";
-import { armAnswer, conditionLabels, evidenceSize, METRICS, referenceArm, studyOptions, studyReference } from "./selectors";
+import { armAnswer, conditionLabels, evidenceSize, METRICS, negativeText, referenceArm, scoresDiffer, scoresOf, studyOptions, studyReference, tallyLinks, tallyText } from "./selectors";
 
 /** Text of the bundle inside Markdown: shown as it is, never read as markup. */
 const esc = (text: string) =>
@@ -337,6 +338,10 @@ null,
   const { list } = refs(info.primary_arm);
   const reasoned = (items: ReasonedText[]) => items.map((i) => `- ${line(i.text)}${i.refs.length ? ` (${list(i.refs)})` : ""}`).join("\n") || "None stated.";
 
+  /** With the id, because the texts of the analysis name conditions and options by it. */
+  const conditions = conditionLabels(bundle);
+  const named = (id: string) => (conditions.has(id) ? `${line(id)} ${line(conditions.get(id)!)}` : line(id));
+
   if (bundle.analysis) {
     const { provenance, hypotheses, decision } = bundle.analysis;
     section(
@@ -357,9 +362,9 @@ null,
         `### ${h.id}: ${line(h.title)}`,
         paragraphs(h.statement),
         `Status given by its author: ${h.epistemic_status.replaceAll("_", " ")}. Alternatives: ${h.alternatives.join(", ") || "none"}.`,
-        "Cited in support:",
+        `Cited in support, ${tallyText(tallyLinks(h.supporting))}:`,
         cited(h.supporting),
-        "Cited against:",
+        `Cited against, ${tallyText(tallyLinks(h.counter))}:`,
         cited(h.counter),
       );
       if (h.model_disagreement.length) add("Where the models differed:", h.model_disagreement.map((d) => `- ${line(d.note)} (${list(d.refs)})`).join("\n"));
@@ -369,24 +374,22 @@ null,
   }
 
   function verdict(v: Verdict, options: Map<string, { label: string }>) {
-    const conditions = conditionLabels(bundle);
     add(
-      `**${line(options.get(v.chosen_option)?.label ?? v.chosen_option)}.** ${line(v.statement)}`,
-      `Holds only if: ${v.conditional_on.map((id) => line(conditions.get(id) ?? id)).join("; ") || "no condition is stated"}.`,
+      `**${line(v.chosen_option)}${options.has(v.chosen_option) ? ` ${line(options.get(v.chosen_option)!.label)}` : ""}.** ${line(v.statement)}`,
+      `Holds only if: ${v.conditional_on.map((id) => named(id)).join("; ") || NO_LISTED_CONDITIONS}.`,
       "Because:",
       reasoned(v.because),
       "Would reverse if:",
       reasoned(v.would_reverse_if),
       "Next actions:",
-      v.next_actions.map((a) => `- ${line(a.text)}${a.by_when ? ` By ${line(a.by_when)}.` : ""} ${a.reversible ? "Can be undone." : "Cannot be undone."}`).join("\n") || "None stated.",
+      v.next_actions.map((a) => `- ${line(a.text)}${a.by_when ? ` When: ${line(a.by_when)}.` : ""} ${a.reversible ? "Can be undone." : "Cannot be undone."}`).join("\n") || "None stated.",
       v.confidence_note ? `Its own note on confidence: ${line(v.confidence_note)}` : "",
     );
   }
 
   function decisionSection(d: Decision) {
     const options = new Map(d.options.map((o) => [o.id, o]));
-    const names = (ids: string[]) => ids.map((id) => line(options.get(id)?.label ?? id)).join(", ");
-    const conditions = conditionLabels(bundle);
+    const names = (ids: string[]) => ids.map((id) => `${line(id)} ${line(options.get(id)?.label ?? "")}`.trim()).join(", ");
     section("decision_recommendation", "## Decision", "Origin: decision recommendation. A conditional recommendation from a model, not a finding.", line(d.question), line(d.note), "### Decision: verdict");
     verdict(d.verdict, options);
     for (const v of d.verdicts_by_source) {
@@ -398,7 +401,7 @@ null,
       const part = (title: string, texts: string[]) => (texts.length ? `  - ${title}: ${texts.map(line).join("; ")}` : "");
       add(
         [
-          `- **${line(o.label)}**${o.status_quo ? " (status quo)" : ""}${o.information_gathering ? " (find out first)" : ""}: ${line(o.description)}`,
+          `- **${line(o.id)} ${line(o.label)}**${o.status_quo ? " (status quo)" : ""}${o.information_gathering ? " (find out first)" : ""}: ${line(o.description)}`,
           part("Requires", o.requires),
           part("Constraints", o.constraints),
           part("Uncertainties", o.uncertainties),
@@ -413,11 +416,11 @@ null,
     }
     add(
       "### Decision: assumptions, preferences and rules",
-      [...d.assumptions, ...d.preferences].map((c) => `- ${line(c.label)} (${c.default ? "on" : "off"} by default)`).join("\n") || "None.",
+      [...d.assumptions, ...d.preferences].map((c) => `- ${named(c.id)} (${c.default ? "on" : "off"} by default)`).join("\n") || "None.",
       d.rules
         .map((r) => {
-          const when = [...r.when.all.map((id) => line(conditions.get(id) ?? id)), ...r.when.none.map((id) => `not: ${line(conditions.get(id) ?? id)}`)];
-          return `- If ${when.join("; ")}, then ${names(r.favours) || "nothing"} is favoured. ${line(r.rationale)}`;
+          const when = [...r.when.all.map(named), ...r.when.none.map((id) => `not: ${named(id)}`)];
+          return `- ${line(r.id)}: if ${when.join("; ")}, then ${names(r.favours) || "nothing"} is favoured. ${line(r.rationale)}`;
         })
         .join("\n") || "No rules.",
       "### Decision: what would reverse it",
@@ -464,13 +467,19 @@ null,
       if (a.objections_raised.length) add("Objections raised:", a.objections_raised.map((o) => `- ${line(o.text)} (${relevance(o.decision_relevant)}${o.refs.length ? `; ${list(o.refs)}` : ""})`).join("\n"));
     }
     if (study.assessment) {
-      const { by, notes, negative_result, rubric, scores } = study.assessment;
+      const { assessment } = study;
+      const { by, notes, negative_result, rubric } = assessment;
       add("### Decision Study: assessment", `By ${by === "human" ? "a person" : line(by)}. ${line(notes)}`);
-      if (negative_result !== null) add(negative_result ? "Negative result: the extra effort of more agents added nothing material." : "The assessor found that the extra effort added something material.");
-      const by_arm = (criterion: string) => study.arms.map((a) => scores?.find((s) => s.arm === a.id && s.criterion === criterion)).map((s) => (s ? `${s.score}${s.note ? ` (${line(s.note)})` : ""}` : "–"));
+      if (negative_result !== null) add(negativeText(negative_result));
+      const by_arm = (criterion: string) => 
+        study.arms.map((a) => {
+          const scores = scoresOf(assessment, a.id, criterion);
+          const each = scores.map((s) => `${s.score}${s.note ? ` (${line(s.note)})` : ""}`).join(" / ");
+          return `${each || "–"}${scoresDiffer(scores) ? ". The assessors differ." : ""}`;
+        });
       add(
         table(["Criterion", "What it means", ...study.arms.map((a) => a.id)], rubric.map((r) => [line(r.criterion), line(r.definition), ...by_arm(r.criterion)])),
-        "Judgments stand per criterion and are not added up.",
+        "Each score is one assessor's judgment for one criterion. This report does not add them up.",
       );
     }
   }

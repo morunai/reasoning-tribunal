@@ -37,7 +37,7 @@ export function OptionStamps({ option, chosen, rules }: { option: DecisionOption
         </Stamp>
       )}
       {rules.length > 0 && (
-        <Stamp glyph="favoured" className="border-primary bg-accent text-accent-foreground" title="These rules apply under the assumptions set below and favour this option">
+        <Stamp glyph="favoured" className="border-primary bg-accent text-accent-foreground" title="These rules apply under the assumptions set below and favour this option. They belong to the same analysis as the verdict, so they are not independent support.">
           Favoured by {rules.join(", ")}
         </Stamp>
       )}
@@ -54,6 +54,9 @@ export function OptionStamps({ option, chosen, rules }: { option: DecisionOption
     </span>
   );
 }
+
+/** The id by which the texts of the analysis name an option, a condition or a rule. */
+export const Id = ({ children, className }: { children: string; className?: string }) => <span className={cn("font-mono text-[12px] font-medium tracking-normal whitespace-nowrap text-muted-foreground", className)}>{children}</span>;
 
 export const None = ({ children = "none stated" }: { children?: ReactNode }) => <span className="text-muted-foreground">{children}</span>;
 

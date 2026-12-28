@@ -100,7 +100,8 @@ export default defineConfig(({ command, mode }) => {
     plugins: [...(fastRefresh ? [react()] : []), tailwindcss(), bundleValidator(), contentSecurityPolicy(fastRefresh), plainDocumentationLinks(), copiedNotices()],
     resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
     define: { __PRIVATE_SERVER__: JSON.stringify(mode === "private") },
-    server: { host: HOST, port: 5173, strictPort: true, cors: false },
+    // Console messages can quote a private bundle that was opened by hand. Vite would copy them into an agent's terminal.
+    server: { host: HOST, port: 5173, strictPort: true, cors: false, forwardConsole: false },
     preview: { host: HOST, port: 4173, strictPort: true, cors: false },
     build: {
       sourcemap: false,

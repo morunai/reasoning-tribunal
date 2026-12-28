@@ -6,15 +6,17 @@ import { useArmScope } from "@/app/arm-context";
 import { isStill } from "@/app/settings";
 import { useMedia } from "@/app/use-media";
 import { Section } from "@/components/shared/layout";
+import { ReviewMark } from "@/components/shared/review-mark";
 import { KindGlyph, RefLink } from "@/components/shared/ref-link";
 import { Button } from "@/components/ui/knowns/button";
 import { useInspector } from "@/inspector/inspector-context";
 import type { Hypothesis } from "@/lib/bundle-types";
 import { KIND, REVIEW } from "@/lib/labels";
+import { tallyLinks, tallyText } from "@/lib/selectors";
 import type { Resolved } from "@/lib/resolver";
 import { cn } from "@/lib/utils";
 import { notesOf } from "./comparison";
-import { LinkNotes, PROPOSED, ReviewMark, SIDE, SideGlyph, StatusTag } from "./marks";
+import { LinkNotes, PROPOSED, SIDE, SideGlyph, StatusTag } from "./marks";
 import { layoutMap, SIZE, type ItemBox, type MapLayout } from "./map-layout";
 import { alternativePairs, countedLinks, isRejected, type Matrix, type Pair } from "./model";
 import { useTargets } from "./use-targets";
@@ -66,13 +68,13 @@ function MapButton({ id, to, label, className, children }: { id: string; to: str
 function HypothesisBox({ data: { hypothesis: h, count } }: NodeProps<HypothesisNode>) {
   return (
     <>
-      <MapButton id={h.id} to={h.id} label={`Hypothesis ${h.id}: ${h.title}. ${count}`} className="chamfer flex size-full flex-col gap-2 border-dashed px-3.5 py-2.5">
+      <MapButton id={h.id} to={h.id} label={`Hypothesis ${h.id}: ${h.title}. ${count.replace("\n", ". ")}`} className="chamfer flex size-full flex-col gap-2 border-dashed px-3.5 py-2.5">
         <span className="flex items-center gap-2.5">
           <span className="font-mono text-[13px] font-medium text-primary">{h.id}</span>
           <StatusTag status={h.epistemic_status} />
         </span>
         <span className="line-clamp-2 text-[14px] leading-snug font-semibold">{h.title}</span>
-        <span className="mt-auto text-[12px] text-muted-foreground tabular-nums">{count}</span>
+        <span className="mt-auto text-[11.5px] leading-[1.4] whitespace-pre-line text-muted-foreground tabular-nums">{count}</span>
       </MapButton>
       <Ends />
     </>
@@ -96,7 +98,7 @@ function ItemBoxNode({ data: { item, target } }: NodeProps<ItemNode>) {
             style={{ top: p.offset - SIZE.port.height / 2, height: SIZE.port.height }}
           >
             <SideGlyph side={p.side} />
-            {p.side === "supporting" ? "supports" : "against"}
+            {SIDE[p.side]}
             <ReviewMark status={p.link.review.status} wordHidden />
           </span>
         ))}
@@ -174,7 +176,7 @@ function Controls() {
 const FIT = { padding: "16px", minZoom: 0.6, maxZoom: 1 } as const;
 
 const countText = (h: Hypothesis, confirmedOnly: boolean) =>
-  `Links: ${countedLinks(h.supporting, confirmedOnly).length} in support, ${countedLinks(h.counter, confirmedOnly).length} against`;
+  `In support ${tallyText(tallyLinks(countedLinks(h.supporting, confirmedOnly)))}\nAgainst ${tallyText(tallyLinks(countedLinks(h.counter, confirmedOnly)))}`;
 
 function Canvas({ layout, hypotheses, confirmedOnly }: { layout: MapLayout; hypotheses: Hypothesis[]; confirmedOnly: boolean }) {
   const lookup = useTargets();
@@ -267,8 +269,8 @@ function InWords({ matrix, pairs }: { matrix: Matrix; pairs: Pair[] }) {
                     </li>
                   ))}
                 </ul>
-                {notesOf(row).map((note) => (
-                  <p key={note} className="mt-1.5 font-medium">
+                {notesOf(row).map((note, i) => (
+                  <p key={i} className="mt-1.5 font-medium">
                     {note}
                   </p>
                 ))}

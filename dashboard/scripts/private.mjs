@@ -2,7 +2,7 @@
  * pnpm private --bundle /abs/path/bundle.json
  *
  * Serves one private bundle to this machine's browser. The file is read where it lies: it is never copied, cached or
- * logged, and its path is not printed.
+ * logged. This script does not print its path, but pnpm repeats the whole command line; `pnpm --silent private` does not.
  */
 import { readFileSync, realpathSync, statSync } from "node:fs";
 import { isAbsolute, relative, sep } from "node:path";
@@ -90,6 +90,12 @@ export function privateBundle(file) {
   };
 }
 
+/**
+ * What this server does differently from `pnpm dev`. Vite copies the console of the page into the terminal when it thinks
+ * that a coding agent has started it. Messages of the page can quote the bundle, so that stays off.
+ */
+export const privateServer = (port) => ({ host: HOST, port, strictPort: true, cors: false, hmr: false, allowedHosts: [], forwardConsole: false });
+
 async function main() {
   const { values } = parseArgs({
     // pnpm passes a separating `--` on.
@@ -106,7 +112,7 @@ async function main() {
     mode: "private",
     clearScreen: false,
     plugins: [privateBundle(file)],
-    server: { host: HOST, port, strictPort: true, cors: false, hmr: false, allowedHosts: [] },
+    server: privateServer(port),
   });
   await server.listen();
   console.log(`Private bundle open at http://${HOST}:${port}/ for this machine only. Stop with Ctrl+C.`);

@@ -7,6 +7,7 @@ import { ClassTag, FlagTag, OriginTag } from "@/components/shared/origin";
 import { QuoteList } from "@/components/shared/quote";
 import { RefLink, RefList } from "@/components/shared/ref-link";
 import { Facts } from "@/components/shared/layout";
+import { ReviewMark } from "@/components/shared/review-mark";
 import type { Challenge, ChangeValue, Floor, Hypothesis, Objection, Ref, ReviewedLink } from "@/lib/bundle-types";
 import { NONE, sentTime } from "@/lib/format";
 import {
@@ -19,12 +20,12 @@ import {
   OBJECTION_OUTCOME,
   OUTCOME,
   REPLY,
-  REVIEW,
   SEVERITY,
   SOURCE_KIND,
   STATUS,
 } from "@/lib/labels";
 import type { Resolved, RunObject } from "@/lib/resolver";
+import { tallyLinks, tallyText } from "@/lib/selectors";
 import { cn } from "@/lib/utils";
 
 export function Group({ title, children }: { title: string; children: ReactNode }) {
@@ -469,9 +470,9 @@ export function ReviewedLinkItem({ link }: { link: ReviewedLink }) {
     <li className="border-l border-dashed border-border-strong pl-3">
       <div className="flex flex-wrap items-center gap-2">
         <RefLink to={link.ref} />
-        <span className={cn("text-[12px]", link.review.status === "confirmed" ? "text-foreground" : "text-muted-foreground")}>
-          {REVIEW[link.review.status]}
-          {link.review.reviewer_model ? ` (${link.review.reviewer_model})` : ""}
+        <span className="flex flex-wrap items-center gap-x-1.5 text-[12px]">
+          <ReviewMark status={link.review.status} />
+          {link.review.reviewer_model && <span className="text-muted-foreground">by {link.review.reviewer_model}</span>}
         </span>
       </div>
       {link.note && <p className={cn("mt-1", rejected && "text-muted-foreground line-through")}>{link.note}</p>}
@@ -482,10 +483,10 @@ export function ReviewedLinkItem({ link }: { link: ReviewedLink }) {
 
 function HypothesisDetails({ hypothesis: h }: { hypothesis: Hypothesis }) {
   const links = (title: string, items: ReviewedLink[]) => {
-    const counted = items.filter((l) => l.review.status !== "rejected").length;
-    const rejected = items.length - counted;
+    const tally = tallyLinks(items);
+    const rejected = items.length - tally.total;
     return (
-      <Group title={`${title} (${counted}${rejected ? `, and ${rejected} rejected by a reviewer` : ""})`}>
+      <Group title={`${title} (${tallyText(tally)}${rejected ? `, and ${rejected} rejected by a reviewer` : ""})`}>
         {items.length ? (
           <ul className="space-y-3">
             {items.map((link, i) => (

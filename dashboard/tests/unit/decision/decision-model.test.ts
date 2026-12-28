@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { validateBundle } from "../../../src/lib/load";
 import { compareVerdicts, compareWithVerdict, conditionsOf, defaultToggles, evaluate, evaluateRule, verdictColumns } from "../../../src/views/decision/model";
-import { full } from "../../fixtures/bundles";
+import { demo, full } from "../../fixtures/bundles";
 import { chosen, crossroads, option, rule, verdict } from "./fixture";
 
 const conditions = new Set(["a", "b", "c"]);
@@ -94,7 +94,7 @@ describe("the verdict against the settings of the reader", () => {
 
   test("the analysis as written: the recorded verdict", () => {
     for (const decision of [crossroads(), full().analysis!.decision!]) {
-      expect(compareWithVerdict(decision, defaultToggles(decision))).toEqual({ changed: [], unmet: [], unknown: [], rules: "only_chosen", banner: "recorded" });
+      expect(compareWithVerdict(decision, defaultToggles(decision))).toEqual({ changed: [], unmet: [], unused: [], unknown: [], rules: "only_chosen", banner: "recorded" });
     }
   });
   test("a condition of the verdict is off and another option is favoured", () => {
@@ -164,4 +164,27 @@ test("the invented decision fits the bundle format", async () => {
   bundle.analysis!.decision = crossroads();
   const result = await validateBundle(bundle);
   expect(result.ok ? [] : result.problems).toEqual([]);
+});
+
+describe("what the logic of the analysis cannot say", () => {
+  const known = full().analysis!.decision!;
+
+  test("a switch that no rule and no condition uses is named, not passed over", () => {
+    const toggles = { ...defaultToggles(known), "no-return": true };
+    expect(compareWithVerdict(known, toggles)).toMatchObject({ changed: ["no-return"], unused: ["no-return"], banner: "recorded" });
+    expect(compareWithVerdict(known, { ...defaultToggles(known), "deadline-open": false }).unused).toEqual([]);
+  });
+
+  test("the reversal conditions and preferences of the demonstration are such switches", () => {
+    const decision = demo().analysis!.decision!;
+    for (const id of ["A8", "A9", "A10"]) expect(compareWithVerdict(decision, { ...defaultToggles(decision), [id]: true }).unused).toEqual([id]);
+    expect(compareWithVerdict(decision, { ...defaultToggles(decision), P1: false }).unused).toEqual(["P1"]);
+  });
+
+  test("a verdict without listed conditions is not compared as if it had none", () => {
+    const decision = demo().analysis!.decision!;
+    const result = compareVerdicts(decision.verdicts_by_source.map((v) => v.verdict));
+    expect(result.unlisted).toEqual([0, 1]);
+    expect(result.conditions).toEqual({ all: [], some: [] });
+  });
 });

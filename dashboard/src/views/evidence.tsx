@@ -8,9 +8,10 @@ import {
   type ColumnDef,
 } from "@tanstack/react-table";
 import { ArrowDown, ArrowUp } from "lucide-react";
-import { useDeferredValue, useMemo, useState } from "react";
+import { useDeferredValue, useMemo, useRef, useState } from "react";
 import { useArms } from "@/app/arm-context";
 import { useBundle } from "@/app/bundle-context";
+import { focusAfter } from "@/app/focus";
 import { navigate, useLocation } from "@/app/router";
 import { useMedia } from "@/app/use-media";
 import { Section, ViewHeader } from "@/components/shared/layout";
@@ -28,6 +29,7 @@ import { evidenceSize } from "@/lib/selectors";
 import { cn } from "@/lib/utils";
 
 const PAGE = 100;
+const INERT = "aria-disabled:cursor-default aria-disabled:opacity-60";
 
 interface Row {
   entry: Entry;
@@ -146,9 +148,24 @@ export function Evidence() {
   const run = selected?.tribunal;
   const target = resolver.resolveRef(cited, arm);
   const filtered = cited !== "" || JSON.stringify(filters) !== JSON.stringify(NO_FILTERS);
+  /** The address names something that does not exist here, for example after another bundle was opened. */
+  const lost = cited !== "" && !target && !run?.participants.some((p) => cited === `by:${p.id}`);
+  const field = useRef<HTMLInputElement>(null);
   const reset = () => {
     setFilters(NO_FILTERS);
     navigate("evidence");
+    // The button goes away with the filters.
+    focusAfter(() => field.current);
+  };
+  const list = useRef<HTMLElement | null>(null);
+  const turn = (by: 1 | -1) => {
+    if (page + by < 0 || page + by >= pages) return;
+    if (by > 0) table.nextPage();
+    else table.previousPage();
+    requestAnimationFrame(() => {
+      list.current?.scrollIntoView();
+      list.current?.focus({ preventScroll: true });
+    });
   };
 
   return (
@@ -161,16 +178,17 @@ export function Evidence() {
         <div role="search" aria-label="Filter passages" className="flex flex-wrap items-end gap-x-4 gap-y-3">
           <label className="min-w-52 flex-1 basis-60">
             <span className="label mb-1 block text-muted-foreground">Text contains</span>
-            <input type="search" className="field w-full" value={filters.text} onChange={(event) => change({ text: event.target.value })} />
+            <input ref={field} type="search" className="field w-full" value={filters.text} onChange={(event) => change({ text: event.target.value })} />
           </label>
           {run && (
             <Select
               className="w-64 max-w-full"
               label={`Quoted by, run ${arm}`}
-              value={cited.startsWith("by:") ? cited : (target?.id ?? "")}
+              value={lost || cited.startsWith("by:") ? cited : (target?.id ?? "")}
               onChange={(value) => navigate("evidence", value ? { cited: value } : {})}
               choices={[
                 { value: "", label: "anything or nothing" },
+                ...(lost ? [{ value: cited, code: cited, label: "leads to nothing here" }] : []),
                 // A link can come from the run that is not selected.
                 ...(target && target.arm !== arm ? [{ value: target.id, code: target.id, label: "" }] : []),
                 ...run.participants.map((p) => ({ value: `by:${p.id}`, code: p.id, label: "anything it wrote", group: "Participants" })),
@@ -233,6 +251,7 @@ export function Evidence() {
           </fieldset>
           <p role="status" className="text-muted-foreground">
             {filtered ? `${integer(rows.length)} of ${plural(bundle.case.entries.length, "passage")} shown` : `${plural(bundle.case.entries.length, "passage")} in all`}
+            {lost && `. ${cited} leads to nothing in run ${arm ?? NONE}, so no passage can be quoted by it.`}
           </p>
           {filtered && (
             <Button variant="quiet" size="sm" onClick={reset}>
@@ -242,7 +261,7 @@ export function Evidence() {
         </div>
 
         {rows.length && !wide ? (
-          <ul className="mt-3 divide-y divide-border border-y border-border-strong">
+          <ul ref={(node) => void (list.current = node)} tabIndex={-1} aria-label="Passages" className="mt-3 divide-y outline-none divide-border border-y border-border-strong">
             {table.getRowModel().rows.map(({ id, original: { entry, findings, challenges } }) => (
               <li key={id} className="py-3">
                 <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-muted-foreground">
@@ -263,7 +282,7 @@ export function Evidence() {
             ))}
           </ul>
         ) : rows.length ? (
-          <div role="region" aria-label="Passages" tabIndex={0} className="mt-3 overflow-x-auto border-t border-border-strong">
+          <div ref={(node) => void (list.current = node)} role="region" aria-label="Passages" tabIndex={0} className="mt-3 overflow-x-auto border-t border-border-strong">
             <table className="w-full border-collapse text-[13px]">
               <thead>
                 {table.getHeaderGroups().map((group) => (
@@ -355,13 +374,14 @@ export function Evidence() {
         )}
         {pages > 1 && (
           <nav aria-label="Pages of passages" className="mt-3 flex items-center gap-3 text-[13px]">
-            <Button variant="secondary" size="sm" disabled={page === 0} onClick={() => table.previousPage()}>
+            {/* Never disabled: a button that is disabled while it has the focus loses it. */}
+            <Button variant="secondary" size="sm" className={INERT} aria-disabled={page === 0} onClick={() => turn(-1)}>
               Previous
             </Button>
-            <span>
-              Page {page + 1} of {pages}
+            <span role="status">
+              Page {page + 1} of {pages}, passages {page * PAGE + 1} to {Math.min(rows.length, (page + 1) * PAGE)}
             </span>
-            <Button variant="secondary" size="sm" disabled={page >= pages - 1} onClick={() => table.nextPage()}>
+            <Button variant="secondary" size="sm" className={INERT} aria-disabled={page >= pages - 1} onClick={() => turn(1)}>
               Next
             </Button>
           </nav>

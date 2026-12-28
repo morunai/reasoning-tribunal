@@ -12,7 +12,7 @@ import { researchReport, researchSections } from "@/lib/report";
 export function Research() {
   const { bundle } = useBundle();
   const sections = useMemo(() => researchSections(bundle, { links: true }), [bundle]);
-  const contents = useMemo(() => sections.flatMap((s) => headings(s.markdown)), [sections]);
+  const contents = useMemo(() => sections.flatMap((s) => headings(s.markdown, [2, 3])), [sections]);
   const save = () => {
     const url = URL.createObjectURL(new Blob([researchReport(bundle)], { type: "text/markdown;charset=utf-8" }));
     const link = document.createElement("a");

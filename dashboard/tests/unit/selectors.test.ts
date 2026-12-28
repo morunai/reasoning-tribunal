@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { citedBy, filterEntries, NO_FILTERS } from "@/lib/evidence";
 import { createResolver, tribunalArms } from "@/lib/resolver";
-import { armAnswer, conditionLabels, evidenceSize, METRICS, outcomeCounts, referenceArm, studyOptions } from "@/lib/selectors";
+import { armAnswer, conditionLabels, evidenceSize, METRICS, outcomeCounts, referenceArm, revisedStanding, scoresDiffer, scoresOf, statusQuoText, studyOptions } from "@/lib/selectors";
+import { findObjects } from "@/app/search";
+import { roundTicks } from "@/components/shared/bar-panel";
 import { ratio } from "@/lib/format";
 import { demo, full } from "../fixtures/bundles";
 
@@ -63,10 +65,10 @@ describe("decision study", () => {
   it("falls back to the options and conditions of the analysis", () => {
     const rich = full();
     const options = studyOptions(rich.decision_study!, rich.analysis!.decision);
-    expect(options.get("stay")).toEqual({ label: "Stay in Harrowmere", statusQuo: true });
+    expect(options.get("stay")).toEqual({ label: "Stay in Harrowmere", statusQuo: true, findOut: false });
     expect(conditionLabels(rich).get("wants-work")).toBe("She wants the work itself");
     const own = { ...rich.decision_study!, options: [{ id: "x", label: "Own option" }] };
-    expect(studyOptions(own, rich.analysis!.decision).get("x")).toEqual({ label: "Own option", statusQuo: null });
+    expect(studyOptions(own, rich.analysis!.decision).get("x")).toEqual({ label: "Own option", statusQuo: null, findOut: null });
   });
 });
 
@@ -91,4 +93,50 @@ describe("evidence filters", () => {
     expect(citedBy(resolver, "by:claude", "D").size).toBeGreaterThan(5);
     expect(citedBy(resolver, "F99", "D").size).toBe(0);
   });
+});
+
+describe("what must not be lost or overstated", () => {
+  const { decision_study: study, arms } = demo();
+  const assessment = study!.assessment!;
+
+  it("shows every score of every assessor", () => {
+    const shown = assessment.rubric.flatMap((r) => study!.arms.flatMap((arm) => scoresOf(assessment, arm.id, r.criterion)));
+    expect(shown).toHaveLength(assessment.scores!.length);
+    const differing = assessment.rubric.flatMap((r) => study!.arms.filter((arm) => scoresDiffer(scoresOf(assessment, arm.id, r.criterion))));
+    expect(differing).toHaveLength(6);
+  });
+
+  it("does not read finding out first as a change", () => {
+    const at = (statusQuo: boolean | null, findOut: boolean | null) => statusQuoText({ label: "x", statusQuo, findOut });
+    expect(at(false, true)).toMatch(/neither the status quo nor a change/);
+    expect(at(true, false)).toBe("chooses the option marked as status quo");
+    expect(at(false, false)).toBe("chooses an option not marked as status quo");
+    expect(at(null, null)).toMatch(/does not mark/);
+  });
+
+  it("counts revised challenges that still stand", () => {
+    expect(revisedStanding(arms.find((arm) => arm.id === "D")!.tribunal!)).toBe(6);
+  });
+});
+
+describe("search", () => {
+  const objects = createResolver(demo()).all();
+  it("drops no kind silently and gives the true total", () => {
+    const every = findObjects(objects, "the", Infinity);
+    const cut = findObjects(objects, "the", 60);
+    expect(cut.total).toBe(every.total);
+    expect(cut.shown.length).toBeLessThanOrEqual(60);
+    expect(new Set(cut.shown.map((o) => o.kind))).toEqual(new Set(every.shown.map((o) => o.kind)));
+    expect(findObjects(objects, "claude.r1.X2").shown[0]!.ref).toBe("claude.r1.X2");
+  });
+});
+
+it("gives charts that are compared the same round steps", () => {
+  expect(roundTicks(22)).toEqual([0, 10, 20]);
+  expect(roundTicks(3)).toEqual([0, 1, 2, 3]);
+  expect(roundTicks(1)).toEqual([0, 1]);
+  for (const max of [1, 7, 22, 35, 99, 100, 450, 12345]) {
+    expect(roundTicks(max).length).toBeLessThanOrEqual(5);
+    expect(roundTicks(max).at(-1)!).toBeLessThanOrEqual(max);
+  }
 });

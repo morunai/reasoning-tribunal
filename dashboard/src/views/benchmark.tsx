@@ -12,10 +12,10 @@ import { OriginBlock } from "@/components/shared/origin";
 import { Select } from "@/components/shared/select";
 import { Empty } from "@/components/ui/knowns/empty";
 import { Tabs, TabsList, TabsContent, TabsTrigger } from "@/components/ui/knowns/tabs";
-import type { Arm } from "@/lib/bundle-types";
+import type { Arm, TribunalRun } from "@/lib/bundle-types";
 import { bytes, dollars, duration, integer, plural, ratio } from "@/lib/format";
 import { OUTCOME, OUTCOMES } from "@/lib/labels";
-import { armAnswer, outcomeCounts, referenceArm } from "@/lib/selectors";
+import { armAnswer, outcomeCounts, referenceArm, revisedStanding } from "@/lib/selectors";
 import { DecisionStudyTab } from "./decision-study";
 
 const TABS = ["cost", "record", "answers", "study"] as const;
@@ -128,12 +128,19 @@ function Effort() {
   );
 }
 
+/** What the outcomes do not show: a revision ends the exchange, not always the challenge. */
+function standingNote({ label, tribunal }: { label: string; tribunal: TribunalRun }): string {
+  const revised = revisedStanding(tribunal);
+  return `${label}. ${tribunal.challenges.filter((c) => c.standing).length} still stand${revised ? `, ${revised} of them after a revision that nobody checked again` : ""}.`;
+}
+
 function Record() {
   const { arms } = useArms();
   if (!arms.length) {
     return <Empty bordered className="mt-5" title="No tribunal run has a result" description="Findings and challenges are recorded only by tribunal arms." />;
   }
   const counts = arms.map((arm) => ({ arm, by: outcomeCounts(arm.tribunal.challenges) }));
+  const most = Math.max(1, ...counts.flatMap(({ by }) => Object.values(by)));
   const used = OUTCOMES.filter((o) => counts.some(({ by }) => by[o] > 0));
   return (
     <OriginBlock origin="experiment" className="mt-5">
@@ -141,9 +148,11 @@ function Record() {
         {counts.map(({ arm, by }) => (
           <BarPanel
             key={arm.id}
-            title={`How the ${arm.tribunal.challenges.length} challenges of run ${arm.id} ended`}
+            title={`What became of the ${plural(arm.tribunal.challenges.length, "challenge")} of run ${arm.id}`}
             unit="challenges"
-            note={arm.label}
+            // Both runs on one axis: equal lengths are equal counts.
+            max={most}
+            note={standingNote(arm)}
             rows={used.map((o) => ({ name: OUTCOME[o].label, value: by[o] }))}
             format={integer}
           />

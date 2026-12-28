@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { createResolver } from "../../src/lib/resolver";
 import { layoutMap } from "../../src/views/hypotheses/map-layout";
 import { alternativePairs, buildMatrix, countedLinks, reviewSummary, sharedWith, shownLinks } from "../../src/views/hypotheses/model";
+import { notesOf } from "../../src/views/hypotheses/comparison";
+import { tallyLinks, tallyText } from "../../src/lib/selectors";
 import { full } from "../fixtures/bundles";
 import { invented, withHypotheses } from "./hypotheses.fixture";
 
@@ -23,6 +25,10 @@ describe("review filter and counts", () => {
     expect(countedLinks(h1!.supporting, false)).toHaveLength(3);
     expect(countedLinks(h4!.supporting, false)).toHaveLength(0);
   });
+  it("never gives a bare number: the review stands beside it", () => {
+    expect(tallyText(tallyLinks(h1!.supporting))).toBe("3: 2 confirmed, 1 disputed");
+    expect(tallyText(tallyLinks([]))).toBe("0");
+  });
   it("keeps confirmed links only when asked", () => {
     expect(shownLinks(h1!.supporting, true).map((l) => l.ref)).toEqual(["F3", "F4"]);
     expect(countedLinks(h1!.counter, true)).toEqual([]);
@@ -40,10 +46,20 @@ describe("matrix", () => {
   });
   it("shows evidence claimed by competing explanations", () => {
     const [f1, f5] = matrix.shared;
-    expect(f1!.use).toEqual({ competing: ["H1", "H2"], split: false });
-    expect(f5!.use).toEqual({ competing: [], split: true });
+    expect(f1!.use).toMatchObject({ competing: ["H1", "H2"], split: false });
+    expect(f5!.use).toMatchObject({ competing: [], split: true });
     expect(f5!.linked).toEqual(["H1", "H2", "H3"]);
     expect(f5!.cells.has("H4")).toBe(false);
+  });
+  it("says when a note rests on a disputed link", () => {
+    const link = (ref: string, status: "confirmed" | "disputed") => ({ ref, note: "", review: { status, reviewer_model: "m", note: null } });
+    const [a, b] = invented().map((h) => ({ ...h, supporting: [], counter: [], alternatives: [] as string[] }));
+    a!.alternatives = [b!.id];
+    a!.supporting = [link("F1", "confirmed")] as never;
+    b!.supporting = [link("F1", "disputed")] as never;
+    const [row] = buildMatrix([a!, b!], identify).shared;
+    expect(row!.use).toEqual({ competing: [a!.id, b!.id], split: false, disputed: { competing: true, split: false } });
+    expect(notesOf(row!)[0]).toMatch(/, including disputed links$/);
   });
   it("does not let a rejected link make an item shared", () => {
     expect(matrix.single.find((row) => row.key === "D:F6")).toMatchObject({ linked: ["H3"], use: { competing: [], split: false } });

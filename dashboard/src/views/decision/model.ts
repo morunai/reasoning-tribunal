@@ -76,6 +76,9 @@ export function evaluate(decision: Decision, toggles: Toggles): Evaluation {
   return { rules, applying, favoured, conflict: speaking > 1 && !favoured.some((f) => f.rules.length === speaking) };
 }
 
+/** Conditions that a rule names or that the verdict lists. Switching any other changes nothing that the browser can work out. */
+export const usedConditions = ({ rules, verdict }: Decision): ReadonlySet<string> => new Set([...verdict.conditional_on, ...rules.flatMap((r) => [...r.when.all, ...r.when.none])]);
+
 export interface Comparison {
   /** Ids whose setting differs from the one of the analysis. */
   changed: string[];
@@ -83,6 +86,8 @@ export interface Comparison {
   unmet: string[];
   /** Conditions the verdict names that the analysis does not define. */
   unknown: string[];
+  /** Changed ids that no rule names and the verdict does not list. The logic of the analysis cannot say what they change. */
+  unused: string[];
   /** What the rules say about the option the verdict chose. */
   rules: "only_chosen" | "chosen_and_others" | "others" | "none";
   /**
@@ -102,9 +107,11 @@ export function compareWithVerdict(decision: Decision, toggles: Toggles, evaluat
   const chosen = favoured.some((f) => f.option.id === chosen_option);
   const rules = !favoured.length ? "none" : !chosen ? "others" : favoured.length > 1 ? "chosen_and_others" : "only_chosen";
   const follows = unmet.length === 0 && chosen;
+  const used = usedConditions(decision);
   return {
     changed,
     unmet,
+    unused: changed.filter((id) => !used.has(id)),
     unknown: conditional_on.filter((id) => !known.has(id)),
     rules,
     banner: changed.length > 0 && !follows ? "reader" : "recorded",
@@ -145,7 +152,10 @@ function share(lists: string[][]): Shared {
 export interface VerdictComparison {
   /** Which columns chose which option, in the order in which the options first appear. */
   choices: { option: string; columns: number[] }[];
+  /** Among the columns that list conditions at all. Empty when fewer than two do. */
   conditions: Shared;
+  /** Columns with an empty list. Their statements may name conditions all the same, so they are not compared. */
+  unlisted: number[];
   /** References named among the reasons. That two methods name the same one does not mean that they read it alike. */
   refs: Shared;
 }
@@ -154,9 +164,12 @@ export interface VerdictComparison {
 export function compareVerdicts(verdicts: readonly Verdict[], refId: (ref: string) => string = (ref) => ref): VerdictComparison {
   const chosen = share(verdicts.map((v) => [v.chosen_option]));
   const everyone = verdicts.map((_, i) => i);
+  const listed = everyone.filter((i) => verdicts[i]!.conditional_on.length > 0);
+  const { all, some } = share(listed.map((i) => verdicts[i]!.conditional_on));
   return {
     choices: [...chosen.all.map((option) => ({ option, columns: everyone })), ...chosen.some.map(({ id, columns }) => ({ option: id, columns }))],
-    conditions: share(verdicts.map((v) => v.conditional_on)),
+    conditions: listed.length > 1 ? { all, some: some.map(({ id, columns }) => ({ id, columns: columns.map((i) => listed[i]!) })) } : { all: [], some: [] },
+    unlisted: everyone.filter((i) => !listed.includes(i)),
     refs: share(verdicts.map((v) => v.because.flatMap((b) => b.refs.map(refId)))),
   };
 }

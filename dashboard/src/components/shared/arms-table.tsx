@@ -18,8 +18,8 @@ export function ArmsTable({ arms }: { arms: Arm[] }) {
       rows={arms}
       rowKey={(arm) => arm.id}
       columns={[
-        { id: "id", header: "Arm", cell: (arm) => <span className="font-mono text-[12px]">{arm.id}</span> },
-        { id: "label", header: "What was done", cell: (arm) => arm.label, className: "min-w-56" },
+        { id: "id", header: "Arm", cell: (arm) => <span className="font-mono text-[12px] whitespace-nowrap">{arm.id}</span> },
+        { id: "label", header: "What was done", cell: (arm) => arm.label, className: "min-w-44" },
         {
           id: "status",
           header: "Status",

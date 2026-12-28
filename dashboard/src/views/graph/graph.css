@@ -1,7 +1,8 @@
 /* The argument graph. Colours are tokens; see src/styles/tokens.css. */
 @import "@xyflow/react/dist/base.css";
 
-.graph-canvas .react-flow {
+.graph-canvas .react-flow,
+.graph-below {
   color-scheme: inherit;
   --xy-background-color: transparent;
   --xy-minimap-background-color: var(--panel);
@@ -12,21 +13,23 @@
 .graph-canvas .react-flow__viewport-portal {
   z-index: -1;
 }
-.graph-canvas .react-flow__minimap {
+.graph-below .react-flow__minimap {
+  position: static;
+  flex: none;
+  margin: 0;
   border: 1px solid var(--border-strong);
-  margin: 10px;
 }
-.graph-canvas .react-flow__minimap-node {
+.graph-below .react-flow__minimap-node {
   fill: var(--border-strong);
 }
-.graph-canvas .react-flow__minimap-node[class*="graph-mini-answer"],
-.graph-canvas .react-flow__minimap-node[class*="graph-mini-finding"] {
+.graph-below .react-flow__minimap-node[class*="graph-mini-answer"],
+.graph-below .react-flow__minimap-node[class*="graph-mini-finding"] {
   fill: var(--primary);
 }
-.graph-canvas .react-flow__minimap-node[class*="graph-mini-challenge"] {
+.graph-below .react-flow__minimap-node[class*="graph-mini-challenge"] {
   fill: var(--rel-challenges);
 }
-.graph-canvas .react-flow__minimap-node[class*="graph-mini-objection"] {
+.graph-below .react-flow__minimap-node[class*="graph-mini-objection"] {
   fill: var(--rel-objects);
 }
 
@@ -73,7 +76,7 @@
   flex-direction: column;
   width: 100%;
   height: 100%;
-  padding: 7px 14px 7px 9px;
+  padding: 6px 14px 6px 9px;
   text-align: left;
 }
 .graph-open:focus-visible {
@@ -92,11 +95,12 @@
   max-width: 100%;
   overflow: hidden;
   font-family: var(--font-mono);
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 600;
   text-overflow: ellipsis;
 }
 .graph-kind {
+  font-size: 12px;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -106,14 +110,14 @@
   flex: none;
   margin-top: 3px;
   overflow: hidden;
-  font-size: 12px;
-  line-height: 17px;
+  font-size: 13px;
+  line-height: 18px;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
 .graph-card[data-type="answer"] .graph-text {
-  font-size: 13px;
-  line-height: 19px;
+  font-size: 14px;
+  line-height: 20px;
   -webkit-line-clamp: 6;
 }
 .graph-foot {
@@ -124,13 +128,13 @@
   margin-top: auto;
   overflow: hidden;
   font-family: var(--font-mono);
-  font-size: 10.5px;
-  line-height: 14px;
+  font-size: 12px;
+  line-height: 15px;
   white-space: nowrap;
 }
 /* An exhibit: its number on a strip. */
 .graph-card[data-type="entry"] .graph-head {
-  margin: -7px -14px 0 -9px;
+  margin: -6px -14px 0 -9px;
   padding: 3px 14px 3px 9px;
   border-bottom: 1px solid var(--border);
   background: var(--muted);
@@ -147,7 +151,7 @@
   background: var(--background);
   color: var(--primary);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1;
   transform: translate(50%, -50%);
 }
@@ -244,7 +248,7 @@
   stroke-width: 4px;
   paint-order: stroke;
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 12px;
 }
 @keyframes graph-draw {
   from {

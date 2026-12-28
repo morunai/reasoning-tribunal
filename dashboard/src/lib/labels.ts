@@ -224,5 +224,8 @@ export const METHOD: Record<StudyArm["method"], string> = {
   chamber: "several models that object to each other",
 };
 
+/** For a verdict with an empty list of conditions. It can name some in its statement, so "none" would be wrong. */
+export const NO_LISTED_CONDITIONS = "no condition is listed separately; see the statement";
+
 /** Stands wherever two statements are shown as conflicting. */
 export const CONFLICT_NOTE = "Two conflicting statements do not by themselves show dishonesty or lack of progress.";

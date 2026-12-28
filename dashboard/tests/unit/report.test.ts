@@ -21,6 +21,18 @@ describe("research report", () => {
     expect(report).not.toMatch(/undefined|\[object|NaN/);
   });
 
+  it("holds every score, and does not turn an empty list into a statement", () => {
+    const bundle = demo();
+    const report = researchReport(bundle);
+    const { assessment } = bundle.decision_study!;
+    for (const { note } of assessment!.scores!) expect(report).toContain(note!.slice(0, 11).trim());
+    expect(report.split("Assessor 2: ").length - 1).toBe(assessment!.scores!.length / 2);
+    expect(report).toContain("by the study's own rule; see the notes");
+    expect(report).not.toContain("added nothing material");
+    expect(report).toContain("no condition is listed separately; see the statement");
+    expect(report).toContain("- **O4 ");
+  });
+
   it("writes links that all resolve", () => {
     const bundle = full();
     const resolver = createResolver(bundle);

@@ -20,7 +20,7 @@ Source: knowns-ui.com, repository `knowns-dev/knowns-ui` on GitHub, copied on 20
 | `knowns-core` | `src/lib/knowns/utils.ts` | Class names and focus ring |
 | `motion` | `src/lib/knowns/motion.tsx`, `motion-utils.ts`, `src/styles/knowns.css` | Needed by `tabs` |
 
-Changes to the copies: shadows and large corners were removed where the app shows them; the line under the tabs moves at once; every duration of a copied component is at most 120 ms; `"use client"` lines were removed. The shape of `empty` follows shadcn/ui, as its header says.
+Changes to the copies: shadows and large corners were removed where the app shows them; the line under the tabs moves at once; every duration of a copied component is at most 120 ms; `"use client"` lines were removed; `command-menu` has an optional `count` for its result line; the backdrop colour is a token. The shape of `empty` follows shadcn/ui, as its header says.
 
 The badge, tooltip, accordion, segmented control, menu, input, textarea and alert were installed with these or tried, and deleted again because nothing uses them. The item `knowns-icons`, which holds logos of models, tools and sign-in providers that are **not** under the MIT licence, was never installed.
 

@@ -12,13 +12,12 @@ const EDGE = 14;
 export const hatch = "repeating-linear-gradient(135deg, var(--border) 0 1px, transparent 1px 6px)";
 export const gapText = ({ from, to, weeks }: Gap) => `${isoDay(from)} to ${isoDay(to)} (${plural(weeks, "week")})`;
 
-export function Strip({ weeks, gaps, period, bounds, onChange }: { weeks: Week[]; gaps: Gap[]; period: Period; bounds: Period; onChange: (next: Period) => void }) {
+export function Strip({ weeks, most, gaps, period, bounds, onChange }: { weeks: Week[]; /** Largest count without filters, so that a filter only lowers bars. */ most: number; gaps: Gap[]; period: Period; bounds: Period; onChange: (next: Period) => void }) {
   const [box, width] = useWidth();
   const start = useRef<number | null>(null);
   const [draft, setDraft] = useState<Period | null>(null);
   const shown = draft ?? period;
   const x = scale(bounds, width, EDGE, EDGE);
-  const most = Math.max(1, ...weeks.map((w) => w.count));
   const top = 18;
   const high = (count: number) => (count / most) * (HEIGHT - top);
 
@@ -93,7 +92,7 @@ export function Strip({ weeks, gaps, period, bounds, onChange }: { weeks: Week[]
               <div className="pointer-events-none absolute top-0 left-0 bg-background/70" style={{ width: x(shown.from), height: HEIGHT }} />
               <div className="pointer-events-none absolute top-0 right-0 bg-background/70" style={{ left: x(shown.to + 1), height: HEIGHT }} />
               <div className="pointer-events-none absolute top-0 border-y-2 border-primary" style={{ left: x(shown.from), width: x(shown.to + 1) - x(shown.from), height: HEIGHT }} />
-              <span className="absolute top-[3px] left-4 bg-panel px-1 font-mono text-[11px] leading-[14px] text-muted-foreground">most in one week: {most}</span>
+              <span className="absolute top-[3px] left-4 bg-panel px-1 font-mono text-[11px] leading-[14px] text-muted-foreground">full height: {plural(most, "excerpt")} in one week</span>
             </div>
             {(["from", "to"] as const).map((edge) => (
               <div

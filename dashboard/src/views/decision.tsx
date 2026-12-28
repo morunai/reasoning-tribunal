@@ -4,6 +4,7 @@ import { useMemo, useRef, useState } from "react";
 import { ArmScope } from "@/app/arm-context";
 import { useBundle } from "@/app/bundle-context";
 import { href } from "@/app/router";
+import { focusAfter } from "@/app/focus";
 import { useMedia } from "@/app/use-media";
 import { Section, ViewHeader } from "@/components/shared/layout";
 import { LongText } from "@/components/shared/long-text";
@@ -12,11 +13,12 @@ import { Button } from "@/components/ui/knowns/button";
 import { Empty } from "@/components/ui/knowns/empty";
 import type { AnalysisProvenance, Decision } from "@/lib/bundle-types";
 import { utc } from "@/lib/format";
+import { METHOD } from "@/lib/labels";
 import { cn } from "@/lib/utils";
 import { Assumptions } from "./decision/assumptions";
 import { DecisionMap } from "./decision/map";
 import { Reasons } from "./decision/marks";
-import { compareWithVerdict, conditionsOf, defaultToggles, evaluate, type Toggles } from "./decision/model";
+import { compareWithVerdict, conditionsOf, defaultToggles, evaluate, verdictColumns, type Toggles } from "./decision/model";
 import { OptionList, type OptionsState } from "./decision/options";
 import { Methods, VerdictPanel, type Names } from "./decision/verdict";
 
@@ -63,6 +65,11 @@ function Content({ decision, provenance }: { decision: Decision; provenance: Ana
   const comparison = useMemo(() => compareWithVerdict(decision, toggles, evaluation), [decision, toggles, evaluation]);
   const isOn = (id: string) => toggles[id] === true;
   const reset = () => change(defaultToggles(decision));
+  const resetFromBanner = () => {
+    reset();
+    // The button goes with the banner.
+    focusAfter(() => document.getElementById("verdict"));
+  };
 
   const names = useMemo((): Names => {
     const options = new Map(decision.options.map((o) => [o.id, o.label]));
@@ -94,18 +101,42 @@ function Content({ decision, provenance }: { decision: Decision; provenance: Ana
     assumptions.current?.focus({ preventScroll: true });
   };
 
+  /** Whose verdict the headline repeats. The rule by which it was picked is in the author's note, not in the bundle's fields. */
+  const { bundle } = useBundle();
+  const source = useMemo(() => {
+    const adopted = verdictColumns(decision.verdict, decision.verdicts_by_source).filter((c) => c.adopted);
+    if (!adopted.length) return null;
+    const names = adopted.map(({ source: id }) => {
+      const arm = bundle.decision_study?.arms.find((a) => a.id === id);
+      return arm ? `${id} (${METHOD[arm.method]})` : id;
+    });
+    return `${names.join(" and ")}, one of ${decision.verdicts_by_source.length} methods`;
+  }, [decision, bundle]);
+  const note = useRef<HTMLElement>(null);
+  const showNote = () => {
+    note.current?.scrollIntoView({ block: "center" });
+    note.current?.focus({ preventScroll: true });
+  };
+
   return (
     <>
       <ViewHeader title="Decision" lead={decision.question}>
-        <p className="mt-3 text-[13px] font-medium">{QUALITATIVE}</p>
-        <p className="measure mt-1 text-[12px] text-muted-foreground">
-          Written by {provenance.author_model} after the run, {utc(provenance.written_utc)}. A reference shows what a sentence names as its support; it does not show that the support is sound.
-        </p>
-        {decision.note && <LongText className="measure mt-1 text-[12px] text-muted-foreground" text={decision.note} rest="The rest of the author's note" />}
+        <p className="mt-2 text-[13px] font-medium">{QUALITATIVE}</p>
       </ViewHeader>
 
       <OriginBlock origin="decision_recommendation">
-        <VerdictPanel decision={decision} evaluation={evaluation} comparison={comparison} isOn={isOn} names={names} onAdjust={adjust} onReset={reset} />
+        <VerdictPanel decision={decision} evaluation={evaluation} comparison={comparison} isOn={isOn} names={names} source={source} onSource={showNote} onAdjust={adjust} onReset={resetFromBanner} />
+        <aside ref={note} tabIndex={-1} aria-label="About this decision" className="mt-4 text-[13px] text-muted-foreground outline-none">
+          {decision.note && (
+            <>
+              <h2 className="label mb-1">Author's note</h2>
+              <LongText by="paragraph" className="max-w-[95ch]" text={decision.note} rest="The rest of the author's note" />
+            </>
+          )}
+          <p className="mt-2 max-w-[95ch]">
+            Written by {provenance.author_model} after the run, {utc(provenance.written_utc)}. A reference shows what a sentence names as its support; it does not show that the support is sound.
+          </p>
+        </aside>
       </OriginBlock>
 
       <Methods decision={decision} names={names} />

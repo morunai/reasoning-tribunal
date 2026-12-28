@@ -113,6 +113,11 @@
 }
 
 @media print {
+  /* Paper has nothing to click, so what is folded on screen is printed. */
+  details::details-content {
+    content-visibility: visible;
+    block-size: auto;
+  }
   @page {
     margin: 20mm 18mm;
   }
@@ -153,7 +158,8 @@
     overflow-wrap: normal;
     white-space: normal;
   }
-  .ref-link {
+  /* The dashed frame stays: it marks what was written after the run. */
+  .ref-link:not(.border-dashed) {
     border: 0 !important;
     padding: 0 !important;
   }

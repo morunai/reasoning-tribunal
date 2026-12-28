@@ -1,6 +1,7 @@
 import { useArms } from "@/app/arm-context";
 import { useBundle } from "@/app/bundle-context";
 import { href } from "@/app/router";
+import { useMedia } from "@/app/use-media";
 import { ArmsTable } from "@/components/shared/arms-table";
 import { CaseNote } from "@/components/shared/case-note";
 import { DataTable } from "@/components/shared/data-table";
@@ -20,6 +21,28 @@ export function Overview() {
   const { arms, selected } = useArms();
   const size = evidenceSize(bundle.case);
   const run = selected?.tribunal;
+  // Beside the question where there is room. On a narrow screen the answer comes first.
+  const roomy = useMedia("(min-width: 900px)");
+  const material = (
+    <section aria-labelledby="material">
+      <h2 id="material" className="label mb-2.5 text-primary">
+        The material
+      </h2>
+      <Facts
+        items={[
+          ["Documents", size.documents ? `${size.documents}, ${bytes(size.documentBytes)}` : "none supplied"],
+          ["Passages in documents", size.passages.document],
+          ["Passages in the context", size.passages.context],
+          ["Passages in the question", size.passages.question],
+          ["Dates sent", size.dated ? `${sentTime(size.first).slice(0, 10)} to ${sentTime(size.last).slice(0, 10)}` : "no passage is dated"],
+          ["Last run ended", utc(bundle.bundle.created_utc)],
+        ]}
+      />
+      <p className="mt-2 text-[12px] text-muted-foreground">
+        A passage is a paragraph or a dated excerpt. The number says how the text is divided, not how strong the evidence is.
+      </p>
+    </section>
+  );
   return (
     <>
       <ViewHeader title="Overview" />
@@ -30,24 +53,7 @@ export function Overview() {
           </h2>
           <p className="measure text-[19px] leading-[1.6] whitespace-pre-line">{bundle.case.question.trim()}</p>
         </section>
-        <section aria-labelledby="material">
-          <h2 id="material" className="label mb-2.5 text-primary">
-            The material
-          </h2>
-          <Facts
-            items={[
-              ["Documents", size.documents ? `${size.documents}, ${bytes(size.documentBytes)}` : "none supplied"],
-              ["Passages in documents", size.passages.document],
-              ["Passages in the context", size.passages.context],
-              ["Passages in the question", size.passages.question],
-              ["Dates sent", size.dated ? `${sentTime(size.first).slice(0, 10)} to ${sentTime(size.last).slice(0, 10)}` : "no passage is dated"],
-              ["Last run ended", utc(bundle.bundle.created_utc)],
-            ]}
-          />
-          <p className="mt-2 text-[12px] text-muted-foreground">
-            A passage is a paragraph or a dated excerpt. The number says how the text is divided, not how strong the evidence is.
-          </p>
-        </section>
+        {roomy && material}
       </div>
 
       {run && selected ? (
@@ -94,7 +100,9 @@ export function Overview() {
             </OriginBlock>
           </Section>
 
-          <Section title={`Findings of run ${selected.id}`} lead="Each finding with what it quotes. The stamp repeats the label a model chose. A flag means that a challenge beneath the finding still stands, not that the challenge is right.">
+          {!roomy && <div className="mt-10 border-t border-border pt-4">{material}</div>}
+
+          <Section title={`Findings of run ${selected.id}`} lead="Each finding with what it quotes. The stamp repeats the label a model chose. A flag marks a finding that the synthesis calls contested, or a serious challenge beneath it that still stands. Challenges filed as a note are listed in the inspector. A flag does not mean that the challenge is right.">
             <OriginBlock origin="experiment">
               <div className="grid grid-cols-[minmax(0,1fr)] gap-3 @3xl:grid-cols-2">
                 {run.findings.map((finding) => (
@@ -136,9 +144,12 @@ export function Overview() {
           </Section>
         </>
       ) : (
+        <>
+        {!roomy && <div className="mt-10 border-t border-border pt-4">{material}</div>}
         <Section title="Tribunal runs">
           <Empty bordered title="No tribunal run has a result" description="This bundle holds only arms in which one model worked alone, or runs that failed. Their answers are in the benchmark lab." />
         </Section>
+        </>
       )}
 
       <Section

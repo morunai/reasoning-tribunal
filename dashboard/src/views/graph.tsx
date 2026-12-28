@@ -3,6 +3,7 @@ import { ChevronDown, ChevronUp, GitFork } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useArms } from "@/app/arm-context";
 import { useBundle } from "@/app/bundle-context";
+import { focusAfter } from "@/app/focus";
 import { href, useLocation } from "@/app/router";
 import { useMedia } from "@/app/use-media";
 import { ViewHeader } from "@/components/shared/layout";
@@ -12,6 +13,7 @@ import { Empty } from "@/components/ui/knowns/empty";
 import { useInspector } from "@/inspector/inspector-context";
 import type { Node, NodeType, Relation, TribunalRun } from "@/lib/bundle-types";
 import { plural } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import { factsOf } from "./graph/facts";
 import { GraphCanvas, type Aim } from "./graph/canvas";
 import { LegendLine } from "./graph/marks";
@@ -57,6 +59,10 @@ function Graph({ run, arm }: { run: TribunalRun; arm: string }) {
   const [term, setTerm] = useState("");
   const [at, setAt] = useState(-1);
   const [notice, setNotice] = useState("");
+  const [legend, setLegend] = useState(false);
+  // Where the focus goes from controls that remove themselves.
+  const field = useRef<HTMLInputElement>(null);
+  const all = useRef<HTMLButtonElement>(null);
 
   const scene = useMemo(() => sceneOf(model, view, filters, LIMIT), [model, view, filters]);
   const rows = useMemo(() => (mode === "outline" ? outline(model, view, filters) : []), [mode, model, view, filters]);
@@ -92,13 +98,13 @@ function Graph({ run, arm }: { run: TribunalRun; arm: string }) {
   );
 
   const show = useCallback(
-    (id: string) => {
+    (id: string, focus = false) => {
       const next = reveal(model, view, id);
       const allowed = admit(model, next, filters, id);
       setView(next);
       setFilters(allowed);
       setNotice(allowed === filters ? "" : "Some filters were removed to show it.");
-      setAim((now) => ({ turn: now.turn + 1, id, with: [], pulse: true }));
+      setAim((now) => ({ turn: now.turn + 1, id, with: [], pulse: true, focus }));
     },
     [model, view, filters],
   );
@@ -147,6 +153,19 @@ function Graph({ run, arm }: { run: TribunalRun; arm: string }) {
   const selected = current && (current.arm ?? arm) === arm ? (run.graph.nodes.find((node) => node.ref === current.ref)?.id ?? null) : null;
   const drawn = useMemo(() => new Set(scene.nodes.map((node) => node.id)), [scene]);
   const filtered = filters.types.size + filters.relations.size > 0;
+  /** The signs of the links in short. The panel "Legend and filters" explains each. */
+  const strip = (
+    <>
+      <ul aria-label="Signs of the links" className="flex flex-wrap gap-x-5 gap-y-1 text-[12px]">
+        {RELATIONS.filter((relation) => relationCounts.has(relation)).map((relation) => (
+          <li key={relation} className="flex items-center gap-1.5">
+            <LegendLine relation={relation} /> {RELATION[relation].label}
+          </li>
+        ))}
+      </ul>
+      <p className="mt-1.5 text-[12px] text-muted-foreground">Every line is a link that the run recorded. No line means that one thing caused another.</p>
+    </>
+  );
   const hit = at >= 0 && hits[at] ? model.nodes.get(hits[at])! : null;
 
   return (
@@ -158,7 +177,10 @@ function Graph({ run, arm }: { run: TribunalRun; arm: string }) {
               key={value}
               type="button"
               aria-pressed={mode === value}
-              onClick={() => setChosen(value)}
+              onClick={() => {
+                setChosen(value);
+                setAsking(false);
+              }}
               className="label h-[30px] px-3 text-muted-foreground not-first:border-l not-first:border-border-strong hover:text-foreground aria-pressed:bg-accent aria-pressed:text-accent-foreground pointer-coarse:h-10"
             >
               {value}
@@ -169,6 +191,7 @@ function Graph({ run, arm }: { run: TribunalRun; arm: string }) {
           <label className="min-w-0 flex-1">
             <span className="label mb-1 block text-muted-foreground">Find a reference or wording</span>
             <input
+              ref={field}
               type="search"
               className="field w-full"
               value={term}
@@ -184,12 +207,17 @@ function Graph({ run, arm }: { run: TribunalRun; arm: string }) {
           <Button variant="secondary" size="md" aria-label="Next match" title="Next match (Enter)" disabled={!hits.length} onClick={() => step(1)} icon={<ChevronDown />} />
         </div>
         <div className="flex gap-2">
-          <Button variant="secondary" size="md" onClick={() => (model.nodes.size > LARGE && mode === "canvas" ? setAsking(true) : openAll())}>
+          <Button ref={all} variant="secondary" size="md" onClick={() => (model.nodes.size > LARGE && mode === "canvas" ? setAsking(true) : openAll())}>
             Expand all
           </Button>
           <Button variant="secondary" size="md" onClick={closeAll}>
             Collapse all
           </Button>
+          {roomy && (
+            <Button variant="secondary" size="md" aria-expanded={legend} aria-controls="graph-legend" onClick={() => setLegend(!legend)}>
+              Legend and filters
+            </Button>
+          )}
         </div>
       </div>
       <p id="graph-hits" role="status" className="mt-1.5 text-[12px] text-muted-foreground">
@@ -204,7 +232,14 @@ function Graph({ run, arm }: { run: TribunalRun; arm: string }) {
             {model.nodes.size > LIMIT && ` of ${model.nodes.size}`} and up to {plural(run.graph.edges.length, "link")}. Arranging them can take several seconds, and the picture will be dense. The outline shows the same in reading order.
           </p>
           <div className="flex flex-wrap gap-2">
-            <Button variant="primary" size="sm" onClick={openAll}>
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => {
+                openAll();
+                focusAfter(() => all.current);
+              }}
+            >
               Draw all
             </Button>
             <Button
@@ -213,18 +248,26 @@ function Graph({ run, arm }: { run: TribunalRun; arm: string }) {
               onClick={() => {
                 setChosen("outline");
                 openAll();
+                focusAfter(() => all.current);
               }}
             >
               Use the outline
             </Button>
-            <Button variant="ghost" size="sm" onClick={() => setAsking(false)}>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setAsking(false);
+                focusAfter(() => all.current);
+              }}
+            >
               Cancel
             </Button>
           </div>
         </div>
       )}
 
-      <div className="grid grid-cols-[minmax(0,1fr)] mt-3 gap-5 @4xl:grid-cols-[minmax(0,1fr)_15.5rem]">
+      <div className={cn("mt-3 grid grid-cols-[minmax(0,1fr)] gap-5", (legend || !roomy) && "@4xl:grid-cols-[minmax(0,1fr)_15.5rem]")}>
         <div className="min-w-0">
           <div className="mb-2 flex min-h-6 flex-wrap items-center gap-x-4 gap-y-1 text-[12.5px]">
             {mode === "canvas" ? (
@@ -244,14 +287,27 @@ function Graph({ run, arm }: { run: TribunalRun; arm: string }) {
               </p>
             )}
             {filtered && (
-              <Button variant="quiet" size="xs" onClick={() => setFilters(NO_FILTERS)}>
+              <Button
+                variant="quiet"
+                size="xs"
+                onClick={() => {
+                  setFilters(NO_FILTERS);
+                  focusAfter(() => field.current);
+                }}
+              >
                 Clear filters
               </Button>
             )}
             {mode === "canvas" && selected && !drawn.has(selected) && (
               <span>
                 {model.nodes.get(selected)!.ref} is open in the inspector but not drawn.{" "}
-                <button type="button" className="text-primary underline underline-offset-2" onClick={() => show(selected)}>
+                <button type="button" className="text-primary underline underline-offset-2"
+                  onClick={() => {
+                    // The canvas holds the focus until the card is there.
+                    document.querySelector<HTMLElement>(".graph-canvas")?.focus({ preventScroll: true });
+                    show(selected, true);
+                  }}
+                >
                   Draw it
                 </button>
               </span>
@@ -260,7 +316,10 @@ function Graph({ run, arm }: { run: TribunalRun; arm: string }) {
           {!scene.nodes.length && mode === "canvas" ? (
             <Empty bordered role="status" size="sm" title="The filters hide everything" description="The starting points themselves are filtered out." />
           ) : mode === "canvas" ? (
-            <GraphCanvas scene={scene} facts={facts} contents={contents} selected={selected} aim={aim} onInspect={inspect} onToggle={toggle} onOutline={() => setChosen("outline")} />
+            <GraphCanvas scene={scene} facts={facts} contents={contents} selected={selected} aim={aim} onInspect={inspect} onToggle={toggle} onOutline={() => {
+                setChosen("outline");
+                focusAfter(() => document.querySelector<HTMLElement>('[role="treeitem"][tabindex="0"]'));
+              }} legend={strip} />
           ) : rows.length ? (
             <GraphOutline rows={rows} facts={facts} selected={selected} aim={aim} onInspect={inspect} onToggle={toggle} onGroup={group} />
           ) : (
@@ -273,7 +332,7 @@ function Graph({ run, arm }: { run: TribunalRun; arm: string }) {
           </p>
         </div>
 
-        <aside aria-label="Legend and filters" className="grid grid-cols-[minmax(0,1fr)] content-start gap-6 @xl:max-@4xl:grid-cols-2">
+        <aside id="graph-legend" hidden={roomy && !legend} aria-label="Legend and filters" className="not-[[hidden]]:grid grid-cols-[minmax(0,1fr)] content-start gap-6 @xl:max-@4xl:grid-cols-2">
           <fieldset className="min-w-0">
             <legend className="label mb-2 text-primary">Links</legend>
             <ul className="space-y-2.5">

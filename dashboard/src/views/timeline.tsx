@@ -1,7 +1,8 @@
 import { Clock } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type Ref } from "react";
 import { useArms } from "@/app/arm-context";
 import { useBundle } from "@/app/bundle-context";
+import { focusAfter } from "@/app/focus";
 import { href } from "@/app/router";
 import { Section, ViewHeader } from "@/components/shared/layout";
 import { OriginBlock } from "@/components/shared/origin";
@@ -11,6 +12,7 @@ import { Button } from "@/components/ui/knowns/button";
 import { Empty } from "@/components/ui/knowns/empty";
 import { useInspector } from "@/inspector/inspector-context";
 import { integer, plural } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import { CONFLICT_NOTE } from "@/lib/labels";
 import { Compare } from "./timeline/compare";
 import { Lanes } from "./timeline/lanes";
@@ -63,6 +65,50 @@ export function TimelineView() {
   return <Dated dated={dated} undated={undated.length} />;
 }
 
+/** Never `disabled`: a button that becomes disabled while it has the focus loses it. */
+const INERT = "aria-disabled:cursor-default aria-disabled:opacity-60";
+
+/** A day to type. One that cannot be used stays in the field, with the reason, until it is corrected. */
+function DayField({ label, day, bounds, take, field }: { label: string; day: number; bounds: Period; take: (value: string) => boolean; field?: Ref<HTMLInputElement> }) {
+  const id = useId();
+  const [draft, setDraft] = useState(isoDay(day));
+  const [wrong, setWrong] = useState(false);
+  useEffect(() => {
+    setDraft(isoDay(day));
+    setWrong(false);
+  }, [day]);
+  const range = `${isoDay(bounds.from)} to ${isoDay(bounds.to)}`;
+  const enter = () => setWrong(!take(draft.trim()));
+  return (
+    <div className="relative">
+      <label htmlFor={id} className="label mb-1 block text-muted-foreground">
+        {label}
+      </label>
+      <input
+        ref={field}
+        id={id}
+        type="text"
+        inputMode="numeric"
+        maxLength={10}
+        placeholder="yyyy-mm-dd"
+        aria-description={`Year, month, day; from ${range}`}
+        aria-invalid={wrong || undefined}
+        aria-describedby={wrong ? `${id}-wrong` : undefined}
+        className={cn("field w-32 font-mono", wrong && "border-critical")}
+        value={draft}
+        onChange={(event) => setDraft(event.target.value)}
+        onBlur={enter}
+        onKeyDown={(event) => event.key === "Enter" && enter()}
+      />
+      {wrong && (
+        <p id={`${id}-wrong`} role="alert" className="mt-1 w-32 text-[12px] leading-snug text-critical">
+          Not a day of this case. Use {range}.
+        </p>
+      )}
+    </div>
+  );
+}
+
 function Dated({ dated, undated }: { dated: DatedEntry[]; undated: number }) {
   const { bundle, resolver } = useBundle();
   const { selected } = useArms();
@@ -109,6 +155,8 @@ function Dated({ dated, undated }: { dated: DatedEntry[]; undated: number }) {
     };
   }, [dated, thread, flag, first, last, record]);
 
+  const most = useMemo(() => Math.max(1, ...bucketWeeks(dated.map((e) => e.at), first, last).map((w) => w.count)), [dated, first, last]);
+
   const within = useMemo(() => {
     const seen = (marks: Mark[]) => marks.some((m) => inPeriod(m.at, period));
     return {
@@ -132,11 +180,15 @@ function Dated({ dated, undated }: { dated: DatedEntry[]; undated: number }) {
     setThread("");
     setFlag("");
     setPeriod(bounds);
+    // The button goes away with the filters.
+    focusAfter(() => start.current);
   };
+  const start = useRef<HTMLInputElement>(null);
   const typed = (edge: "from" | "to", value: string) => {
     const day = parseSent(value);
-    if (day === null || day < bounds.from || day > bounds.to) return;
+    if (day === null || day < bounds.from || day > bounds.to) return false;
     setPeriod(clampPeriod(edge === "from" ? { from: day, to: Math.max(day, period.to) } : { from: Math.min(day, period.from), to: day }, bounds));
+    return true;
   };
 
   return (
@@ -147,7 +199,7 @@ function Dated({ dated, undated }: { dated: DatedEntry[]; undated: number }) {
         {undated > 0 && ` ${plural(undated, "passage")} of this case ${undated === 1 ? "has" : "have"} no send time and ${undated === 1 ? "is" : "are"} not on the axis.`}
       </p>
 
-      <div role="group" aria-label="Filters and period" className="flex flex-wrap items-end gap-x-4 gap-y-3">
+      <div role="group" aria-label="Filters and period" className="flex flex-wrap items-start gap-x-4 gap-y-3">
         {record.threads.length > 0 && (
           <Select className="w-40" label="Thread" value={thread} onChange={setThread} choices={[{ value: "", label: "All" }, ...record.threads.map((t) => ({ value: t, label: t }))]} />
         )}
@@ -155,37 +207,19 @@ function Dated({ dated, undated }: { dated: DatedEntry[]; undated: number }) {
           <Select className="w-40" label="Flag" value={flag} onChange={setFlag} choices={[{ value: "", label: "All" }, ...record.flags.map((t) => ({ value: t, label: t }))]} />
         )}
         {(["from", "to"] as const).map((edge) => (
-          <label key={edge}>
-            <span className="label mb-1 block text-muted-foreground">{edge === "from" ? "Shown from" : "to"}</span>
-            {/* The key brings back the date in force after an entry outside the case. */}
-            <input
-              key={period[edge]}
-              type="text"
-              inputMode="numeric"
-              maxLength={10}
-              placeholder="yyyy-mm-dd"
-              aria-description={`Year, month, day; from ${isoDay(bounds.from)} to ${isoDay(bounds.to)}`}
-              className="field w-32 font-mono"
-              defaultValue={isoDay(period[edge])}
-              onBlur={(event) => {
-                typed(edge, event.target.value);
-                event.target.value = isoDay(period[edge]);
-              }}
-              onKeyDown={(event) => event.key === "Enter" && typed(edge, event.currentTarget.value)}
-            />
-          </label>
+          <DayField key={edge} field={edge === "from" ? start : undefined} label={edge === "from" ? "Shown from" : "to"} day={period[edge]} bounds={bounds} take={(value) => typed(edge, value)} />
         ))}
-        <div role="group" aria-label="Move the period" className="flex flex-wrap gap-2">
-          <Button variant="secondary" disabled={period.from === bounds.from} onClick={() => setPeriod(shiftPeriod(period, -1, bounds))}>
+        <div role="group" aria-label="Move the period" className="flex flex-wrap gap-2 self-start pt-5">
+          <Button variant="secondary" className={INERT} aria-disabled={period.from === bounds.from} onClick={() => !(period.from === bounds.from) && setPeriod(shiftPeriod(period, -1, bounds))}>
             Earlier
           </Button>
-          <Button variant="secondary" disabled={period.to === bounds.to} onClick={() => setPeriod(shiftPeriod(period, 1, bounds))}>
+          <Button variant="secondary" className={INERT} aria-disabled={period.to === bounds.to} onClick={() => !(period.to === bounds.to) && setPeriod(shiftPeriod(period, 1, bounds))}>
             Later
           </Button>
-          <Button variant="secondary" disabled={period.from === period.to} onClick={() => setPeriod(zoomPeriod(period, 0.5, bounds))}>
+          <Button variant="secondary" className={INERT} aria-disabled={period.from === period.to} onClick={() => !(period.from === period.to) && setPeriod(zoomPeriod(period, 0.5, bounds))}>
             Zoom in
           </Button>
-          <Button variant="secondary" disabled={whole} onClick={() => setPeriod(zoomPeriod(period, 2, bounds))}>
+          <Button variant="secondary" className={INERT} aria-disabled={whole} onClick={() => !(whole) && setPeriod(zoomPeriod(period, 2, bounds))}>
             Zoom out
           </Button>
         </div>
@@ -206,7 +240,7 @@ function Dated({ dated, undated }: { dated: DatedEntry[]; undated: number }) {
         <p className="measure mb-2 text-[12.5px] text-muted-foreground">
           The strip shows how many excerpts were selected, not how strongly anyone felt. Drag across it, or move its two handles, to choose the period.
         </p>
-        <Strip weeks={shown.weeks} gaps={shown.gaps} period={period} bounds={bounds} onChange={setPeriod} />
+        <Strip most={most} weeks={shown.weeks} gaps={shown.gaps} period={period} bounds={bounds} onChange={setPeriod} />
         {shown.gaps.length > 0 && (
           <details className="mt-2 text-[12.5px]">
             <summary className="w-fit text-muted-foreground">
@@ -243,10 +277,11 @@ function Dated({ dated, undated }: { dated: DatedEntry[]; undated: number }) {
       <Section title="How to read it">
         <ul className="measure list-disc space-y-1.5 pl-4 text-[13px]">
           <li>A finding stands at the dates of the passages it quotes. When it quotes several dates, a line joins them, with a tick at each one. The line does not mean that the finding covers the time in between.</li>
+          {record.hypotheses && <li>On the line of a hypothesis a square is a passage cited in support of it, and two bars are a passage cited against it. More marks do not make it better supported.</li>}
           <li>An outlined tick is a passage cited only through something else, or one of several places where the quoted words occur. A faint tick belongs to a passage that the filters leave out. ‹ and › mean that cited dates lie outside the period.</li>
           {record.tensions.length > 0 ? (
             <li>
-              A connector joins passages that a challenge about contradictory evidence, or the links for and against a hypothesis, put on opposite sides. {CONFLICT_NOTE}
+              A connector joins passages that a challenge about contradictory evidence, or the links for and against a hypothesis, put on opposite sides. The first says that they conflict. The second says only that one was cited for the hypothesis and one against it. {CONFLICT_NOTE}
             </li>
           ) : (
             <li>No dated passages are joined as conflicting: no challenge about contradictory evidence and no hypothesis puts two of them on opposite sides.</li>

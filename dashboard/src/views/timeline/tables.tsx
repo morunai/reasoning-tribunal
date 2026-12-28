@@ -22,6 +22,7 @@ const Marks = ({ marks }: { marks: Mark[] }) => (
             through <RefLink to={m.via} />
           </span>
         )}
+        {m.side && <span>{m.side === "both" ? "in support and against" : m.side === "for" ? "in support" : "against"}</span>}
         {m.ambiguous && <span className="text-muted-foreground">one of several places</span>}
       </li>
     ))}
@@ -53,11 +54,12 @@ export function Tables({
 }) {
   const [all, setAll] = useState(false);
   const citing = (items: Placed[], id: string) => items.filter((item) => item.marks.some((m) => m.entry === id)).map((item) => item.ref);
-  const conflicts = (id: string) => tensions.filter((t) => t.sides.some((s) => s.marks.some((m) => m.entry === id))).map((t) => t.id);
+  const conflicts = (id: string) => tensions.filter((t) => t.says === "read as conflicting by" && t.sides.some((s) => s.marks.some((m) => m.entry === id))).map((t) => t.id);
   return (
     <Section title="The same data as tables" lead="They follow the period and the filters above.">
       <OriginBlock origin="experiment">
         <h3 className="mb-1 font-medium">What the author wrote</h3>
+        <p className="measure mb-2 text-[12px] text-muted-foreground">Each passage as it stands in the input. The bundle does not record who wrote it; a supplied document can hold words of somebody else.</p>
         {entries.length ? (
           <DataTable
             label="Dated passages"
@@ -102,13 +104,14 @@ export function Tables({
       )}
       {tensions.length > 0 && (
         <div className="mt-7">
-          <h3 className="mb-1 font-medium">Passages read as conflicting</h3>
+          <h3 className="mb-1 font-medium">Passages set against each other</h3>
           <DataTable
-            label="Passages read as conflicting"
+            label="Passages set against each other"
             rows={tensions}
             rowKey={(t) => t.id}
             columns={[
-              { id: "ref", header: "Read by", cell: (t) => <RefLink to={t.id} /> },
+              { id: "ref", header: "By", cell: (t) => <RefLink to={t.id} /> },
+              { id: "how", header: "How", cell: (t) => (t.says === "cited for and against" ? `cited on two sides of one explanation${t.caution ? ` (${t.caution})` : ""}` : "read as conflicting") },
               { id: "layer", header: "Layer", cell: (t) => <OriginTag origin={t.origin} /> },
               { id: "a", header: "One side", cell: (t) => <SideCell tension={t} side={0} />, className: "min-w-56" },
               { id: "b", header: "The other side", cell: (t) => <SideCell tension={t} side={1} />, className: "min-w-56" },

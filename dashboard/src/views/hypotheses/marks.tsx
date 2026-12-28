@@ -1,16 +1,13 @@
 /** Words and shapes of this view. A shape never stands without its word. */
-import type { ReactNode } from "react";
 import { ClassTag, FlagTag } from "@/components/shared/origin";
-import type { Hypothesis, ReviewedLink, ReviewStatus } from "@/lib/bundle-types";
-import { REVIEW } from "@/lib/labels";
+import type { Hypothesis, ReviewedLink } from "@/lib/bundle-types";
 import { cn } from "@/lib/utils";
 import { ClassGlyph } from "@/components/shared/glyph";
 import type { Side } from "./model";
 
-export const SIDE: Record<Side, string> = { supporting: "supports", counter: "counts against" };
+/** A link that resolves shows that its target exists, not that it supports anything. So no word here says that it does. */
+export const SIDE: Record<Side, string> = { supporting: "cited for", counter: "cited against" };
 export const PROPOSED = "proposed, not established";
-
-const SHORT_REVIEW: Record<ReviewStatus, string> = { unreviewed: "not reviewed", confirmed: "confirmed", disputed: "disputed", rejected: "rejected" };
 
 const EXPLAIN: Record<Hypothesis["epistemic_status"], string> = {
   supported_as_self_report: "Someone says so in the input. Nothing independent backs it.",
@@ -54,24 +51,6 @@ export function SideGlyph({ side, className }: { side: Side; className?: string 
         <path d="M0 8h10M10 2.5v11M14 2.5v11" />
       )}
     </svg>
-  );
-}
-
-const REVIEW_SHAPE: Record<ReviewStatus, ReactNode> = {
-  unreviewed: <path d="M3 3h10v10H3z" strokeDasharray="2.5 2.5" />,
-  confirmed: <path d="M2.5 8.5 6.5 12.5 13.5 4" />,
-  disputed: <path d="M8 2v7M8 12v2" strokeWidth="2" />,
-  rejected: <path d="M3.5 3.5l9 9M12.5 3.5l-9 9" />,
-};
-
-export function ReviewMark({ status, wordHidden = false }: { status: ReviewStatus; wordHidden?: boolean }) {
-  return (
-    <span title={REVIEW[status]} className={cn("inline-flex items-center gap-1 whitespace-nowrap", status === "confirmed" ? "text-foreground" : status === "disputed" ? "text-flag" : "text-muted-foreground")}>
-      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden className="size-2.5 flex-none">
-        {REVIEW_SHAPE[status]}
-      </svg>
-      <span className={wordHidden ? "sr-only" : undefined}>{SHORT_REVIEW[status]}</span>
-    </span>
   );
 }
 

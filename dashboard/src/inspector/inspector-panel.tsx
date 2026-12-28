@@ -2,6 +2,7 @@ import { ArrowLeft, Pin, PinOff, X } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
 import { ArmScope } from "@/app/arm-context";
 import { useBundle } from "@/app/bundle-context";
+import { focusAfter } from "@/app/focus";
 import { useLocation } from "@/app/router";
 import { useMedia } from "@/app/use-media";
 import { Button } from "@/components/ui/knowns/button";
@@ -22,7 +23,7 @@ function Dossier({ target, actions, takeFocus = false }: { target: Resolved; act
     if (body.current) body.current.scrollTop = 0;
   }, [target.id, takeFocus]);
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="flex min-h-0 flex-1 flex-col" data-current-object={takeFocus || undefined}>
       <div className="flex flex-none items-start gap-1 border-b border-border bg-panel py-2 pr-2 pl-4">
         <h2 ref={heading} tabIndex={-1} className="min-w-0 flex-1 outline-none">
           <span className="label block text-muted-foreground">
@@ -58,7 +59,11 @@ function Current({ canPin }: { canPin: boolean }) {
         <>
           {back && <Button variant="ghost" size="sm" aria-label="Back to the previous object" title="Back" onClick={back} icon={<ArrowLeft />} />}
           {canPin && pinned?.id !== current.id && (
-            <Button variant="ghost" size="sm" aria-label="Pin this object" title="Pin: keep it open while you look at others" onClick={() => pin(current.id)} icon={<Pin />} />
+            <Button variant="ghost" size="sm" aria-label="Pin this object" title="Pin: keep it open while you look at others" onClick={() => {
+                pin(current.id);
+                // The button goes away, and the object stays the current one.
+                focusAfter(() => document.querySelector<HTMLElement>("[data-current-object] h2"));
+              }} icon={<Pin />} />
           )}
           <Button variant="ghost" size="sm" aria-label="Close inspector" title="Close" onClick={close} icon={<X />} />
         </>
@@ -98,14 +103,17 @@ export function InspectorPanel() {
     return (
       <aside aria-label="Inspector" className="no-print flex w-[27rem] flex-none flex-col divide-y divide-border-strong border-l border-border-strong bg-background">
         {pinned && (both || !current) && (
-          <Dossier target={pinned} actions={<Button variant="ghost" size="sm" aria-label="Unpin" title="Unpin" onClick={() => pin(null)} icon={<PinOff />} />} />
+          <Dossier target={pinned} actions={<Button variant="ghost" size="sm" aria-label="Unpin" title="Unpin" onClick={() => {
+                pin(null);
+                focusAfter(() => document.querySelector<HTMLElement>("[data-current-object] h2") ?? document.querySelector("main"));
+              }} icon={<PinOff />} />} />
         )}
         <Current canPin />
       </aside>
     );
   }
   return (
-    <Sheet open={open} onOpenChange={(next) => !next && close()} label="Inspector" bare className="w-screen border-0">
+    <Sheet open={open} onOpenChange={(next) => !next && close()} label="Inspector" bare closeOnLink className="w-screen border-0">
       {open && <Current canPin={false} />}
     </Sheet>
   );

@@ -8,6 +8,13 @@ export interface BarRow {
   value: number | null;
 }
 
+/** Round steps from 0, at most four of them, none above `max`. */
+export function roundTicks(max: number): number[] {
+  const size = 10 ** Math.floor(Math.log10(Math.max(1, max)));
+  const step = [size / 10, size / 5, size / 2, size, size * 2, size * 5].map((s) => Math.max(1, Math.round(s))).find((s) => max / s < 4) ?? size;
+  return Array.from({ length: Math.floor(max / step) + 1 }, (_, i) => i * step);
+}
+
 /**
  * One measure as bars, always next to a table with the exact numbers. One colour, because the bars differ only in
  * length; rows keep the order of the bundle, because an order by size would read as a ranking.
@@ -18,12 +25,15 @@ export function BarPanel({
   rows,
   format,
   note,
+  max,
 }: {
   title: string;
   unit: string;
   rows: BarRow[];
   format: (value: number | null) => string;
   note?: string;
+  /** Largest value of all panels that are meant to be compared. They then share one axis. */
+  max?: number;
 }) {
   const longest = Math.max(...rows.map((row) => row.name.length));
   const columns: Column<BarRow>[] = [
@@ -43,7 +53,8 @@ export function BarPanel({
               <CartesianGrid horizontal={false} stroke="var(--grid-line)" />
               <XAxis
                 type="number"
-                domain={[0, "auto"]}
+                domain={[0, max ?? "auto"]}
+                ticks={max === undefined ? undefined : roundTicks(max)}
                 allowDecimals={false}
                 tickCount={4}
                 tickFormatter={compact}

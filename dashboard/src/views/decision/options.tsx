@@ -5,7 +5,7 @@ import { RefList } from "@/components/shared/ref-link";
 import type { DecisionOption } from "@/lib/bundle-types";
 import { cn } from "@/lib/utils";
 import { facetsOf, REVERSIBILITY, type Facet } from "./layout";
-import { OptionStamps } from "./marks";
+import { Id, OptionStamps } from "./marks";
 
 export interface OptionsState {
   options: DecisionOption[];
@@ -44,7 +44,9 @@ function OptionItem({ option, chosen, rules, open, toggle }: { option: DecisionO
       <h3>
         <button type="button" aria-expanded={open} aria-controls={id} onClick={toggle} className="flex w-full items-start gap-3 p-4 text-left hover:bg-muted">
           <span className="min-w-0 flex-1 space-y-2">
-            <span className="block text-[16px] leading-snug font-semibold">{option.label}</span>
+            <span className="block text-[16px] leading-snug font-semibold">
+              <Id>{option.id}</Id> {option.label}
+            </span>
             <OptionStamps option={option} chosen={chosen} rules={rules} />
           </span>
           <ChevronDown aria-hidden className={cn("mt-0.5 size-4 flex-none text-muted-foreground", open && "rotate-180")} />

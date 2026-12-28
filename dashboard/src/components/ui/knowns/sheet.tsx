@@ -36,7 +36,7 @@ const MOTION = `
   [data-kn-sheet][data-side=top][open]{translate:0 -100%}
   [data-kn-sheet][data-side=bottom][open]{translate:0 100%}
 }
-[data-kn-sheet]::backdrop{background:rgb(0 0 0/.4);opacity:1;transition:opacity var(--kn-dur-slow,280ms) var(--kn-ease-out,cubic-bezier(.22,1,.36,1)),overlay var(--kn-dur-slow,280ms) allow-discrete,display var(--kn-dur-slow,280ms) allow-discrete}
+[data-kn-sheet]::backdrop{background:var(--backdrop);opacity:1;transition:opacity var(--kn-dur-slow,280ms) var(--kn-ease-out,cubic-bezier(.22,1,.36,1)),overlay var(--kn-dur-slow,280ms) allow-discrete,display var(--kn-dur-slow,280ms) allow-discrete}
 [data-kn-sheet]:not([open])::backdrop{opacity:0;transition-duration:calc(var(--kn-dur-slow,280ms)*.67)}
 @starting-style{[data-kn-sheet][open]::backdrop{opacity:0}}
 @media (prefers-reduced-motion:reduce){

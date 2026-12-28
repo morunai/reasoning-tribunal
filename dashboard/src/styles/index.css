@@ -21,6 +21,8 @@
     font-size: 14px;
     line-height: 1.55;
     -webkit-text-size-adjust: 100%;
+    /* The fonts would draw (c) as a copyright sign, -- as one dash and != as one sign. Recorded words are shown as they are. */
+    font-variant-ligatures: none;
   }
   button,
   [role="button"],
@@ -37,6 +39,13 @@
   }
   main:focus-visible {
     outline: none;
+  }
+  /* The shell scrolls inside itself; the page behind it never does. Paper has to flow. */
+  @media screen {
+    html:has(.app-frame),
+    html:has(.app-frame) body {
+      overflow: hidden;
+    }
   }
 }
 

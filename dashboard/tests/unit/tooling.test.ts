@@ -3,9 +3,11 @@ import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { fileURLToPath } from "node:url";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { addressesIn, bundlesIn, check, findTerms, termPatterns } from "../../scripts/check-public.mjs";
-import { allowed, checkBundle, checkHost } from "../../scripts/private.mjs";
+import { resolveConfig } from "vite";
+import { allowed, checkBundle, checkHost, privateServer } from "../../scripts/private.mjs";
 
 let base: string;
 let root: string;
@@ -83,6 +85,61 @@ describe("check:public", () => {
     expect(problems({ termsFile: join(base, "missing") }).join()).toMatch(/could not be read/);
   });
 
+  it("finds a bundle and data wherever they lie and however they are written", () => {
+    const secret = DATA.replace("true", "false");
+    const places = ["x.json", "../docs/x.json", "../docs/assets/x.json", "../examples/x.json", "src/x.JSON", "tests/x.jsonl", "../notes.txt"];
+    for (const path of places) {
+      put(path, secret);
+      expect(problems().join("\n"), path).toContain("holds a bundle that is not marked synthetic");
+      rmSync(join(root, path));
+    }
+    put("tests/x.jsonl", `{"a":1}\n${secret}\n`);
+    // Put together here, so that this file does not look like one itself.
+    put("src/x.ts", `export default {"schema_version":"1.0","bundle":{${JSON.stringify("synthetic")}: false},"arms":[]}`);
+    put("src/arms.json", '[{"id":"A"}]');
+    const found = problems();
+    expect(found).toContain("tests/x.jsonl: holds a bundle that is not marked synthetic");
+    expect(found).toContain("src/x.ts: holds a bundle that is not marked synthetic");
+    expect(found).toContain("src/arms.json: a file of data in src/ that is not on the allowlist");
+  });
+
+  it("refuses exported private reports, recordings and pictures in any folder", () => {
+    put("../docs/research-report-x-PRIVATE.md", "x");
+    put("../docs/renamed.md", "# R\n\n**Private data.** This report quotes private material. Do not publish it.");
+    put("run.har", "{}");
+    put("../examples/x.heic", "x");
+    expect(problems().sort()).toEqual(
+      [
+        "../docs/research-report-x-PRIVATE.md: named like an exported private report",
+        "../docs/renamed.md: an exported report of a private bundle",
+        "run.har: a log or a recording of a test run",
+        "../examples/x.heic: a picture that is not on the allowlist",
+      ].sort(),
+    );
+  });
+
+  it("notes entries that no person has read, without failing", () => {
+    const entry = { path: "public/demo.json", sha256: createHash("sha256").update(DATA).digest("hex"), reviewed: "Scanned. Not yet read by a person." };
+    put("public-allowlist.json", JSON.stringify({ files: [entry] }));
+    const result = check({ root, repository: base, git: false });
+    expect(result.problems).toEqual([]);
+    expect(result.warnings).toHaveLength(1);
+  });
+
+  it("finds a term behind escapes, invisible characters, markup, missing accents and UTF-16", () => {
+    const patterns = termPatterns({ terms: [{ term: "Hồ Điệp Zqx" }, "Wuxly Fomp"] });
+    for (const text of ['{"a":"H\\u1ed3 \\u0110i\\u1ec7p Zqx"}', "Ho Diep Zqx", "Hồ Đi\u00adệp Zqx", "Hồ\u200b Điệp Zqx"]) expect(findTerms(text, patterns), text).toEqual([{ line: 1, term: 0 }]);
+    for (const text of ["x\nWuxly **Fomp**", "x\nWuxly_Fomp", "x\nwuxly-fomp"]) expect(findTerms(text, patterns), text).toEqual([{ line: 2, term: 1 }]);
+    const terms = join(base, "../terms-of-this-test.json");
+    writeFileSync(terms, JSON.stringify({ terms: ["Vraxolim", {}] }));
+    writeFileSync(join(root, "src.txt"), Buffer.from("\ufeffa Vraxolim", "utf16le"));
+    writeFileSync(join(root, "blob.bin"), Buffer.from([1, 0, 2]));
+    const result = check({ root, repository: base, git: false, termsFile: terms });
+    rmSync(terms);
+    expect(result.problems).toEqual(["Entry 1 of the private term list holds no text, so nothing was searched for it.", "dashboard/src.txt:1: matches private term 0"]);
+    expect(result.terms).toMatchObject({ count: 1, binary: 1 });
+  });
+
   it("matches short terms as whole words, and in either Unicode form", () => {
     const patterns = termPatterns({ terms: [{ term: "An" }, { term: "Hồ Điệp" }] });
     expect(findTerms("answer\nan apple", patterns)).toEqual([{ line: 2, term: 0 }]);
@@ -103,6 +160,16 @@ describe("pnpm private", () => {
     expect(() => checkBundle(join(base, "link.json"), root)).toThrow(/inside the repository/);
     symlinkSync(outside, join(root, "link.json"));
     expect(() => checkBundle(join(root, "link.json"), root)).toThrow(/inside the repository/);
+  });
+
+  it("never copies the console of the page into the terminal, also when an agent starts it", async () => {
+    vi.stubEnv("AI_AGENT", "test");
+    vi.stubEnv("CLAUDECODE", "1");
+    const root = fileURLToPath(new URL("../..", import.meta.url));
+    const served = await resolveConfig({ root, mode: "private", logLevel: "silent", server: privateServer(5174) }, "serve");
+    expect(served.server.forwardConsole.enabled).toBe(false);
+    expect((await resolveConfig({ root, logLevel: "silent" }, "serve")).server.forwardConsole.enabled).toBe(false);
+    vi.unstubAllEnvs();
   });
 
   it("serves this machine and this page only", () => {

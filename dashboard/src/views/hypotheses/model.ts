@@ -76,6 +76,8 @@ export interface SharedUse {
   competing: string[];
   /** The item is cited in support of one hypothesis and against another. */
   split: boolean;
+  /** Whether a disputed link is among those that `competing` or `split` rests on. */
+  disputed: { competing: boolean; split: boolean };
 }
 
 export interface MatrixRow {
@@ -106,7 +108,7 @@ export function buildMatrix(hypotheses: readonly Hypothesis[], identify: (ref: s
     if (!shownLinks([cited.link], confirmedOnly).length) continue;
     const key = identify(cited.link.ref) ?? cited.link.ref;
     let row = rows.get(key);
-    if (!row) rows.set(key, (row = { key, ref: cited.link.ref, cells: new Map(), linked: [], use: { competing: [], split: false } }));
+    if (!row) rows.set(key, (row = { key, ref: cited.link.ref, cells: new Map(), linked: [], use: { competing: [], split: false, disputed: { competing: false, split: false } } }));
     row.cells.set(cited.hypothesis, [...(row.cells.get(cited.hypothesis) ?? []), cited]);
   }
   const pairs = alternativePairs(hypotheses);
@@ -117,9 +119,14 @@ export function buildMatrix(hypotheses: readonly Hypothesis[], identify: (ref: s
     const [support, counter] = [on("supporting"), on("counter")];
     row.linked = hypotheses.map((h) => h.id).filter((id) => support.includes(id) || counter.includes(id));
     const competing = new Set(pairs.filter((p) => support.includes(p.a) && support.includes(p.b)).flatMap((p) => [p.a, p.b]));
+    const disputed = (ids: readonly string[], sides: readonly Side[]) =>
+      ids.some((id) => row.cells.get(id)?.some((c) => sides.includes(c.side) && c.link.review.status === "disputed") ?? false);
+    const shared = support.filter((id) => competing.has(id));
+    const split = support.some((id) => counter.some((other) => other !== id));
     row.use = {
-      competing: support.filter((id) => competing.has(id)),
-      split: support.some((id) => counter.some((other) => other !== id)),
+      competing: shared,
+      split,
+      disputed: { competing: disputed(shared, ["supporting"]), split: split && disputed(row.linked, SIDES) },
     };
     matrix[row.linked.length > 1 ? "shared" : row.linked.length ? "single" : "rejected"].push(row);
   }

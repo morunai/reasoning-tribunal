@@ -34,10 +34,10 @@ const SQUARE: Record<ButtonSize, string> = {
 
 // Quiet buttons sit in running text: no fixed height, just a hair of padding for the focus ring.
 const QUIET_SIZE: Record<ButtonSize, string> = {
-  xs: "gap-1 rounded-[5px] px-0.5 text-[12px] [&_svg]:size-3",
-  sm: "gap-1 rounded-[5px] px-0.5 text-[12.5px] [&_svg]:size-3.5",
-  md: "gap-1.5 rounded-[6px] px-0.5 text-[13.5px] [&_svg]:size-4",
-  lg: "gap-1.5 rounded-[6px] px-0.5 text-sm [&_svg]:size-[17px]",
+  xs: "gap-1 rounded-(--radius) px-0.5 text-[12px] [&_svg]:size-3",
+  sm: "gap-1 rounded-(--radius) px-0.5 text-[12.5px] [&_svg]:size-3.5",
+  md: "gap-1.5 rounded-(--radius) px-0.5 text-[13.5px] [&_svg]:size-4",
+  lg: "gap-1.5 rounded-(--radius) px-0.5 text-sm [&_svg]:size-[17px]",
 };
 
 const SIZES = ["xs", "sm", "md", "lg"] as const;

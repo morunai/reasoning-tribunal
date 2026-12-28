@@ -4,7 +4,7 @@
  */
 import { isRejected, type CitedLink, type MatrixRow, type Pair } from "./model";
 
-export const SIZE = { hypothesis: { width: 264, height: 116 }, item: { width: 256, height: 64 }, port: { width: 108, height: 22 } };
+export const SIZE = { hypothesis: { width: 272, height: 132 }, item: { width: 256, height: 64 }, port: { width: 128, height: 22 } };
 const GAP = { columns: 170, hypotheses: 36, items: 14 };
 const ARC = { first: 44, step: 26 };
 

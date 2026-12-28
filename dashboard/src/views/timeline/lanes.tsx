@@ -12,7 +12,7 @@ import type { Origin } from "@/lib/bundle-types";
 import { plural, sentTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { axisTicks, LEFT, pack, RIGHT, scale } from "./layout";
-import { inPeriod, isoDay, type DatedEntry, type Gap, type Mark, type Period, type Placed, type Tension } from "./model";
+import { inPeriod, isoDay, tensionLabel, type DatedEntry, type Gap, type Mark, type Period, type Placed, type Tension } from "./model";
 import { hatch } from "./strip";
 import { useWidth } from "./use-width";
 
@@ -24,6 +24,8 @@ const RAIL_ROW = 40;
 const CHIP = 32;
 /** Rows of labelled passages before the labels are left out. */
 const LABELLED_ROWS = 6;
+
+const SIDES = { for: "in support", against: "against", both: "in support and against" } as const;
 
 const mono = (text: string) => text.length * 7.3;
 
@@ -147,18 +149,22 @@ export function Lanes({
     const { rows, count } = pack(lines.map((l) => ({ x0: l.x0 - mono(l.item.ref) - CHIP - 2, x1: l.x1 + 6 })), 6);
     return { lines: lines.map((l, i) => ({ ...l, row: rows[i]! })), count };
   };
-  const rails = (() => {
+  const railsOf = (origin: "run" | "later") => {
     const lines = tensions
+      .filter((item) => (item.origin === "experiment") === (origin === "run"))
       .map((item) => {
         const l = line(item.sides.flatMap((s) => s.marks), item.first, item.last);
-        const size = mono(`read as conflicting by ${item.ref}`) + 24;
+        const size = mono(tensionLabel(item)) + 24;
         const start = Math.max(4, Math.min(l.x0 - 6, width - size - 4));
         return { item, ...l, start, end: Math.max(l.x1 + 6, start + size) };
       })
       .filter((l) => l.inside.length);
     const { rows, count } = pack(lines.map((l) => ({ x0: l.start, x1: l.end })), 8);
     return { lines: lines.map((l, i) => ({ ...l, row: rows[i]! })), count };
-  })();
+  };
+  const rails = railsOf("run");
+  // What a hypothesis cites on two sides belongs to the layer of the hypotheses, not to the record.
+  const laterRails = railsOf("later");
   const read = spans(findings);
   const guessed = hypotheses && spans(hypotheses);
 
@@ -169,7 +175,8 @@ export function Lanes({
   const readTop = railTop + rails.count * RAIL_ROW + 6;
   const readBody = readTop + HEAD + 4;
   const guessTop = readBody + Math.max(1, read.count) * SPAN_ROW + 10;
-  const guessBody = guessTop + HEAD + 4;
+  const laterTop = guessTop + HEAD + 4;
+  const guessBody = laterTop + laterRails.count * RAIL_ROW;
   const height = guessed ? guessBody + Math.max(1, guessed.count) * SPAN_ROW + 8 : guessTop;
 
   // Lines from the selected object to its exhibits.
@@ -177,10 +184,11 @@ export function Lanes({
     (l) => l.item.id === current?.id,
   );
   const rail = rails.lines.find((l) => l.item.id === chosen?.id);
+  const laterRail = laterRails.lines.find((l) => l.item.id === chosen?.id);
   const lit = new Set([...(selected?.item.marks ?? []), ...(chosen?.sides.flatMap((s) => s.marks) ?? [])].map((m) => m.entry));
 
   const hints = (next: Hint) => ({ onPointerEnter: () => setHint(next), onFocus: () => setHint(next) });
-  const dates = (marks: Mark[]) => marks.map((m) => `${isoDay(m.at)} ${m.entry}${m.ambiguous ? " (one of several places)" : ""}${m.via ? ` (through ${m.via})` : ""}`).join(", ");
+  const dates = (marks: Mark[]) => marks.map((m) => `${isoDay(m.at)} ${m.entry}${m.side ? `, cited ${SIDES[m.side]}` : ""}${m.ambiguous ? " (one of several places)" : ""}${m.via ? ` (through ${m.via})` : ""}`).join("; ");
 
   const spanButtons = (set: typeof read, dashed: boolean) =>
     set.lines.map(({ item, inside, x0, x1, before, after, row }) => {
@@ -211,17 +219,65 @@ export function Lanes({
           <span aria-hidden className={cn("absolute top-[13px] border-t", (dashed || on) && "border-t-[1.5px]", dashed && "border-dashed")} style={{ left: x0 - start - 5, width: x1 - x0 + 5, borderColor: colour }} />
           {before && <span aria-hidden className="absolute top-[7px] font-mono text-[11px] leading-[13px]" style={{ left: x0 - start - 4, color: colour, background: "var(--panel)" }}>‹</span>}
           {after && <span aria-hidden className="absolute top-[7px] font-mono text-[11px] leading-[13px]" style={{ left: x1 - start - 2, color: colour, background: "var(--panel)" }}>›</span>}
-          {inside.map((m) => (
-            <span
-              key={m.entry}
-              aria-hidden
-              className="absolute top-[8px] h-[11px] w-[3px] border"
-              style={{ left: x(m.at) - start - 1.5, borderColor: colour, background: m.ambiguous || m.via || !shown.has(m.entry) ? "var(--panel)" : colour, opacity: shown.has(m.entry) ? 1 : 0.45 }}
-            />
-          ))}
+          {inside.map((m) => {
+            const filled = !(m.ambiguous || m.via || !shown.has(m.entry));
+            const opacity = shown.has(m.entry) ? 1 : 0.45;
+            // Against: two thin bars, as in the other views of the hypotheses. Both: a block between them.
+            return m.side === "against" || m.side === "both" ? (
+              <span key={m.entry} aria-hidden className="absolute top-[7px] h-[13px] w-[8px] border-x-[1.5px]" style={{ left: x(m.at) - start - 4, borderColor: colour, background: "var(--panel)", opacity }}>
+                {m.side === "both" && <span className="absolute inset-y-[3px] inset-x-px border" style={{ borderColor: colour, background: filled ? colour : undefined }} />}
+                {m.side === "against" && !filled && <span className="absolute inset-x-0 top-[6px] border-t border-dotted" style={{ borderColor: colour }} />}
+              </span>
+            ) : (
+              <span key={m.entry} aria-hidden className={cn("absolute border", dashed ? "top-[10px] h-[7px] w-[7px]" : "top-[8px] h-[11px] w-[3px]")} style={{ left: x(m.at) - start - (dashed ? 3.5 : 1.5), borderColor: colour, background: filled ? colour : "var(--panel)", opacity }} />
+            );
+          })}
         </button>
       );
     });
+
+  const railLane = (set: typeof rails, top: number, label: string) => (
+    <Lane label={label} top={top} height={set.count * RAIL_ROW}>
+      {set.lines.map(({ item, x0, x1, before, after, start, end, row }) => {
+        const on = chosen?.id === item.id;
+        const [a, b] = item.sides;
+        const names = `${a.marks.map((m) => m.entry).join(", ")} and ${b.marks.map((m) => m.entry).join(", ")}`;
+        return (
+          <button
+            key={item.id}
+            type="button"
+            data-item={item.id}
+            aria-pressed={on}
+            aria-label={`${names}, ${tensionLabel(item)}. Compare them.`}
+            onClick={() => onChoose(item)}
+            {...hints({ ref: item.ref, when: `${names}, ${tensionLabel(item)}`, text: item.text })}
+            className="group absolute h-9 text-left outline-offset-0"
+            style={{ left: start, width: end - start, top: row * RAIL_ROW }}
+          >
+            <span className={cn("absolute top-0 left-1 inline-flex items-center gap-1.5 bg-panel px-1 font-mono text-[11.5px] leading-[18px] whitespace-nowrap group-hover:text-foreground", on ? "text-foreground" : "text-muted-foreground")}>
+              <span aria-hidden className={cn("h-2 w-2.5 border-x border-b border-current", item.origin !== "experiment" && "border-dashed")} />
+              {tensionLabel(item)}
+            </span>
+            <span aria-hidden className={cn("absolute top-[27px] h-[3px] border-y", on ? "border-foreground" : "border-border-strong group-hover:border-foreground")} style={{ left: x0 - start, width: Math.max(1, x1 - x0) }} />
+            {before && <span aria-hidden className="absolute top-[21px] bg-panel font-mono text-[11px] leading-[14px] text-muted-foreground" style={{ left: x0 - start - 2 }}>‹</span>}
+            {after && <span aria-hidden className="absolute top-[21px] bg-panel font-mono text-[11px] leading-[14px] text-muted-foreground" style={{ left: x1 - start - 5 }}>›</span>}
+            {item.sides.flatMap((side, s) =>
+              side.marks
+                .filter((m) => inPeriod(m.at, period))
+                .map((m) => (
+                  <span
+                    key={m.entry}
+                    aria-hidden
+                    className={cn("absolute top-6 size-[9px] border-[1.5px]", on ? "border-foreground" : "border-muted-foreground", s === 0 ? "bg-panel" : on ? "bg-foreground" : "bg-muted-foreground")}
+                    style={{ left: x(m.at) - start - 4, opacity: shown.has(m.entry) ? 1 : 0.45 }}
+                  />
+                )),
+            )}
+          </button>
+        );
+      })}
+    </Lane>
+  );
 
   const wire = (key: string, at: number, from: number, style: CSSProperties) => (
     <div key={key} className="pointer-events-none absolute w-px" style={{ left: x(at), top: base, height: from - base, transformOrigin: "bottom", animation: "wire-down var(--dur-reveal) var(--ease-reveal) backwards", ...style }} />
@@ -269,6 +325,10 @@ export function Lanes({
                   />
                 )),
               )}
+              {/* Those of the hypotheses reach down only while they are compared, because they would cross the findings. */}
+              {laterRail?.inside.map((m, i) => (
+                <div key={i} className="absolute border-l border-dashed border-foreground" style={{ left: x(m.at), top: base, height: laterTop + laterRail.row * RAIL_ROW + 28 - base }} />
+              ))}
               {selected && selected.inside.map((m) => wire(`${selected.item.id}-${m.entry}`, m.at, selected.y, { background: `var(--origin-${selected.item.origin})` }))}
               {visible.map(({ entry, at }, i) => (
                 <div
@@ -279,7 +339,7 @@ export function Lanes({
               ))}
             </div>
 
-            <LaneHead title="What the author wrote" origin="experiment" top={AXIS} note="each mark is one selected passage" />
+            <LaneHead title="What the author wrote" origin="experiment" top={AXIS} note="as it stands in the input; the bundle does not record who wrote a passage" />
             <Lane label="What the author wrote" top={AXIS + HEAD} height={shelf}>
               {visible.length ? (
                 visible.map(({ entry, at }, i) => {
@@ -308,48 +368,7 @@ export function Lanes({
               )}
             </Lane>
 
-            {rails.lines.length > 0 && (
-              <Lane label="Passages read as conflicting" top={railTop} height={rails.count * RAIL_ROW}>
-                {rails.lines.map(({ item, x0, x1, before, after, start, end, row }) => {
-                  const on = chosen?.id === item.id;
-                  const [a, b] = item.sides;
-                  const names = `${a.marks.map((m) => m.entry).join(", ")} and ${b.marks.map((m) => m.entry).join(", ")}`;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      data-item={item.id}
-                      aria-pressed={on}
-                      aria-label={`${names}, read as conflicting by ${item.ref}. Compare them.`}
-                      onClick={() => onChoose(item)}
-                      {...hints({ ref: item.ref, when: `reads ${names} as conflicting`, text: item.text })}
-                      className="group absolute h-9 text-left outline-offset-0"
-                      style={{ left: start, width: end - start, top: row * RAIL_ROW }}
-                    >
-                      <span className={cn("absolute top-0 left-1 inline-flex items-center gap-1.5 bg-panel px-1 font-mono text-[11.5px] leading-[18px] whitespace-nowrap group-hover:text-foreground", on ? "text-foreground" : "text-muted-foreground")}>
-                        <span aria-hidden className={cn("h-2 w-2.5 border-x border-b border-current", item.origin !== "experiment" && "border-dashed")} />
-                        read as conflicting by {item.ref}
-                      </span>
-                      <span aria-hidden className={cn("absolute top-[27px] h-[3px] border-y", on ? "border-foreground" : "border-border-strong group-hover:border-foreground")} style={{ left: x0 - start, width: Math.max(1, x1 - x0) }} />
-                      {before && <span aria-hidden className="absolute top-[21px] bg-panel font-mono text-[11px] leading-[14px] text-muted-foreground" style={{ left: x0 - start - 2 }}>‹</span>}
-                      {after && <span aria-hidden className="absolute top-[21px] bg-panel font-mono text-[11px] leading-[14px] text-muted-foreground" style={{ left: x1 - start - 5 }}>›</span>}
-                      {item.sides.flatMap((side, s) =>
-                        side.marks
-                          .filter((m) => inPeriod(m.at, period))
-                          .map((m) => (
-                            <span
-                              key={m.entry}
-                              aria-hidden
-                              className={cn("absolute top-6 size-[9px] border-[1.5px]", on ? "border-foreground" : "border-muted-foreground", s === 0 ? "bg-panel" : on ? "bg-foreground" : "bg-muted-foreground")}
-                              style={{ left: x(m.at) - start - 4, opacity: shown.has(m.entry) ? 1 : 0.45 }}
-                            />
-                          )),
-                      )}
-                    </button>
-                  );
-                })}
-              </Lane>
-            )}
+            {rails.lines.length > 0 && railLane(rails, railTop, "Passages read as conflicting")}
 
             <LaneHead title="What the models made of it" origin="experiment" top={readTop} note={arm ? `findings of run ${arm}, at the dates of what they quote` : undefined} />
             <Lane label="What the models made of it" top={readBody} height={Math.max(1, read.count) * SPAN_ROW}>
@@ -358,7 +377,8 @@ export function Lanes({
 
             {guessed && (
               <>
-                <LaneHead title="Candidate explanations" origin="post_hoc_analysis" top={guessTop} note="hypotheses, at the dates of what they link to" />
+                <LaneHead title="Candidate explanations" origin="post_hoc_analysis" top={guessTop} note="hypotheses, at the dates of what they link to; square: in support, two bars: against" />
+                {laterRails.lines.length > 0 && railLane(laterRails, laterTop, "Passages cited for and against one explanation")}
                 <Lane label="Candidate explanations" top={guessBody} height={Math.max(1, guessed.count) * SPAN_ROW}>
                   {guessed.lines.length ? spanButtons(guessed, true) : <Quiet>No hypothesis links to a passage shown in this period.</Quiet>}
                 </Lane>

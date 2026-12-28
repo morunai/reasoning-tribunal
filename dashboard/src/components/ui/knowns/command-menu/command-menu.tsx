@@ -72,6 +72,8 @@ export interface CommandMenuProps {
    * match on the label and keywords.
    */
   search?: (items: CommandItem[], query: string) => CommandItem[];
+  /** The line that says how many results there are, for a `search` that does not return all of them. */
+  count?: (query: string, rows: number) => string;
   /** Shown when nothing matches. Default: "No results for “…”". `setQuery` lets it offer other searches. */
   empty?: (query: string, actions: { setQuery: (query: string) => void }) => ReactNode;
   /** Label for the dialog. Default "Command menu". */
@@ -91,7 +93,7 @@ const MOTION = `
 [data-kn-cmd]{opacity:1;transition:opacity var(--kn-dur-fast,120ms) var(--kn-ease-out,cubic-bezier(.22,1,.36,1)),overlay var(--kn-dur-fast,120ms) allow-discrete,display var(--kn-dur-fast,120ms) allow-discrete}
 [data-kn-cmd]:not([open]){opacity:0;transition-duration:calc(var(--kn-dur-fast,120ms)*.67)}
 @starting-style{[data-kn-cmd][open]{opacity:0}}
-[data-kn-cmd]::backdrop{background:rgb(0 0 0/.4);opacity:1;transition:opacity var(--kn-dur-fast,120ms) var(--kn-ease-out,cubic-bezier(.22,1,.36,1)),overlay var(--kn-dur-fast,120ms) allow-discrete,display var(--kn-dur-fast,120ms) allow-discrete}
+[data-kn-cmd]::backdrop{background:var(--backdrop);opacity:1;transition:opacity var(--kn-dur-fast,120ms) var(--kn-ease-out,cubic-bezier(.22,1,.36,1)),overlay var(--kn-dur-fast,120ms) allow-discrete,display var(--kn-dur-fast,120ms) allow-discrete}
 [data-kn-cmd]:not([open])::backdrop{opacity:0;transition-duration:calc(var(--kn-dur-fast,120ms)*.67)}
 @starting-style{[data-kn-cmd][open]::backdrop{opacity:0}}
 @media (prefers-reduced-motion:reduce){
@@ -165,6 +167,7 @@ export function CommandMenu({
   maxRecents = 5,
   placeholder = "Type a command or search…",
   search,
+  count,
   empty,
   "aria-label": ariaLabel = "Command menu",
   className,
@@ -543,7 +546,7 @@ export function CommandMenu({
         )}
         <span className="flex-1" />
         <span aria-live="polite" className="tabular-nums">
-          {query ? `${rows.length} ${rows.length === 1 ? "result" : "results"}` : ""}
+          {query ? (count?.(query, rows.length) ?? `${rows.length} ${rows.length === 1 ? "result" : "results"}`) : ""}
         </span>
       </div>
     </dialog>

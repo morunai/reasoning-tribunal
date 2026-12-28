@@ -52,6 +52,7 @@
   --chart: #2b85a0;
 
   /* Same in both themes */
+  --backdrop: rgb(0 0 0 / 0.4);
   --radius: 2px;
   --chamfer: 10px;
   --dur-state: 120ms;

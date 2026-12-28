@@ -12,7 +12,7 @@ Needs Node 22 or later and pnpm. Run everything in `dashboard/`.
 |---|---|
 | `pnpm install --frozen-lockfile` | Installs the packages into `dashboard/node_modules` |
 | `pnpm dev` | Development server with the demonstration, `http://127.0.0.1:5173` |
-| `pnpm private --bundle /abs/path/bundle.json` | Opens a private bundle, `http://127.0.0.1:5174`; `--port` changes the port |
+| `pnpm --silent private --bundle /abs/path/bundle.json` | Opens a private bundle, `http://127.0.0.1:5174`; `--port` changes the port. Without `--silent` pnpm prints the command line, and with it the path |
 | `pnpm build` | Checks the types, builds `dist/`, runs `check:public` on it |
 | `pnpm preview` | Serves the build, `http://127.0.0.1:4173` |
 | `pnpm test` | Unit tests |
@@ -28,9 +28,9 @@ The build in `dist/` works from any static file server and any folder, because v
 There are two ways to open one:
 
 - **Open bundle**, or drop the file on the page. The browser reads it.
-- `pnpm private --bundle /abs/path/bundle.json`. The development server reads the file where it lies and hands it to the page at `/__private/bundle.json`. It refuses a path inside the repository (links included), any host other than `127.0.0.1` and `localhost`, and requests that do not come from its own page.
+- `pnpm --silent private --bundle /abs/path/bundle.json`. The development server reads the file where it lies and hands it to the page at `/__private/bundle.json`. It refuses a path inside the repository (links included), any host other than `127.0.0.1` and `localhost`, and requests that do not come from its own page. Vite can copy the console of the page into the terminal, and does so by itself when a coding agent starts it; that is switched off here and in `pnpm dev`, because a message can quote the bundle.
 
-A bundle is kept in memory only. A reload means opening the file again. The exported research report is a new file with private content; keep it out of the repository.
+A bundle is kept in memory only. A reload means opening the file again. The exported research report is a new file with private content; keep it out of the repository. Git ignores `*-PRIVATE.md` and `*-PRIVATE.pdf`, and `check:public` refuses them, but only under these names or while the first lines are unchanged.
 
 Another program that runs under your account can read the same port and the same file. This setup protects against publishing by mistake and against other web pages, not against software on your machine.
 
@@ -46,13 +46,16 @@ Another program that runs under your account can read the same port and the same
 
 It fails when
 
-- a file in `public/`, or a file of data or a picture in `dist/`, `docs/` or `dashboard/`, does not have its SHA-256 in `public-allowlist.json`. Add an entry only after looking at the file, and write in `reviewed` what was looked at.
-- a JSON file holds a bundle that is not marked `synthetic: true`
+- one of these does not have its SHA-256 in `public-allowlist.json`: any file in `public/`, any file in `dist/` that is not built code or a font of the installed packages, a picture anywhere in the repository, a file of data (JSON, CSV, text, Markdown and the like) in `src/`. Add an entry only after looking at the file, and write in `reviewed` what was looked at. A note that says that no person has read the file is repeated in the output; it does not fail the check.
+- any file that Git tracks or would add, or a file in `dist/`, holds a bundle that is not marked `synthetic: true`: as JSON, as lines of JSON, or written into code
+- an exported report of a private bundle lies among those files
 - `dist/` has a source map, a font from elsewhere, or a web address. Twenty names of XML namespaces and schema types are allowed, word for word: they are in the code of React, React Flow and ELK, and nothing requests them. The build takes `https://` off the documentation links in the error messages of libraries.
-- logs or recordings of test runs lie in a public folder, or Git does not ignore the places where they are written
-- a private term occurs in a file that Git would track, or in `dist/`. This runs only when `TRIBUNAL_PRIVATE_TERMS` holds the path of a list: `{"terms": [{"term": "...", "variants": ["..."]}], "extra_terms": ["..."]}`. The output gives file, line and the position of the term in the list, never the term. Without a list the check says so.
+- a log or a recording of a test run lies among those files, or Git does not ignore the places where they are written
+- a private term occurs in a file that Git would track, or in `dist/`. Terms are also found behind `\uXXXX` escapes, without their accents (from six letters on), with markup or hyphens between the words, and in UTF-16. This runs only when `TRIBUNAL_PRIVATE_TERMS` holds the path of a list: `{"terms": [{"term": "...", "variants": ["..."]}], "extra_terms": ["..."]}`. The output gives file, line and the position of the term in the list, never the term. Without a list the check says so.
 
-It cannot read text in pictures or recognise a name that is not on the list.
+It cannot read text in pictures or recognise a name that is not on the list. Built scripts and styles in `dist/` are accepted by their name and searched for web addresses, whole bundles and listed terms: a part of a private bundle that somebody copies into a source file by hand passes. Other data in `docs/` and `examples/` needs no entry.
+
+The workflow `checks` runs the unit tests and `pnpm build`, which ends with this check, without a list of terms. Run it with the list yourself before a push; the list must never be given to the workflow.
 
 ## How it is put together
 
@@ -90,6 +93,8 @@ What a view can use:
 | The three layers | `<OriginBlock origin={item.origin}>` around every object or group of objects |
 | Words for codes | `src/lib/labels.ts` |
 | A link of a hypothesis with its review | `ReviewedLinkItem` in `src/inspector/details.tsx` |
+| What a reviewer made of a link | `ReviewMark`, the only place that draws it; `tallyLinks` and `tallyText` in `src/lib/selectors.ts` for counts |
+| The focus after a control removes itself | `focusAfter` in `src/app/focus.ts`; for buttons that run out, `aria-disabled` instead of `disabled` |
 | Quotes, findings, tables, bars, prose, long notes, menus | `QuoteList`, `CaseNote`, `DataTable`, `BarPanel`, `Markdown`, `LongText`, `Select` in `src/components/shared/` |
 | Shapes and stamps | `ClassGlyph`, `FlagGlyph`, `KindGlyph` for a canvas; `ClassTag`, `FlagTag`, `OriginTag` with the word |
 | Whether things may move | `isStill()` or `useStill()` from `src/app/settings.ts`; style sheets are covered by `html[data-motion="reduced"]` |
@@ -99,6 +104,9 @@ To let the inspector show a new kind of object, add it to `Resolved` in `src/lib
 ### Rules for the screen
 
 - Every number says what it counts and what it does not show. No scores, rankings, winners, weights or probabilities.
+- An empty list in a bundle means that nothing is listed there, not that there is nothing. Say the first.
+- Scores and links keep who gave them: show every assessor and every review status, never one of several.
+- Charts that stand side by side for comparison share one axis (`max` of `BarPanel`).
 - Every chart stands next to a table with the exact numbers.
 - Every object shows its layer as a label and a line style, never as colour alone.
 - Text and surface colours keep a contrast of 4.5 to 1 in both themes; `tests/unit/contrast.test.ts` computes it.

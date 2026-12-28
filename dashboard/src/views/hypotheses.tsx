@@ -3,8 +3,7 @@ import { lazy, Suspense, useMemo } from "react";
 import { ArmScope } from "@/app/arm-context";
 import { useBundle } from "@/app/bundle-context";
 import { href, navigate, useLocation } from "@/app/router";
-import { Facts, ViewHeader } from "@/components/shared/layout";
-import { LongText } from "@/components/shared/long-text";
+import { ViewHeader } from "@/components/shared/layout";
 import { OriginBlock } from "@/components/shared/origin";
 import { Empty } from "@/components/ui/knowns/empty";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/knowns/tabs";
@@ -64,50 +63,41 @@ function Written({ analysis: { hypotheses, provenance } }: { analysis: Analysis 
 
   const matrix = useMemo(() => buildMatrix(hypotheses, (ref) => lookup(ref)?.id ?? null, confirmedOnly), [hypotheses, lookup, confirmedOnly]);
   const { total, byStatus, doubtfulReviewer } = useMemo(() => reviewSummary(hypotheses, provenance.author_model), [hypotheses, provenance]);
+  const reviewers = useMemo(() => [...new Set(hypotheses.flatMap((h) => [...h.supporting, ...h.counter].flatMap((l) => l.review.reviewer_model ?? [])))], [hypotheses]);
   const shared = { hypotheses, matrix, confirmedOnly };
 
   return (
     <ArmScope arm={bundle.bundle.primary_arm}>
       <ViewHeader title="Hypotheses" />
       <OriginBlock origin="post_hoc_analysis">
-        <div className="grid gap-x-10 gap-y-4 @4xl:grid-cols-[minmax(0,1fr)_24rem]">
-          <p role="note" className="measure text-[16px] leading-relaxed">
-            Candidate explanations written by a model after the run. They are not findings of the experiment. No weights or probabilities are shown because none were measured.
+        <p role="note" className="text-[14.5px] leading-relaxed">
+          Candidate explanations written by a model after the run. They are not findings of the experiment. No weights or probabilities are shown because none were measured.
+        </p>
+        <p className="mt-1 text-[12.5px] text-muted-foreground">
+          Written by {provenance.author_model}, {utc(provenance.written_utc)}.{" "}
+          {reviewers.length ? `The links were judged by ${reviewers.join(" and ")}, also a model, not a person.` : "No reviewer of the links is named."} “Confirmed” means that the reviewer found the link accurate, not that the explanation is true or that the event happened.
+          {doubtfulReviewer > 0 && ` For ${plural(doubtfulReviewer, "confirmed link")} the reviewer is not named or is the model that wrote the analysis, so independence is not shown.`}
+        </p>
+        <details className="mt-1 text-[13px]">
+          <summary className="w-fit text-primary">The author's note in full, with its limits and inputs</summary>
+          <p className="mt-2 max-w-[95ch] whitespace-pre-line">{provenance.note || "The author left no note."}</p>
+          <p className="mt-2 max-w-[95ch] text-muted-foreground">Written from: {provenance.inputs.join(", ") || "not stated"}.</p>
+        </details>
+
+        <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-1 border-t border-border pt-2.5 text-[13px]">
+          <label className="flex items-center gap-2 font-medium">
+            <input type="checkbox" className="check" checked={confirmedOnly} onChange={(event) => go(layout, event.target.checked)} />
+            Links a second model confirmed
+          </label>
+          <p role="status" className="text-muted-foreground">
+            {confirmedOnly
+              ? `${byStatus.confirmed} of ${plural(total, "link")} shown`
+              : `${plural(total, "link")}: ${byStatus.confirmed} confirmed, ${byStatus.disputed} disputed, ${byStatus.unreviewed} not reviewed, ${byStatus.rejected} rejected`}
           </p>
-          <Facts
-            items={[
-              ["Written by", provenance.author_model],
-              ["Written on", utc(provenance.written_utc)],
-              ["From", provenance.inputs.join(", ") || "not stated"],
-            ]}
-          />
-          {provenance.note && (
-            <div className="text-[13px] text-muted-foreground @4xl:col-span-2">
-              <h2 className="label mb-1">Author's note</h2>
-              <LongText className="measure" text={provenance.note} rest="The rest of the note" />
-            </div>
-          )}
+          <p className="text-[12px] text-muted-foreground">Counts are the number of linked items, not strength of support. Rejected links are left out of every other count. The order is not a ranking.</p>
         </div>
 
-        <div className="mt-6 border-y border-border py-3 text-[13px]">
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-            <label className="flex items-center gap-2 font-medium">
-              <input type="checkbox" className="check" checked={confirmedOnly} onChange={(event) => go(layout, event.target.checked)} />
-              Confirmed by an independent reviewer only
-            </label>
-            <p role="status" className="text-muted-foreground">
-              {confirmedOnly
-                ? `${byStatus.confirmed} of ${plural(total, "link")} shown`
-                : `${plural(total, "link")}: ${byStatus.confirmed} confirmed, ${byStatus.disputed} disputed, ${byStatus.unreviewed} not reviewed, ${byStatus.rejected} rejected`}
-            </p>
-          </div>
-          <p className="mt-1.5 max-w-[95ch] text-[12px] text-muted-foreground">
-            Counts are the number of linked items, not strength of support. Rejected links are left out of every other count. The order is that of the analysis, not a ranking.
-            {doubtfulReviewer > 0 && ` For ${plural(doubtfulReviewer, "confirmed link")} the reviewer is not named or is the model that wrote the analysis, so independence is not shown.`}
-          </p>
-        </div>
-
-        <Tabs value={layout} onValueChange={(value) => go(value, confirmedOnly)} draggable={false} className="mt-3">
+        <Tabs value={layout} onValueChange={(value) => go(value, confirmedOnly)} draggable={false} className="mt-1">
           <TabsList aria-label="Ways to look at the hypotheses" flush>
             {LAYOUTS.map(([id, label]) => (
               <TabsTrigger key={id} value={id}>

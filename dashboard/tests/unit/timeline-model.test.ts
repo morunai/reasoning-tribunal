@@ -14,6 +14,7 @@ import {
   placeHypotheses,
   shiftPeriod,
   splitByDate,
+  tensionLabel,
   tensionPairs,
   timesOf,
   weekStart,
@@ -91,10 +92,13 @@ describe("placing", () => {
     expect(placeFindings(run, "D", times).placed.find((p) => p.ref === "F3")!.marks.map((m) => m.ambiguous)).toEqual([false, true]);
   });
   it("places a hypothesis directly or through what it links to, never by a rejected link", () => {
-    const { bundle, resolver, times } = setup();
+    const { bundle, resolver, run, times } = setup();
     const { placed } = placeHypotheses(bundle.analysis!.hypotheses, resolver, "D", times);
     const marks = placed.find((p) => p.ref === "H1")!.marks;
     expect(marks.map((m) => [m.entry, m.via])).toEqual([["E0001", "F1"], ["E0002", null], ["E0003", null], ["E0004", "claude.S1"]]);
+    expect(marks.find((m) => m.entry === "E0002")!.side).toBe("for");
+    expect(marks.find((m) => m.entry === "E0003")!.side).toBe("both"); // against by itself, in support through F1
+    expect(placeFindings(run, "D", times).placed.flatMap((p) => p.marks).every((m) => m.side === undefined)).toBe(true);
     bundle.analysis!.hypotheses[0]!.supporting.forEach((l) => (l.review = { ...l.review, status: "rejected" }));
     expect(placeHypotheses(bundle.analysis!.hypotheses, resolver, "D", times).placed.find((p) => p.ref === "H1")!.marks.map((m) => m.entry)).toEqual(["E0003"]);
   });
@@ -132,6 +136,10 @@ describe("tensions", () => {
     const { bundle, times } = setup();
     const hypotheses = bundle.analysis!.hypotheses;
     expect(hypothesisTensions(hypotheses, times).map((t) => [t.ref, tensionPairs(t)])).toEqual([["H1", [["E0002", "E0003"]]]]);
+    // Nobody read the two as conflicting with each other.
+    expect(tensionLabel(hypothesisTensions(hypotheses, times)[0]!)).toMatch(/^cited for and against H1/);
+    hypotheses[0]!.supporting.find((l) => l.ref === "E0002")!.review.status = "disputed";
+    expect(tensionLabel(hypothesisTensions(hypotheses, times)[0]!)).toBe("cited for and against H1 (disputed link)");
     hypotheses[0]!.counter.at(-1)!.review = { status: "rejected", reviewer_model: "invented-reviewer", note: null };
     expect(hypothesisTensions(hypotheses, times)).toEqual([]);
   });

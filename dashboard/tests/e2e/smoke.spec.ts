@@ -30,7 +30,7 @@ const VIEWS = [
   ["hypotheses", "Hypotheses", "They are not findings of the experiment"],
   ["decision", "Decision", "Verdict, a conditional recommendation"],
   ["benchmark", "Benchmark lab", "Relative to arm A"],
-  ["benchmark?tab=record", "Benchmark lab", "How the 35 challenges of run D ended"],
+  ["benchmark?tab=record", "Benchmark lab", "26 still stand, 6 of them after a revision that nobody checked again"],
   ["benchmark?tab=answers", "Benchmark lab", "The neutral copy made for scoring"],
   ["benchmark?tab=study", "Benchmark lab", "Verdicts side by side"],
   ["research", "Research report", "Reproducibility"],
@@ -65,9 +65,11 @@ const showsView = async (page: Page, [path, title, text]: readonly [string, stri
 const fits = async (page: Page, what: string) => {
   const overflow = await page.evaluate(() => {
     const main = document.querySelector("main")!;
-    return Math.max(main.scrollWidth - main.clientWidth, document.documentElement.scrollWidth - window.innerWidth);
+    // Height too: hidden text that escapes from the view would let the whole app scroll off the screen.
+    return [Math.max(main.scrollWidth - main.clientWidth, document.documentElement.scrollWidth - window.innerWidth), document.scrollingElement!.scrollHeight - window.innerHeight];
   });
-  expect(overflow, `${what} is wider than the screen`).toBeLessThanOrEqual(0);
+  expect(overflow[0], `${what} is wider than the screen`).toBeLessThanOrEqual(0);
+  expect(overflow[1], `${what} makes the page higher than the screen`).toBeLessThanOrEqual(0);
 };
 
 const choose = async (page: Page, label: string, option: string) => {
@@ -148,7 +150,7 @@ for (const [width, height] of [[1440, 900], [390, 844]] as const) {
         await expect(page.getByRole("heading", { name: "Tóm tắt" })).toBeVisible();
         await page.goto("/#/benchmark?tab=study");
         await expect(page.getByText("Accept the post").first()).toBeVisible();
-        await expect(page.getByText("chooses the status quo")).toBeVisible();
+        await expect(page.getByText("chooses the option marked as status quo")).toBeVisible();
         await page.keyboard.press("Escape");
         await expect(page.getByRole("contentinfo", { name: "Status" })).toContainText("Recommendation");
         await page.goto("/#/evidence");
@@ -258,13 +260,13 @@ test("only confirmed links: the filter by keyboard changes every count", async (
   const status = page.getByRole("status").filter({ hasText: "links" });
   const counts = page.getByRole("row", { name: /^Number of links/ });
   await expect(status).toHaveText("8 links: 2 confirmed, 2 disputed, 2 not reviewed, 2 rejected");
-  await expect(counts).toContainText("2 in support");
-  await expect(counts).toContainText("1 against");
-  await page.getByRole("checkbox", { name: "Confirmed by an independent reviewer only" }).focus();
+  await expect(counts).toContainText("In support 2: 1 confirmed, 0 disputed, 1 not reviewed");
+  await expect(counts).toContainText("Against 1: 0 confirmed, 1 disputed");
+  await page.getByRole("checkbox", { name: "Links a second model confirmed" }).focus();
   await page.keyboard.press("Space");
   await expect(status).toHaveText("2 of 8 links shown");
-  await expect(counts).toContainText("1 in support");
-  await expect(counts).toContainText("0 against");
+  await expect(counts).toContainText("In support 1: 1 confirmed, 0 disputed");
+  await expect(counts).toContainText("Against 0");
 });
 
 test("passages read as conflicting are compared, and typed dates set the period", async ({ page }) => {
@@ -279,9 +281,23 @@ test("passages read as conflicting are compared, and typed dates set the period"
   await from.fill("2020-05-01");
   await from.press("Enter");
   await expect(shown).toHaveText("3 of 5 dated passages shown, 2020-05-01 to 2020-06-03");
-  await from.fill("2020-02-31");
-  await from.blur();
-  await expect(from).toHaveValue("2020-05-01");
+  // The same field, so that the date can be corrected at once.
+  await expect(from).toBeFocused();
+  for (const wrong of ["2020-02-31", "1999-01-01"]) {
+    await from.fill(wrong);
+    await from.press("Enter");
+    await expect(from).toHaveAttribute("aria-invalid", "true");
+    await expect(page.getByRole("alert")).toHaveText("Not a day of this case. Use 2020-03-01 to 2020-06-03.");
+    await expect(from).toHaveValue(wrong);
+    await expect(shown).toContainText("2020-05-01 to 2020-06-03");
+  }
+  await from.fill("2020-05-01");
+  await from.press("Enter");
+  await expect(page.getByRole("alert")).toBeHidden();
+  // A hypothesis that cites two passages on two sides does not read them as conflicting.
+  await page.getByRole("button", { name: "Show the whole period without filters" }).click();
+  await page.getByRole("button", { name: /cited for and against H1/ }).click();
+  await expect(page.getByRole("region", { name: /^Cited for and against/ })).toContainText("Nobody said that the passages conflict with each other");
 });
 
 test("the run selector by keyboard, and the choice shows everywhere", async ({ page }) => {
@@ -388,6 +404,177 @@ test("print shows the report without the controls", async ({ page }) => {
   await page.emulateMedia({ media: "print", colorScheme: "dark" });
   expect(await page.evaluate(() => [getComputedStyle(document.body).backgroundColor, getComputedStyle(document.body).color])).toEqual(["rgb(255, 255, 255)", "rgb(0, 0, 0)"]);
   await expect(page.getByRole("heading", { name: "What the runs found" })).toBeVisible();
+  await expect(page.getByRole("article").getByText("Written after the run by invented-model")).toBeVisible();
   await expect(page.getByRole("button", { name: "Print" })).toBeHidden();
   await expect(page.getByRole("navigation", { name: "Views" })).toBeHidden();
+});
+
+/** The demonstration with enough passages for three pages. */
+const many = () => {
+  const bundle = full();
+  for (let i = 0; i < 240; i++) bundle.case.entries.push({ ...bundle.case.entries[0]!, id: `extra:${i}`, header_id: null, text: `An invented passage, number ${i}.` });
+  return bundle;
+};
+
+test("controls that remove themselves do not lose the focus", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openFull(page, many());
+  const press = async (name: string | RegExp) => {
+    await page.getByRole("button", { name, exact: typeof name === "string" }).first().focus();
+    await page.keyboard.press("Enter");
+  };
+
+  await page.goto("/#/evidence?cited=D:F1");
+  await press("Clear filters");
+  const field = page.getByRole("searchbox", { name: "Text contains" });
+  await expect(field).toBeFocused();
+  await field.fill("no such words");
+  await expect(page.getByText("No passage matches these filters")).toBeVisible();
+  await page.getByRole("button", { name: "Clear filters" }).last().focus();
+  await page.keyboard.press("Enter");
+  await expect(field).toBeFocused();
+  await press("Next");
+  await press("Next");
+  await expect(page.getByText(/^Page 3 of 3, passages 201 to /)).toBeAttached();
+  const passages = page.getByRole("region", { name: "Passages" });
+  await expect(passages).toBeFocused();
+  await expect(passages.getByRole("row").first()).toBeInViewport();
+
+  await page.goto("/#/graph");
+  const all = page.getByRole("button", { name: "Expand all" });
+  await press("Expand all");
+  await press("Cancel");
+  await expect(all).toBeFocused();
+  await press("Expand all");
+  await press("outline");
+  await expect(page.getByRole("button", { name: "Draw all" })).toBeHidden();
+  await press("canvas");
+  await press("Legend and filters");
+  await page.getByRole("checkbox", { name: /^Agrees with/ }).click();
+  await press("Clear filters");
+  await expect(page.getByRole("searchbox", { name: "Find a reference or wording" })).toBeFocused();
+  // An object that is open in the inspector, but not on the canvas.
+  await page.goto("/#/evidence");
+  await page.getByRole("button", { name: "Input passage context:7" }).first().click();
+  await page.goto("/#/graph");
+  await press("Draw it");
+  await expect(page.locator('[data-graph-node][aria-label^="Exhibit context:7"]')).toBeFocused();
+
+  const inspector = page.getByRole("complementary", { name: "Inspector" });
+  await press("Pin this object");
+  await expect(inspector.getByRole("heading", { level: 2 })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await press("Unpin");
+  await expect(page.locator("main")).toBeFocused();
+
+  await page.goto("/#/timeline");
+  await press("Zoom in");
+  await expect(page.getByRole("button", { name: "Zoom in" })).toBeFocused();
+  await press("Show the whole period without filters");
+  await expect(page.getByRole("textbox", { name: "Shown from" })).toBeFocused();
+
+  await page.goto("/#/decision");
+  await page.getByRole("switch", { name: "The deadline is still open" }).click();
+  await press("Reset to the analysis' assumptions");
+  await expect(page.locator("#verdict")).toBeFocused();
+});
+
+test("the decision says whose verdict it is, and what its rules cannot say", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/#/decision");
+  await expect(page.getByText(/^This is the verdict of S3 .*, one of 3 methods\./)).toBeVisible();
+  await page.getByRole("button", { name: "How it was selected: see the author's note" }).click();
+  const note = page.getByRole("complementary", { name: "About this decision" });
+  await expect(note).toBeFocused();
+  await expect(note.getByText(/The margin is half a point on a scale of twelve/)).toBeInViewport();
+  await expect(page.getByText(/S1, S2 list no condition separately/)).toBeVisible();
+  const text = await page.getByRole("main").innerText();
+  expect(text).not.toMatch(/none stated|All recommend/);
+  await page.getByRole("switch", { name: /^A9 / }).click();
+  await expect(page.getByRole("status").filter({ hasText: "No rule of the analysis uses it" })).toBeVisible();
+  await expect(page.getByText("The verdict's conditions still hold")).toBeHidden();
+});
+
+test("the decision study shows every score, and its column names stay in sight", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/#/benchmark?tab=study");
+  await expect(page.locator("[data-score]")).toHaveCount(48);
+  await expect(page.getByText("The assessors differ")).toHaveCount(6);
+  await expect(page.getByText("added nothing material")).toHaveCount(0);
+  const table = page.getByRole("region", { name: "Verdicts side by side" });
+  await table.getByRole("row", { name: /^Status quo/ }).evaluate((row) => row.scrollIntoView({ block: "center" }));
+  await expect(table.getByRole("row", { name: /^Because/ })).toContainText("7");
+  await table.getByRole("button", { name: "Because" }).click();
+  await table.getByRole("row", { name: /^Because/ }).evaluate((row) => row.scrollIntoView({ block: "end" }));
+  await expect(table.getByRole("columnheader", { name: /^S1/ })).toBeInViewport();
+});
+
+test("the comparison fits seven explanations and names what lies outside", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/#/hypotheses?layout=matrix");
+  const table = page.getByRole("region", { name: "Comparison of hypotheses" });
+  expect(await table.evaluate((box) => box.scrollWidth - box.clientWidth)).toBeLessThanOrEqual(1);
+  await table.evaluate((box) => box.scrollTo(0, box.scrollHeight));
+  await expect(table.getByRole("button", { name: "Hypothesis H7" })).toBeInViewport();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByText(/^Further to the right: .*H7/)).toBeVisible();
+});
+
+test("search says how many results there are, and keeps every kind", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await page.keyboard.press("ControlOrMeta+k");
+  await page.keyboard.type("the");
+  const dialog = page.getByRole("dialog", { name: "Search this bundle" });
+  await expect(dialog.getByText(/^\d+ of \d{3} results; type more/)).toBeVisible();
+  for (const name of ["Findings, recorded by the run", "Hypotheses, written after the run", "Input passages, recorded by the run"]) await expect(dialog.getByRole("group", { name })).toBeAttached();
+  await expect(dialog.getByText("Contested").first()).toBeAttached();
+});
+
+test("a reference that leads nowhere is named in the filter", async ({ page }) => {
+  await page.goto("/#/evidence?cited=F99");
+  await expect(page.getByRole("status").filter({ hasText: "F99 leads to nothing in run D" })).toBeVisible();
+  await expect(page.getByRole("combobox", { name: /^Quoted by/ })).toContainText("F99");
+});
+
+test("small things that change or hide what is recorded", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/#/graph");
+  // Text of a card is at least 12 pixels high at the start.
+  await expect(page.locator("[data-graph-node]").first()).toBeVisible();
+  const size = () => page.locator('.graph-card[data-type="finding"] .graph-text').first().evaluate((text) => parseFloat(getComputedStyle(text).fontSize) * (text.getBoundingClientRect().width / (text as HTMLElement).offsetWidth));
+  await expect.poll(size).toBeGreaterThanOrEqual(12);
+  // (c) is not drawn as a copyright sign, which is narrower.
+  const [shown, plain, joined] = await page.evaluate(() =>
+    ["", "none", "normal"].map((ligatures) => {
+      const span = document.body.appendChild(Object.assign(document.createElement("span"), { textContent: "(c) --" }));
+      span.style.fontVariantLigatures = ligatures;
+      const { width } = span.getBoundingClientRect();
+      span.remove();
+      return width;
+    }),
+  );
+  expect(shown).toBe(plain);
+  expect(joined).toBeLessThan(shown!);
+  // The switch in the status line is not cut off at 200% zoom.
+  await page.setViewportSize({ width: 720, height: 450 });
+  await expect(page.getByRole("button", { name: "Reduce motion" })).toBeInViewport({ ratio: 1 });
+});
+
+test("the contents of a report are in its language", async ({ page }) => {
+  await openFull(page);
+  await page.goto("/#/reader");
+  await choose(page, "Language and edition", "Vietnamese, private");
+  await expect(page.locator("nav").getByRole("button", { name: "Tóm tắt" }).first()).toBeAttached();
+  expect(await page.locator('nav button:text-is("Tóm tắt")').evaluateAll((items) => items.map((item) => item.closest("[lang]")!.getAttribute("lang")))).toEqual(["vi", "vi"]);
+});
+
+test("narrow: a link to the present place closes the inspector", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/#/evidence?cited=D%3AF1");
+  await page.getByRole("button", { name: "Input passage context:7" }).first().click();
+  const inspector = page.getByRole("dialog", { name: "Inspector" });
+  await inspector.getByRole("button", { name: "Finding F1", exact: true }).first().click();
+  await inspector.getByRole("link", { name: /quoted passages in Evidence/ }).click();
+  await expect(inspector).toBeHidden();
 });

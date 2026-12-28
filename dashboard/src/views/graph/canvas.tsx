@@ -1,6 +1,6 @@
 import { MiniMap, ReactFlow, ReactFlowProvider, useReactFlow, useViewport, ViewportPortal, type Node as FlowNode, type NodeProps } from "@xyflow/react";
 import { Maximize, Minus, Plus } from "lucide-react";
-import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type RefObject } from "react";
+import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { isStill } from "@/app/settings";
 import { useMedia } from "@/app/use-media";
 import { Button } from "@/components/ui/knowns/button";
@@ -23,6 +23,8 @@ export interface Aim {
   with: string[];
   /** Marks the object once, as a search hit. */
   pulse: boolean;
+  /** Takes the focus as well, because the control that asked for it is gone. */
+  focus?: boolean;
 }
 
 interface CanvasProps {
@@ -35,11 +37,16 @@ interface CanvasProps {
   onInspect: (id: string) => void;
   onToggle: (id: string) => void;
   onOutline: () => void;
+  /** Stands below the canvas, beside the overview map. */
+  legend: ReactNode;
 }
 
 const SMALLEST = 0.04;
-const READABLE = 0.68;
-/** The view does not go below this by itself: references must stay legible. "Fit everything" does. */
+/** Text of a card is then 12 pixels high. A view that does not fit is moved, not shrunk. */
+const READABLE = 0.93;
+/** From here on a picture is an overview first. */
+const MANY = 40;
+/** With many objects the view does not go below this by itself: references must stay legible. "Fit everything" does. */
 const LEGIBLE = 0.36;
 /** Below this zoom the cards show their reference only. */
 const FAR = 0.42;
@@ -112,17 +119,12 @@ const Card = memo(function Card({ data: { node } }: NodeProps<CardNode>) {
 
 const nodeTypes = { card: Card };
 
-/** Apart, so that moving the canvas does not render all of it again. The map appears when something lies outside. */
-function Watch({ boxes, pane, map, onFar }: { boxes: ReadonlyMap<string, Box>; pane: RefObject<HTMLDivElement | null>; map: boolean; onFar: (far: boolean) => void }) {
-  const { x, y, zoom } = useViewport();
+/** Apart, so that moving the canvas does not render all of it again. */
+function Watch({ onFar }: { onFar: (far: boolean) => void }) {
+  const { zoom } = useViewport();
   const far = zoom < FAR;
   useEffect(() => onFar(far), [far, onFar]);
-  const [width, height] = [pane.current?.clientWidth ?? 0, pane.current?.clientHeight ?? 0];
-  const outside = [...boxes.values()].some(
-    (box) => box.x * zoom + x < 0 || box.y * zoom + y < 0 || (box.x + box.width) * zoom + x > width || (box.y + box.height) * zoom + y > height,
-  );
-  if (!map || !outside) return null;
-  return <MiniMap<CardNode> pannable ariaLabel="Overview map of the canvas" nodeClassName={(node) => `graph-mini-${node.data.node.type}`} nodeBorderRadius={0} style={{ width: 150, height: 100 }} />;
+  return null;
 }
 
 const Links = memo(function Links({ scene, routes, selected }: { scene: Scene; routes: Layout["routes"]; selected: string | null }) {
@@ -161,7 +163,7 @@ const Links = memo(function Links({ scene, routes, selected }: { scene: Scene; r
 const NOWHERE: Map<string, Box> = new Map();
 const NO_ROUTES: Map<string, Point[]> = new Map();
 
-function Canvas({ scene, facts, contents, selected, aim, onInspect, onToggle, onOutline }: CanvasProps) {
+function Canvas({ scene, facts, contents, selected, aim, onInspect, onToggle, onOutline, legend }: CanvasProps) {
   const flow = useReactFlow();
   const pane = useRef<HTMLDivElement>(null);
   const [drawn, setDrawn] = useState<{ scene: Scene; layout: Layout } | null>(null);
@@ -189,15 +191,22 @@ function Canvas({ scene, facts, contents, selected, aim, onInspect, onToggle, on
   }, [scene]);
 
   const boxes = drawn?.layout.boxes ?? NOWHERE;
+  /** What the view was last put on. Null once the reader has moved it: then a new width does not move it back. */
+  const framed = useRef<{ targets: Box[]; least: number } | null>(null);
   const look = useCallback(
-    (targets: Box[], least: number, most?: number) => {
+    (targets: Box[], least: number, duration = 220) => {
       const room = pane.current;
-      const next = room && frame(targets, { width: room.clientWidth, height: room.clientHeight }, least, most);
-      if (next) void flow.setViewport(next, { duration: isStill() ? 0 : 220 });
+      const next = room && frame(targets, { width: room.clientWidth, height: room.clientHeight }, least);
+      framed.current = { targets, least };
+      if (next) void flow.setViewport(next, { duration: isStill() ? 0 : duration });
     },
     [flow],
   );
   const fit = useCallback(() => look([...boxes.values()], SMALLEST), [look, boxes]);
+  const zoom = (by: typeof flow.zoomIn) => {
+    framed.current = null;
+    void by({ duration: isStill() ? 0 : 120 });
+  };
 
   // The view moves when a new layout arrives, or when an object is asked for that is already drawn.
   const done = useRef({ turn: -1, scene: null as Scene | null });
@@ -207,10 +216,17 @@ function Canvas({ scene, facts, contents, selected, aim, onInspect, onToggle, on
     if (!isNew && done.current.scene === scene) return;
     done.current = { turn: aim.turn, scene };
     const own = aim.id === null ? undefined : boxes.get(aim.id);
-    if (!isNew || !own) return look([...boxes.values()], LEGIBLE);
-    look([own, ...aim.with.flatMap((id) => boxes.get(id) ?? [])], aim.pulse ? 0.8 : READABLE);
+    if (!isNew || !own) return look([...boxes.values()], boxes.size > MANY ? LEGIBLE : READABLE);
+    look([own, ...aim.with.flatMap((id) => boxes.get(id) ?? [])], READABLE);
     setActive(own.id);
     if (aim.pulse) setHit({ id: own.id, turn: aim.turn });
+    if (aim.focus) {
+      requestAnimationFrame(() => {
+        // Unless the reader has gone on in the meantime.
+        if (document.activeElement !== pane.current && document.activeElement !== document.body) return;
+        pane.current?.querySelector<HTMLElement>(`[data-graph-node="${CSS.escape(own.id)}"]`)?.focus({ preventScroll: true });
+      });
+    }
   }, [drawn, scene, aim, boxes, look]);
 
   /** Moves as little as needed to have a card in sight. */
@@ -230,13 +246,22 @@ function Canvas({ scene, facts, contents, selected, aim, onInspect, onToggle, on
     [boxes, flow],
   );
 
-  // The inspector takes a part of the width when it opens.
+  // The inspector and the legend take a part of the width when they open. The view is then put again on what it showed.
+  const width = useRef(0);
   useEffect(() => {
-    if (!pane.current || !selected) return;
-    const observer = new ResizeObserver(() => keepInSight(selected));
+    if (!pane.current) return;
+    const observer = new ResizeObserver(() => {
+      const now = pane.current?.clientWidth ?? 0;
+      if (now === width.current) return;
+      const begin = width.current === 0;
+      width.current = now;
+      if (begin) return;
+      if (framed.current) look(framed.current.targets, framed.current.least, 0);
+      if (selected) requestAnimationFrame(() => keepInSight(selected));
+    });
     observer.observe(pane.current);
     return () => observer.disconnect();
-  }, [selected, keepInSight]);
+  }, [selected, keepInSight, look]);
 
   const current = active && boxes.has(active) ? active : (drawn?.scene.nodes[0]?.id ?? null);
   const onKey = useCallback(
@@ -283,14 +308,16 @@ function Canvas({ scene, facts, contents, selected, aim, onInspect, onToggle, on
   const waiting = drawn?.scene !== scene && !failed;
 
   return (
+    <>
     <div
       ref={pane}
+      tabIndex={-1}
       role="group"
       aria-label={`Canvas with ${plural(scene.nodes.length, "object")} and ${plural(scene.edges.length, "link")}`}
       aria-describedby="graph-keys"
       aria-busy={waiting}
       data-far={far || undefined}
-      className="graph-canvas dot-grid relative h-[clamp(24rem,calc(100dvh-20.5rem),56rem)] border border-border-strong"
+      className="graph-canvas dot-grid relative outline-none h-[clamp(24rem,calc(100dvh-20.5rem),56rem)] border border-border-strong"
     >
       <SharedContext value={shared}>
         <ReactFlow<CardNode>
@@ -304,6 +331,9 @@ function Canvas({ scene, facts, contents, selected, aim, onInspect, onToggle, on
           nodesFocusable={false}
           elementsSelectable={false}
           disableKeyboardA11y
+          onMoveStart={(event) => {
+            if (event) framed.current = null;
+          }}
           // The wheel scrolls the page. With Ctrl or Cmd, or two fingers, it zooms.
           zoomOnScroll={false}
           zoomOnDoubleClick={false}
@@ -312,17 +342,12 @@ function Canvas({ scene, facts, contents, selected, aim, onInspect, onToggle, on
           proOptions={{ hideAttribution: true }}
           aria-label="Argument graph"
         >
-          <Watch boxes={boxes} pane={pane} map={roomy} onFar={setFar} />
+          <Watch onFar={setFar} />
           <ViewportPortal>
             <Links scene={drawn?.scene ?? scene} routes={drawn?.layout.routes ?? NO_ROUTES} selected={selected} />
           </ViewportPortal>
         </ReactFlow>
       </SharedContext>
-      <div role="group" aria-label="Zoom" className="absolute bottom-2.5 left-2.5 z-10 flex gap-1 bg-background">
-        <Button variant="secondary" size="sm" aria-label="Zoom in" title="Zoom in" onClick={() => void flow.zoomIn({ duration: isStill() ? 0 : 120 })} icon={<Plus />} />
-        <Button variant="secondary" size="sm" aria-label="Zoom out" title="Zoom out" onClick={() => void flow.zoomOut({ duration: isStill() ? 0 : 120 })} icon={<Minus />} />
-        <Button variant="secondary" size="sm" aria-label="Fit everything" title="Fit everything" onClick={fit} icon={<Maximize />} />
-      </div>
       {waiting && (
         <p role="status" className="label absolute top-2.5 left-2.5 z-10 flex items-center gap-2 border border-border bg-background px-2 py-1 text-muted-foreground">
           <Spinner /> Arranging {plural(scene.nodes.length, "object")}
@@ -337,6 +362,17 @@ function Canvas({ scene, facts, contents, selected, aim, onInspect, onToggle, on
         </div>
       )}
     </div>
+    {/* Below the canvas, so that neither the buttons nor the map ever cover a card. */}
+    <div className="graph-below flex items-start gap-5 border border-t-0 border-border-strong bg-background px-3 py-2">
+      <div className="min-w-0 flex-1">{legend}</div>
+      <div role="group" aria-label="Zoom" className="flex flex-none gap-1">
+        <Button variant="secondary" size="sm" aria-label="Zoom in" title="Zoom in" onClick={() => zoom(flow.zoomIn)} icon={<Plus />} />
+        <Button variant="secondary" size="sm" aria-label="Zoom out" title="Zoom out" onClick={() => zoom(flow.zoomOut)} icon={<Minus />} />
+        <Button variant="secondary" size="sm" aria-label="Fit everything" title="Fit everything" onClick={fit} icon={<Maximize />} />
+      </div>
+      {roomy && <MiniMap<CardNode> pannable ariaLabel="Overview map of the canvas" nodeClassName={(node) => `graph-mini-${node.data.node.type}`} nodeBorderRadius={0} style={{ width: 132, height: 76 }} />}
+    </div>
+    </>
   );
 }
 

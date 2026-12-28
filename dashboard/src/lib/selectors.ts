@@ -1,5 +1,5 @@
 /** Counts and comparisons. Pure functions of the bundle; no weighting, no ranking, no overall score. */
-import type { Arm, Bundle, Case, Challenge, ChallengeOutcome, Decision, DecisionStudy, StudyArm, TribunalRun } from "./bundle-types";
+import type { Arm, Bundle, Case, Challenge, ChallengeOutcome, Decision, DecisionStudy, ReviewedLink, ReviewStatus, StudyArm, StudyAssessment, StudyScore, TribunalRun } from "./bundle-types";
 import { OUTCOME, OUTCOMES } from "./labels";
 
 export interface EvidenceSize {
@@ -34,6 +34,9 @@ export function outcomeCounts(challenges: Challenge[]): Record<ChallengeOutcome,
   for (const challenge of challenges) counts[challenge.outcome] += 1;
   return counts;
 }
+
+/** Challenges that led to a new wording and stand all the same, because the new wording was never checked. */
+export const revisedStanding = (run: TribunalRun) => run.challenges.filter((c) => c.outcome === "answered_by_revision" && c.standing).length;
 
 export interface Metric {
   id: string;
@@ -97,6 +100,14 @@ export const METRICS: { group: string; metrics: Metric[] }[] = [
         }),
       ),
       {
+        id: "revised_standing",
+        label: "Revised, but still standing",
+        value: revisedStanding,
+        counts: "Challenges answered by a revision that nobody checked again. They are also counted under Answered by a revision.",
+        not: "That the revision failed. Nobody looked.",
+        part: true,
+      },
+      {
         id: "standing",
         label: "Challenges that still stand",
         value: (run) => run.challenges.filter((c) => c.standing).length,
@@ -158,11 +169,26 @@ export function armAnswer(arm: Arm): { text: string | null; reason: string | nul
   return { text: null, reason: arm.error ? `${arm.error.kind}: ${arm.error.message}` : "This arm has no output." };
 }
 
+export interface StudyOption {
+  label: string;
+  /** Null: nothing in the bundle says so. */
+  statusQuo: boolean | null;
+  /** Mainly finds something out before a choice is made. */
+  findOut: boolean | null;
+}
+
+/** How an option relates to the way things are. "Find out first" is neither staying nor changing. */
+export function statusQuoText(option: StudyOption | undefined): string {
+  if (option?.statusQuo == null) return "the study does not mark which option is the status quo";
+  if (option.statusQuo) return "chooses the option marked as status quo";
+  return option.findOut ? "finds out first; chooses neither the status quo nor a change yet" : "chooses an option not marked as status quo";
+}
+
 /** Options that the verdicts of a decision study name. */
-export function studyOptions(study: DecisionStudy, decision: Decision | null): Map<string, { label: string; statusQuo: boolean | null }> {
+export function studyOptions(study: DecisionStudy, decision: Decision | null): Map<string, StudyOption> {
   const known = new Map((decision?.options ?? []).map((o) => [o.id, o]));
   const options = study.options ?? decision?.options ?? [];
-  return new Map(options.map((o) => [o.id, { label: o.label, statusQuo: known.get(o.id)?.status_quo ?? null }]));
+  return new Map(options.map((o) => [o.id, { label: o.label, statusQuo: known.get(o.id)?.status_quo ?? null, findOut: known.get(o.id)?.information_gathering ?? null }]));
 }
 
 /** Labels of what a verdict depends on: stated preferences of the study, assumptions and preferences of the decision. */
@@ -173,5 +199,34 @@ export function conditionLabels(bundle: Bundle): Map<string, string> {
     ...(bundle.decision_study?.preferences_stated ?? []).flatMap((p) => (p.id ? [[p.id, p.text] as const] : [])),
   ]);
 }
+
+/** Every score for one arm and one criterion: one per assessor, in the order of the bundle. Never averaged. */
+export const scoresOf = (assessment: StudyAssessment, arm: string, criterion: string): StudyScore[] =>
+  (assessment.scores ?? []).filter((score) => score.arm === arm && score.criterion === criterion);
+
+export const scoresDiffer = (scores: readonly StudyScore[]) => new Set(scores.map((s) => s.score)).size > 1;
+
+/** What the flag of a study says, and no more. The rule behind it is the study's own and stands in its notes. */
+export const negativeText = (negative: boolean) =>
+  negative
+    ? "Marked as a negative result by the study's own rule; see the notes. It does not show that the extra effort added nothing."
+    : "Not marked as a negative result by the study's own rule; see the notes. It does not show that one method is better.";
+
+export type LinkTally = Record<Exclude<ReviewStatus, "rejected">, number> & { total: number };
+
+/** The links on one side of a hypothesis by what the review made of them. Rejected ones are left out of every count. */
+export function tallyLinks(links: readonly ReviewedLink[]): LinkTally {
+  const tally: LinkTally = { total: 0, confirmed: 0, disputed: 0, unreviewed: 0 };
+  for (const { review } of links) {
+    if (review.status === "rejected") continue;
+    tally.total += 1;
+    tally[review.status] += 1;
+  }
+  return tally;
+}
+
+/** Never the bare number: five disputed links would look like five that hold. */
+export const tallyText = ({ total, confirmed, disputed, unreviewed }: LinkTally) =>
+  total ? `${total}: ${[`${confirmed} confirmed`, `${disputed} disputed`, ...(unreviewed ? [`${unreviewed} not reviewed`] : [])].join(", ")}` : "0";
 
 export const studyReference = (arms: StudyArm[]) => arms.find((arm) => arm.id === "S1") ?? null;

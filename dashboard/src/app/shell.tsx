@@ -106,16 +106,16 @@ function StatusLine({ route }: { route: Route }) {
   const { params } = useLocation();
   const layer = current?.origin ?? (typeof route.layer === "function" ? route.layer(params) : route.layer);
   const item = "flex items-center gap-1.5 whitespace-nowrap";
-  // Narrow screens have the case, the run and the data label in the header already.
+  // Below the width at which the shell becomes narrow, the case, the run and the data label stand in the header only.
   return (
     <footer aria-label="Status" className="no-print label flex flex-none items-center gap-x-5 overflow-x-auto border-t border-border bg-panel px-3 py-1 text-muted-foreground pointer-coarse:py-2.5">
-      <span className={cn(item, "max-sm:hidden")}>
+      <span className={cn(item, "max-[900px]:hidden")}>
         Case <span className="max-w-60 truncate text-foreground">{bundle.bundle.title}</span>
       </span>
-      <span className={cn(item, "max-sm:hidden")}>
+      <span className={cn(item, "max-[900px]:hidden")}>
         Run <span className="text-foreground">{selected?.id ?? "none"}</span>
       </span>
-      <span className={cn(item, "max-sm:hidden")}>
+      <span className={cn(item, "max-[900px]:hidden")}>
         Data <span className="text-foreground">{bundle.bundle.synthetic ? "synthetic" : "private"}</span>
       </span>
       <span className={item}>
@@ -199,7 +199,13 @@ export function Shell() {
             <NavLinks current={route.path} />
           </nav>
         )}
-        <main ref={main} id="main" tabIndex={-1} className="app-main min-w-0 flex-1 overflow-y-auto px-4 py-6 sm:px-8 print:p-0">
+        <main
+          ref={main}
+          id="main"
+          tabIndex={-1}
+          // Positioned, so that hidden text for screen readers stays inside and does not stretch the page.
+          className="app-main relative min-w-0 flex-1 overflow-y-auto px-4 py-6 sm:px-8 print:static print:p-0"
+        >
           <div className="@container max-w-[78rem]">
             <Suspense fallback={<p className="text-muted-foreground">Loading</p>}>
               <View key={route.path} />

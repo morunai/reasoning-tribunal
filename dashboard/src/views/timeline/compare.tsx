@@ -75,12 +75,15 @@ export function Compare({ tension, arm, entries, onClose }: { tension: Tension; 
         <OriginBlock origin={tension.origin} className="resolve">
           <div className="flex items-start justify-between gap-4">
             <h2 id="compare" className="text-[17px] font-semibold tracking-[-0.01em]">
-              Read as conflicting by <RefLink to={tension.ref} className="text-[14px]" />
+              {tension.says === "cited for and against" ? "Cited for and against" : "Read as conflicting by"} <RefLink to={tension.ref} className="text-[14px]" />
             </h2>
             <Button variant="secondary" size="sm" onClick={onClose}>
               Close comparison
             </Button>
           </div>
+          {tension.says === "cited for and against" && (
+            <p className="measure mt-1 text-[13px] text-muted-foreground">The author of {tension.ref} cites one side in support of it and the other against it. Nobody said that the passages conflict with each other.</p>
+          )}
           <p className="measure mt-2">{tension.text}</p>
           {target?.kind === "challenge" && (
             <p className="mt-1 text-[12px] text-muted-foreground">
@@ -92,7 +95,7 @@ export function Compare({ tension, arm, entries, onClose }: { tension: Tension; 
             <Side side={b} entries={entries} reviews={reviews} />
           </div>
           {a.marks.length * b.marks.length > 1 && (
-            <p className="mt-3 text-[12px] text-muted-foreground">The record names two sides here. It does not say which passage of one side conflicts with which of the other.</p>
+            <p className="mt-3 text-[12px] text-muted-foreground">The record names two sides here. It does not say which passage of one side stands against which of the other.</p>
           )}
           <p className="measure mt-4 border-t border-border pt-3 font-medium">{CONFLICT_NOTE}</p>
         </OriginBlock>

@@ -91,6 +91,8 @@ export interface Mark {
   ambiguous: boolean;
   /** The object in between, when the entry is cited only through what is cited. */
   via: string | null;
+  /** On which side a hypothesis cites it. Absent for findings, whose quotes have no side. */
+  side?: "for" | "against" | "both";
 }
 
 export interface Placed {
@@ -112,14 +114,17 @@ export type Times = ReadonlyMap<string, number>;
 export const timesOf = (dated: readonly DatedEntry[]): Times => new Map(dated.map(({ entry, at }) => [entry.id, at]));
 
 /** Dated entries among some citations. A certain and direct citation of an entry wins over a doubtful one. */
-function marksOf(cited: Iterable<{ entry: string; ambiguous: boolean; via: string | null }>, times: Times): Mark[] {
+function marksOf(cited: Iterable<Omit<Mark, "at">>, times: Times): Mark[] {
   const marks = new Map<string, Mark>();
   const rank = (m: { ambiguous: boolean; via: string | null }) => Number(m.via !== null) * 2 + Number(m.ambiguous);
   for (const item of cited) {
     const at = times.get(item.entry);
     if (at === undefined) continue;
     const known = marks.get(item.entry);
-    if (!known || rank(item) < rank(known)) marks.set(item.entry, { ...item, at });
+    // A passage cited for and against stays one mark that says both.
+    const side = known?.side && item.side && known.side !== item.side ? ("both" as const) : (known?.side ?? item.side);
+    const best = !known || rank(item) < rank(known) ? { ...item, at } : known;
+    marks.set(item.entry, side ? { ...best, side } : best);
   }
   return [...marks.values()].sort((a, b) => a.at - b.at);
 }
@@ -168,12 +173,15 @@ const quotesOf = (target: Resolved | null): Quote[] =>
 export function placeHypotheses(hypotheses: readonly Hypothesis[], resolver: Resolver, arm: string | null, times: Times): Placement {
   return collect(
     hypotheses.map((h) => {
-      const cited = [...h.supporting, ...h.counter]
-        .filter((link) => link.review.status !== "rejected")
-        .flatMap((link) => {
-          const target = resolver.resolveRef(link.ref, arm);
-          return target?.kind === "entry" ? [{ entry: target.id, ambiguous: false, via: null }] : quoted(quotesOf(target), link.ref);
-        });
+      const cited = (["for", "against"] as const).flatMap((side) =>
+        (side === "for" ? h.supporting : h.counter)
+          .filter((link) => link.review.status !== "rejected")
+          .flatMap((link) => {
+            const target = resolver.resolveRef(link.ref, arm);
+            const found = target?.kind === "entry" ? [{ entry: target.id, ambiguous: false, via: null }] : quoted(quotesOf(target), link.ref);
+            return found.map((item) => ({ ...item, side }));
+          }),
+      );
       return { ref: h.id, placed: place({ id: h.id, ref: h.id, origin: h.origin, text: `${h.title}. ${h.statement}` }, marksOf(cited, times)) };
     }),
   );
@@ -184,6 +192,10 @@ export interface Tension {
   ref: string;
   origin: Origin;
   text: string;
+  /** What joins the entries, followed by the reference. Only a challenge reads them as conflicting with each other. */
+  says: "read as conflicting by" | "cited for and against";
+  /** The review of the links, when one of them is not confirmed. Empty for challenges. */
+  caution: string;
   /** What puts the entries on two sides, in words. */
   sides: readonly [TensionSide, TensionSide];
   first: number;
@@ -200,13 +212,12 @@ export interface Tensions {
   unpaired: string[];
 }
 
-function tension(target: { id: string; ref: string; origin: Origin; text: string }, a: TensionSide, b: TensionSide): Tension | null {
+function tension(target: Pick<Tension, "id" | "ref" | "origin" | "text" | "says" | "caution">, a: TensionSide, b: TensionSide): Tension | null {
   if (!a.marks.length || !b.marks.length) return null;
-  const { id, ref, origin, text } = target;
   const all = [...a.marks, ...b.marks].map((m) => m.at);
   // The side with the earlier entry comes first.
   const sides = a.marks[0]!.at <= b.marks[0]!.at ? ([a, b] as const) : ([b, a] as const);
-  return { id, ref, origin, text, sides, first: Math.min(...all), last: Math.max(...all) };
+  return { ...target, sides, first: Math.min(...all), last: Math.max(...all) };
 }
 
 const only = (marks: Mark[], others: Mark[]) => marks.filter((m) => !others.some((o) => o.entry === m.entry));
@@ -233,7 +244,7 @@ export function challengeTensions(run: TribunalRun, arm: string, resolver: Resol
     }
     const against = only(marksOf(quoted(certain(c.quotes)), times), held);
     const found = tension(
-      { id: `${arm}:${c.ref}`, ref: c.ref, origin: c.origin, text: c.text },
+      { id: `${arm}:${c.ref}`, ref: c.ref, origin: c.origin, text: c.text, says: "read as conflicting by", caution: "" },
       { label: `Beneath the challenged ${c.target}`, marks: held },
       { label: "Quoted by the challenge", marks: against },
     );
@@ -244,7 +255,11 @@ export function challengeTensions(run: TribunalRun, arm: string, resolver: Resol
   return result;
 }
 
-/** Hypotheses with one dated entry linked in support and another linked against. Rejected and indirect links do not count. */
+/**
+ * Hypotheses with one dated entry linked in support and another linked against. That does not say that the two entries
+ * conflict with each other, only that the author of the hypothesis put them on different sides of it. Rejected and
+ * indirect links do not count.
+ */
 export function hypothesisTensions(hypotheses: readonly Hypothesis[], times: Times): Tension[] {
   const linked = (links: Hypothesis["supporting"]) =>
     marksOf(
@@ -256,7 +271,7 @@ export function hypothesisTensions(hypotheses: readonly Hypothesis[], times: Tim
       const [support, counter] = [linked(h.supporting), linked(h.counter)];
       return (
         tension(
-          { id: h.id, ref: h.id, origin: h.origin, text: `${h.title}. ${h.statement}` },
+          { id: h.id, ref: h.id, origin: h.origin, text: `${h.title}. ${h.statement}`, says: "cited for and against", caution: cautionOf(h, times) },
           { label: `Linked in support of ${h.id}`, marks: only(support, counter) },
           { label: `Linked against ${h.id}`, marks: only(counter, support) },
         ) ?? []
@@ -264,6 +279,14 @@ export function hypothesisTensions(hypotheses: readonly Hypothesis[], times: Tim
     })
     .sort(byTime);
 }
+
+function cautionOf(h: Hypothesis, times: Times): string {
+  const states = new Set([...h.supporting, ...h.counter].filter((link) => times.has(link.ref)).map((link) => link.review.status));
+  return states.has("disputed") ? "disputed link" : states.has("unreviewed") ? "link not reviewed" : "";
+}
+
+/** The words on a connector: what it says, by or for what, and how far the links behind it were checked. */
+export const tensionLabel = ({ says, ref, caution }: Tension) => `${says} ${ref}${caution ? ` (${caution})` : ""}`;
 
 /** Every pair of entries that a tension puts on opposite sides. */
 export const tensionPairs = ({ sides: [a, b] }: Tension): [string, string][] => a.marks.flatMap((x) => b.marks.map((y): [string, string] => [x.entry, y.entry]));
