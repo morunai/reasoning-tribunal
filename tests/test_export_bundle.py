@@ -220,8 +220,11 @@ def test_every_object_of_the_schema_is_closed_and_complete():
         if isinstance(item, dict):
             if "properties" in item and item.get("type") == "object":
                 assert item["additionalProperties"] is False, where
-                # Version 1.0 had no digest, so that key alone may be missing.
-                optional = {"digest"} if where == "$" else set()
+                # Version 1.0 had no digests, so that key may be missing.
+                # Runs from before the engine marked self-directed challenges do not say.
+                optional = {"$": {"digests"}, "$.$defs.Challenge": {"self_directed"}}.get(
+                    where, set()
+                )
                 assert set(item["required"]) == set(item["properties"]) - optional, where
             for key, value in item.items():
                 walk(value, f"{where}.{key}")
@@ -295,7 +298,7 @@ def test_the_bundle_is_valid_and_repeatable(built, runs):
     assert built["bundle"]["primary_arm"] == "D"
     assert built["schema_version"] == "1.1"
     assert built["analysis"] is None and built["decision_study"] is None
-    assert built["digest"] is None
+    assert built["digests"] == []
     for arm in built["arms"]:
         assert arm["origin"] == "experiment"
         single = not arm["kind"].startswith("tribunal")
@@ -530,6 +533,19 @@ def a_digest(bundle, **changes):
         "question": "Should she take the post?",
         "conclusion": {"headline": "Ask first.", "body": "It is not settled.", "refs": ["answer"]},
         "support": {"statement": "One person's account.", "refs": ["context:13"]},
+        "pivot": {
+            "claim": "He will leave her if she goes.",
+            "claim_kind": "prediction",
+            "sources": [
+                {
+                    "label": "Her question",
+                    "quote_ref": "question:3",
+                    "quote": "will leave me if I go",
+                }
+            ],
+            "missing": {"label": "His own words", "note": "Nobody asked him."},
+            "refs": ["F1"],
+        },
         "uncertain": [item | {"refs": ["OQ1", "H1"]}],
         "why_it_matters": item,
         "key_findings": [{"title": "One", "text": "Plain.", "finding_refs": ["F1", "C:F1"]}],
@@ -570,9 +586,9 @@ def a_digest(bundle, **changes):
     }
 
 
-def with_digest(runs, plain, analysis=None):
+def with_digest(runs, *digests, analysis=None):
     return export.build_bundle(
-        list(runs), "x", synthetic=True, analysis=analysis or an_analysis(), plain=plain
+        list(runs), "x", synthetic=True, analysis=analysis or an_analysis(), digests=digests
     )
 
 
@@ -580,10 +596,10 @@ def test_a_digest_is_merged(runs, built):
     bundle = with_digest(runs, a_digest(built))
     assert export.schema_errors(bundle, SCHEMA, SCHEMA) == []
     assert bundle["bundle"]["id"] == built["bundle"]["id"]
-    digest = bundle["digest"]
+    (digest,) = bundle["digests"]
     items = [digest[key] for key in export.DIGEST_ITEMS]
     items += [item for key in export.DIGEST_LISTS for item in digest[key]]
-    assert len(items) == 10
+    assert len(items) == 11
     assert {item["origin"] for item in [digest, *items]} == {"post_hoc_analysis"}
     unreviewed = {"status": "unreviewed", "reviewer_model": None, "note": None}
     assert [i["review"]["status"] for i in items].count("disputed") == 1
@@ -594,8 +610,48 @@ def test_a_digest_is_merged(runs, built):
     # Without a decision there is nothing to recommend, and that is no error.
     plain = a_digest(built)
     del plain["recommendation"]
-    bundle = with_digest(runs, plain, an_analysis(decision=None))
-    assert bundle["digest"]["recommendation"] is None
+    bundle = with_digest(runs, plain, analysis=an_analysis(decision=None))
+    assert bundle["digests"][0]["recommendation"] is None
+
+
+def test_what_a_digest_leaves_out_is_null(runs, built):
+    assert "who_could_answer" not in a_digest(built)["uncertain"][0]
+    plain = a_digest(built)
+    del plain["pivot"]["missing"]
+    (digest,) = with_digest(runs, plain)["digests"]
+    assert digest["uncertain"][0]["who_could_answer"] is None
+    assert digest["pivot"]["missing"] is None
+    del plain["pivot"]
+    plain["uncertain"][0]["who_could_answer"] = "The man himself."
+    (digest,) = with_digest(runs, plain)["digests"]
+    assert digest["pivot"] is None
+    assert digest["uncertain"][0]["who_could_answer"] == "The man himself."
+
+
+def test_one_digest_per_language(runs, built):
+    en, vi = a_digest(built), a_digest(built, lang="vi", title="Lời mời")
+    bundle = with_digest(runs, en, vi)
+    assert export.schema_errors(bundle, SCHEMA, SCHEMA) == []
+    assert [d["lang"] for d in bundle["digests"]] == ["en", "vi"]
+    with pytest.raises(export.ExportError, match=r"digests\[2\]\.lang: there is already"):
+        with_digest(runs, en, vi, a_digest(built, lang="EN"))
+    # A problem names the digest it is in.
+    with pytest.raises(export.ExportError, match=r"digests\[1\]\.support\.refs: F99"):
+        with_digest(runs, en, replaced(vi, "support.refs", ["F99"]))
+
+
+def test_a_quote_may_hold_what_prose_may_not(tmp_path):
+    question = 'Synthetic. "The chance", he wrote, "is 3 in\n10, or 30\n% of 48,613."'
+    folder = benchmark(tmp_path, "quoted", "D", question=question)
+    whole = export.build_bundle([folder], "x")
+    text = next(e["text"] for e in whole["case"]["entries"] if e["id"] == "question:1")
+    source = {"label": "The note", "quote_ref": "question:1", "quote": text[11:-3]}
+    plain = a_digest(whole, recommendation=None, changed=[], uncertain=[])
+    plain["key_findings"][0]["finding_refs"] = ["F1"]
+    plain["support"]["refs"] = ["F1"]
+    plain["pivot"]["sources"] = [source]
+    bundle = export.build_bundle([folder], "x", digests=[plain])
+    assert bundle["digests"][0]["pivot"]["sources"] == [source]
 
 
 def test_the_weakest_status_is_shown(bundle):
@@ -618,7 +674,26 @@ def test_the_weakest_status_is_shown(bundle):
 @pytest.mark.parametrize(
     "path, value, message",
     [
-        ("conclusion.refs", ["F99"], r"digest\.conclusion\.refs: F99"),
+        ("conclusion.refs", ["F99"], r"digests\[0\]\.conclusion\.refs: F99"),
+        ("pivot.refs", ["F99"], r"pivot\.refs: F99"),
+        ("pivot.refs", [], "needs at least 1"),
+        ("pivot.claim", "It would cost 48,613 a year.", r"pivot\.claim.*not in the bundle"),
+        ("pivot.claim_kind", "fact", "allowed values"),
+        ("pivot.origin", "experiment", "must be post_hoc_analysis"),
+        ("pivot.sources", [], "needs at least 1"),
+        ("pivot.sources", [{"label": "a", "quote_ref": "a", "quote": "a"}] * 5, "at most 4"),
+        (
+            "pivot.sources.0.quote",
+            "will leave me if I  go",
+            "not found word for word in question:3",
+        ),
+        ("pivot.sources.0.quote", "Will leave me if I go", "not found word for word"),
+        ("pivot.sources.0.quote", " ", "not found word for word"),
+        ("pivot.sources.0.quote_ref", "context:3", "not found word for word in context:3"),
+        ("pivot.sources.0.quote_ref", "F1", "F1 is not an entry"),
+        ("pivot.missing", {"label": "His own words"}, "note: missing"),
+        ("uncertain.0.who_could_answer", "", "must not be empty"),
+        ("why_it_matters.who_could_answer", "He could.", "unknown field"),
         ("conclusion.refs", [], "needs at least 1"),
         ("disagreements.0.sides.0.refs", ["OQ99"], "OQ99"),
         ("key_findings.0.finding_refs", ["F99"], "F99 is not a finding"),
@@ -648,10 +723,10 @@ def test_a_bad_digest_is_refused(runs, built, path, value, message):
 
 def test_a_recommendation_needs_a_decision(runs, built):
     with pytest.raises(export.ExportError, match="no decision to retell"):
-        with_digest(runs, a_digest(built), an_analysis(decision=None))
+        with_digest(runs, a_digest(built), analysis=an_analysis(decision=None))
     with pytest.raises(export.ExportError, match="no decision to retell"):
         plain = a_digest(built, uncertain=[])
-        export.build_bundle(list(runs), "x", synthetic=True, plain=plain)
+        export.build_bundle(list(runs), "x", synthetic=True, digests=[plain])
 
 
 def test_numbers_of_a_digest_come_from_the_bundle(bundle):
@@ -665,10 +740,25 @@ def test_numbers_of_a_digest_come_from_the_bundle(bundle):
     assert {"7531", "7531.3", "7531.26"} <= export.recorded_numbers(bundle)
 
 
+def test_a_self_directed_challenge_keeps_its_mark(runs, built):
+    source = next((runs[1] / "runs").glob("run-*/result.json"))
+    result = json.loads(source.read_text())
+    flags = [c["self_directed"] for c in result["challenges"]]
+    assert [c["self_directed"] for c in tribunal(built)["challenges"]] == flags
+    item = result["challenges"][0]
+    run = export.Run(result, built["case"], source.parent)
+    assert run.challenge(item | {"self_directed": True})["self_directed"] is True
+    # A run from before the mark: the key is missing, which is not the same as false.
+    del item["self_directed"]
+    old = run.challenge(item)
+    assert "self_directed" not in old
+    assert export.schema_errors(old, DEFS["Challenge"], SCHEMA) == []
+
+
 def test_version_1_0_is_still_valid(built):
-    old = {k: v for k, v in built.items() if k != "digest"} | {"schema_version": "1.0"}
+    old = {k: v for k, v in built.items() if k != "digests"} | {"schema_version": "1.0"}
     assert export.schema_errors(old, SCHEMA, SCHEMA) == []
-    assert export.schema_errors(old | {"digest": None}, SCHEMA, SCHEMA) == []
+    assert export.schema_errors(old | {"digests": []}, SCHEMA, SCHEMA) == []
     assert export.schema_errors(old | {"schema_version": "1.2"}, SCHEMA, SCHEMA)
 
 
@@ -682,15 +772,20 @@ def test_the_command(runs, built, tmp_path, capsys):
     (tmp_path / "en.md").write_text(report)
     (tmp_path / "vi.md").write_text("# Báo cáo\n")
     out = tmp_path / "bundle.json"
-    (tmp_path / "digest.json").write_text(json.dumps(a_digest(built)))
+    (tmp_path / "digest.en.json").write_text(json.dumps(a_digest(built)))
+    (tmp_path / "digest.vi.json").write_text(json.dumps(a_digest(built, lang="vi")))
     common = ["--title", "T", "--out", out, *runs, "--analysis", tmp_path / "analysis.json"]
-    common += ["--digest", tmp_path / "digest.json"]
+    for lang in ("en", "vi"):
+        common += ["--digest", tmp_path / f"digest.{lang}.json"]
     readers = ["--reader", tmp_path / "en.md", "--reader-lang", "en"]
     readers += ["--reader", tmp_path / "vi.md", "--reader-lang", "vi", "--reader-edition", "plain"]
     assert run_export(*common, *readers) == 0
     bundle = json.loads(out.read_text())
     assert bundle["bundle"]["synthetic"] is False
-    assert bundle["digest"]["title"] == "The offer"
+    assert [(d["lang"], d["title"]) for d in bundle["digests"]] == [
+        ("en", "The offer"),
+        ("vi", "The offer"),
+    ]
     assert stat.S_IMODE(out.stat().st_mode) == 0o600
     one, two = bundle["reader_reports"]
     assert one["author"] == {"model": "invented-model", "written_utc": "2020-01-01"}

@@ -16,7 +16,7 @@ python3 scripts/export_bundle.py --title "My case" --out ~/results/bundle.json ~
 | `--synthetic` | The case is invented and the bundle may be public. Without it the bundle is marked private |
 | `--analysis FILE` | An analysis written by a model after the run |
 | `--decision-study FILE` | The results of a decision study |
-| `--digest FILE` | The investigation in plain language, written by a model after the run |
+| `--digest FILE` | The investigation in plain language, written by a model after the run; may be repeated, once per language |
 | `--reader FILE` | A reader report in Markdown; may be repeated. `--reader-lang`, `--reader-edition`, `--reader-author` and `--reader-written` after it describe that report |
 
 A reader report can name its author itself, in front matter with `author_model`, `written_utc`, `lang` and `edition`. Options win over front matter. Defaults are `en` and `standard`; an author nobody named is `null`.
@@ -43,13 +43,13 @@ case             question, context, documents[], entries[]
 arms[]           one per way of asking; tribunal arms have `tribunal`, the others `output_markdown`
 analysis         null, or hypotheses[] and a decision
 decision_study   null, or a separate experiment on decision methods
-digest           null, or the investigation in plain language
+digests[]        the investigation in plain language, at most once per language
 reader_reports[] Markdown
 ```
 
-Every key is always there. `null` or `[]` means that there is nothing. No key may be added without a new schema.
+Every key is always there. `null` or `[]` means that there is nothing. No key may be added without a new schema. One key can be missing: `self_directed` of a challenge, when the run was made before the engine recorded it. Then it is unknown, not `false`.
 
-Version 1.1 added `digest` and changed nothing else. The exporter writes 1.1. A bundle of version 1.0, which has no `digest`, is still valid, and the dashboard reads both.
+Version 1.1 added `digests` and changed nothing else. The exporter writes 1.1. A bundle of version 1.0, which has no `digests`, is still valid, and the dashboard reads both.
 
 - `bundle.id` depends on the case and the arms only. Adding an analysis does not change it.
 - `bundle.created_utc` is when the last run ended, not when the exporter ran.
@@ -61,7 +61,7 @@ Every object that can be shown carries an `origin`. The exporter sets it; a file
 | `origin` | What it is |
 |---|---|
 | `experiment` | Recorded by the run: input, findings, challenges, objections, quotes |
-| `post_hoc_analysis` | Written by a model after the run: hypotheses and the digest |
+| `post_hoc_analysis` | Written by a model after the run: hypotheses and the digests |
 | `decision_recommendation` | `analysis.decision` and its verdicts, and everything in `decision_study` |
 
 Plain lists of sentences, such as `open_questions`, belong to the layer of the object that holds them.
@@ -108,6 +108,7 @@ Tokens and costs have a `sum`, `null` if nobody reported any, and say how many a
 - A quote is `ambiguous` when its words occur in several places. The run does not know which was meant, so `places` and `entry_ids` have all of them. When it is `clipped`, show the whole `sentence` of the place.
 - After a corrected synthesis, `F3` may be another finding than the `F3` an objection was about. `target_ref` is `null` when the words objected to are gone; `target_text` still has them. `earlier_synthesis` is the version before the correction and not a result.
 - `unrepeated_challenges` were lost to a formal correction. Nobody answered them.
+- A challenge with `self_directed` true was raised in a review against the raiser's own reading. Do not count it as a disagreement between participants.
 
 What became of a challenge is given in the run's word (`resolution`) and as a group (`outcome`):
 
@@ -184,7 +185,7 @@ Inside `arms[].tribunal` a reference belongs to that run. In an analysis, a deci
 
 ## Written by models
 
-The input files for `--analysis`, `--decision-study` and `--digest` have the shape of `Analysis`, `DecisionStudy` and `Digest` in the schema. These may be left out, and are filled in: every `origin`, every `review` or part of one, `verdicts_by_source`, `all` or `none` of a rule, `decision`, and in a study `options`, `assessment`, `verdict`, `transcript_ref`, `decision_relevant` and the `id` of a preference, and in a digest `recommendation` and `status_word`. Everything else must be there.
+The input files for `--analysis`, `--decision-study` and `--digest` have the shape of `Analysis`, `DecisionStudy` and `Digest` in the schema. These may be left out, and are filled in: every `origin`, every `review` or part of one, `verdicts_by_source`, `all` or `none` of a rule, `decision`, and in a study `options`, `assessment`, `verdict`, `transcript_ref`, `decision_relevant` and the `id` of a preference, and in a digest `pivot` and its `missing`, `who_could_answer`, `recommendation` and `status_word`. Everything else must be there.
 
 - **Hypotheses** are candidate explanations, not findings.
 - **A decision** has options, switchable assumptions and preferences, rules, and a `verdict`: the option to choose under named conditions, why, what would reverse it, and what to do next. A rule fires when everything in `all` is on and nothing in `none` is.
@@ -195,14 +196,16 @@ There is no field for a probability or a weight, because nothing measured one. T
 
 ### The digest
 
-`digest` retells the investigation for someone who has not seen the data. It is written from the bundle alone and adds nothing to it. Without one, a reader can still be shown the run's own answer, findings and changes.
+A digest retells the investigation for someone who has not seen the data. It is written from the bundle alone and adds nothing to it. `digests` holds one per language, in the order given to the exporter; a reader whose language is missing is shown the first. Without any, a reader can still be shown the run's own answer, findings and changes.
 
 | Field | Content |
 |---|---|
 | `provenance`, `lang`, `title`, `question` | Who wrote it, and the question in one sentence |
 | `conclusion` | `headline`, `body` |
 | `support` | `statement`: how well the conclusion is supported, in words |
-| `uncertain[]`, `why_it_matters` | `text` |
+| `pivot` | `null`, or the statement the case turns on: `claim`, `claim_kind` (`prediction`, `assumption`, `report`, `interpretation`, `question`), `sources[]` (one to four) of `label`, `quote_ref`, `quote`; `missing`: `null`, or `label` and `note` |
+| `uncertain[]` | `text`, `who_could_answer` (`null` unless the record says who or what could settle it) |
+| `why_it_matters` | `text` |
 | `key_findings[]` | `title`, `text`, `finding_refs`, `status_word` |
 | `revealed[]` | `title`, `text` |
 | `changed[]` | `title`, `change_ref`, `plain_before`, `plain_after`, `why` |
@@ -214,6 +217,8 @@ Every item from `conclusion` down also has an `origin`, `refs` (`key_findings` h
 
 The exporter checks what can be checked without understanding the text:
 
+- No two digests have the same `lang`. Capital letters make no difference; `en` and `en-GB` do.
+- Every `quote` of the pivot stands character for character in the text of the entry that `quote_ref` names. That shows the words are there, not that they support the claim. `missing` names support that the record does not contain, such as the other person's own words; the exporter cannot check that it is missing.
 - `finding_refs` name findings, and `change_ref` names something in `changes`, such as `claude.S3`. If that was changed in several rounds, all of them are meant.
 - `status_word` is the recorded status of the findings; of several, the weakest in the order of `Floor`. Left out, it is filled in. It does not say whether a finding is contested; the finding does.
 - `recommendation` exists only if the bundle has a decision, and `chosen_option` is the option its verdict chose. Its `origin` is that of the retelling. What it retells is a recommendation and must be shown as one.

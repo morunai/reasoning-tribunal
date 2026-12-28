@@ -3,25 +3,29 @@
 
 /**
  * Result bundle of Reasoning Tribunal. Every key is always present; null or [] means absent. The
- * one exception is `digest`, which bundles of version 1.0 do not have. Described in
+ * one exception is `digests`, which bundles of version 1.0 do not have. Described in
  * docs/bundle.md.
  */
 export interface Bundle {
-  /** 1.1 added `digest` and changed nothing else. */
+  /** 1.1 added `digests` and changed nothing else. */
   schema_version: "1.0" | "1.1";
   bundle: BundleInfo;
   case: Case;
   arms: Arm[];
   analysis: Analysis | null;
   decision_study: DecisionStudy | null;
-  digest?: Digest | null;
+  /**
+   * The investigation in plain language, at most once per language. The exporter and the loader
+   * refuse a second one in the same language.
+   */
+  digests?: Digest[];
   reader_reports: ReaderReport[];
 }
 
 /**
  * A reference to an object of the same bundle. Inside `arms[].tribunal` it is local to that run
  * (F3, claude.S2, claude.r1.X1, audit1.O2, NS1, claude.answer, framing, answer, synthesis). In
- * `analysis`, `decision_study`, `digest` and reader reports it may start with an arm id (D:F3);
+ * `analysis`, `decision_study`, `digests` and reader reports it may start with an arm id (D:F3);
  * without one it means `bundle.primary_arm`. Entry ids are used as they are. See docs/bundle.md.
  */
 export type Ref = string;
@@ -423,6 +427,11 @@ export interface Challenge {
   standing: boolean;
   /** Where the challenged claim lives on after it was conceded. */
   moved_to: Ref[];
+  /**
+   * Raised in a review against the raiser's own reading. Absent when the run did not record it:
+   * then it is unknown.
+   */
+  self_directed?: boolean;
 }
 
 /** Wording and label of a statement. */
@@ -877,7 +886,7 @@ export interface DecisionStudy {
 /** Whether an independent reviewer judged that the plain words say what the record says. */
 export type DigestReviewStatus = "unreviewed" | "confirmed" | "disputed";
 
-/** Fidelity review of one item of the digest. */
+/** Fidelity review of one item of a digest. */
 export interface DigestReview {
   status: DigestReviewStatus;
   reviewer_model: string | null;
@@ -995,6 +1004,49 @@ export interface DigestMethod {
   review: DigestReview;
 }
 
+/** Something the investigation left uncertain. */
+export interface DigestUncertainty {
+  origin: "post_hoc_analysis";
+  text: string;
+  /** Who or what could settle it, in plain words. Null unless the record says so. */
+  who_could_answer: string | null;
+  refs: Ref[];
+  review: DigestReview;
+}
+
+/** What sort of statement the case turns on. */
+export type DigestClaimKind = "prediction" | "assumption" | "report" | "interpretation" | "question";
+
+/** A passage of the input that the claim rests on. */
+export interface DigestPivotSource {
+  /** Two or three words. */
+  label: string;
+  /** The id of an entry in `case.entries`. Nothing else. */
+  quote_ref: Ref;
+  /** Copied character for character from the text of that entry. Checked by the exporter. */
+  quote: string;
+}
+
+/** Support that the record does not contain, for example the other person's own words. */
+export interface DigestMissing {
+  /** Two or three words. */
+  label: string;
+  note: string;
+}
+
+/** The statement the case turns on, what it rests on, and what is missing. */
+export interface DigestPivot {
+  origin: "post_hoc_analysis";
+  /** The statement in plain words. */
+  claim: string;
+  claim_kind: DigestClaimKind;
+  sources: DigestPivotSource[];
+  /** Null when nothing that matters is missing. */
+  missing: DigestMissing | null;
+  refs: Ref[];
+  review: DigestReview;
+}
+
 /**
  * The investigation in plain language, written by a model after the run from the bundle alone. It
  * retells and adds nothing.
@@ -1009,7 +1061,9 @@ export interface Digest {
   question: string;
   conclusion: DigestConclusion;
   support: DigestSupport;
-  uncertain: DigestText[];
+  /** For one figure at the top of the page. Null when the case turns on no single statement. */
+  pivot: DigestPivot | null;
+  uncertain: DigestUncertainty[];
   why_it_matters: DigestText;
   key_findings: DigestFinding[];
   revealed: DigestInsight[];

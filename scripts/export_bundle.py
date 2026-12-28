@@ -2,7 +2,7 @@
 
     python3 scripts/export_bundle.py --title T --out bundle.json RUN_DIR [RUN_DIR ...]
         [--synthetic] [--analysis analysis.json] [--decision-study study.json]
-        [--digest digest.json] [--reader report.md --reader-lang en --reader-edition standard]...
+        [--digest digest.en.json]... [--reader report.md --reader-lang en --reader-edition standard]...
 
 The format is described in docs/bundle.md and dashboard/schema/bundle.schema.json. The same
 inputs always give the same bytes. Nothing is written when a check fails.
@@ -96,8 +96,8 @@ def schema_errors(value, schema: dict, root: dict, path: str = "$") -> list[str]
     """The part of JSON Schema 2020-12 that the bundle schema uses. Other keywords are refused."""
     known = {
         *("$schema", "$id", "$defs", "$ref", "title", "description", "type", "enum", "const"),
-        *("anyOf", "pattern", "minLength", "minimum", "minItems", "items", "properties"),
-        *("required", "additionalProperties"),
+        *("anyOf", "pattern", "minLength", "minimum", "minItems", "maxItems", "items"),
+        *("properties", "required", "additionalProperties"),
     }
     if extra := set(schema) - known:
         raise ExportError(f"The schema uses unsupported keywords: {sorted(extra)}")
@@ -137,6 +137,8 @@ def schema_errors(value, schema: dict, root: dict, path: str = "$") -> list[str]
     if isinstance(value, list):
         if len(value) < schema.get("minItems", 0):
             errors.append(f"{path}: needs at least {schema['minItems']}")
+        if len(value) > schema.get("maxItems", len(value)):
+            errors.append(f"{path}: may have at most {schema['maxItems']}")
         for number, item in enumerate(value):
             errors += schema_errors(item, schema.get("items", {}), root, f"{path}[{number}]")
     if isinstance(value, dict):
@@ -521,6 +523,8 @@ class Run:
             "outcome": look_up(OUTCOMES, item["resolution"], "challenge resolution"),
             "standing": item["standing"],
             "moved_to": item["moved_to"],
+            # Runs made before the engine recorded this do not say; the key is then left out.
+            **{k: item[k] for k in ("self_directed",) if k in item},
         }
 
     def participant(self, item: dict) -> dict:
@@ -1000,7 +1004,8 @@ def invented_numbers(value, given: str, path: str = "") -> list[str]:
 # One number, date or time. Digits inside a name or a reference such as F3 or context:13 are none.
 NUMBER = re.compile(r"(?<![\w:])\d+(?:[.,:]\d+)*")
 NOT_PROSE = {"origin", "provenance", "review", "lang", "chosen_option", "status_word"} | {
-    *("refs", "finding_refs", "change_ref"),
+    # A quote is compared with its entry instead.
+    *("refs", "finding_refs", "change_ref", "quote_ref", "quote"),
 }
 
 
@@ -1077,11 +1082,11 @@ def recorded_numbers(bundle: dict) -> set[str]:
     return found | {str(number) for number in counts}
 
 
-def foreign_numbers(value: dict, bundle: dict) -> list[str]:
-    recorded = recorded_numbers(bundle)
+def foreign_numbers(digests: list[dict], bundle: dict) -> list[str]:
+    recorded = recorded_numbers(bundle) if digests else set()
     return [
-        f"digest{path}: states a number that is not in the bundle"
-        for path, text in prose_in(value)
+        f"digests{path}: states a number that is not in the bundle"
+        for path, text in prose_in(digests)
         if numbers_in(text) - recorded
     ]
 
@@ -1161,20 +1166,20 @@ def complete_study(raw) -> dict:
     return study
 
 
-DIGEST_ITEMS = ("conclusion", "support", "why_it_matters", "recommendation", "method")
+DIGEST_ITEMS = ("conclusion", "support", "pivot", "why_it_matters", "recommendation", "method")
 DIGEST_LISTS = ("uncertain", "key_findings", "revealed", "changed", "disagreements")
 
 
-def complete_digest(raw, bundle: dict) -> dict:
+def complete_digest(raw, bundle: dict, name: str) -> dict:
     """Fill in origins, `unreviewed`, and the recorded status of the findings that are retold."""
     if not isinstance(raw, dict):
-        raise ExportError("The digest must be an object")
-    value = set_origin(json.loads(json.dumps(raw)), POST_HOC, "digest")
-    value = {"recommendation": None} | value
+        raise ExportError(f"{name}: a digest must be an object")
+    value = set_origin(json.loads(json.dumps(raw)), POST_HOC, name)
+    value = {"pivot": None, "recommendation": None} | value
     resolver = Resolver(bundle)
 
     def item(part, path):
-        part = set_origin(part, POST_HOC, f"digest.{path}")
+        part = set_origin(part, POST_HOC, f"{name}.{path}")
         blank = {"status": "unreviewed", "reviewer_model": None, "note": None}
         given = part.get("review") or {}
         return part | {"review": blank | given if isinstance(given, dict) else given}
@@ -1186,18 +1191,24 @@ def complete_digest(raw, bundle: dict) -> dict:
             # Checked here, because the status cannot be read from anything else.
             wrong = [str(ref) for ref in refs if not resolver.finding(str(ref))]
             refuse(
-                [f"digest.{path}.finding_refs: {ref} is not a finding" for ref in wrong],
+                [f"{name}.{path}.finding_refs: {ref} is not a finding" for ref in wrong],
                 "References that lead nowhere",
             )
         if status := recorded_status(part, resolver):
             part = {"status_word": status} | part
         return part
 
+    def uncertain(part, path):
+        return {"who_could_answer": None} | item(part, path)
+
     for key in DIGEST_ITEMS:
         if value.get(key) is not None:
             value[key] = item(value[key], key)
+    if value["pivot"] is not None:
+        value["pivot"].setdefault("missing", None)
+    special = {"key_findings": finding, "uncertain": uncertain}
     for key in DIGEST_LISTS:
-        each(value, key, finding if key == "key_findings" else item)
+        each(value, key, special.get(key, item))
     return value
 
 
@@ -1210,27 +1221,38 @@ def recorded_status(item: dict, resolver: Resolver) -> str | None:
     return max((f["status"] for f in found if f), key=order.index, default=None)
 
 
-def digest_errors(value: dict | None, bundle: dict) -> list[str]:
-    """What refs and the schema cannot show: kinds of target, statuses and the chosen option."""
-    if value is None:
-        return []
+def digest_errors(digests: list[dict], bundle: dict) -> list[str]:
+    """What refs and the schema cannot show: languages, kinds of target, quotes, the chosen option."""
     errors, resolver = [], Resolver(bundle)
-    for number, item in enumerate(value["key_findings"]):
-        path = f"digest.key_findings[{number}]"
-        status = recorded_status(item, resolver)
-        if status and item["status_word"] != status:
-            errors.append(f"{path}.status_word: the recorded status is {status}")
-    for number, item in enumerate(value["changed"]):
-        if not resolver.is_change(item["change_ref"]):
-            errors.append(
-                f"digest.changed[{number}].change_ref: {item['change_ref']} was not changed"
-            )
-    if recommendation := value["recommendation"]:
-        decision = (bundle["analysis"] or {}).get("decision")
-        if not decision:
-            errors.append("digest.recommendation: the bundle has no decision to retell")
-        elif recommendation["chosen_option"] != decision["verdict"]["chosen_option"]:
-            errors.append("digest.recommendation.chosen_option: the verdict chose another option")
+    entries = {entry["id"]: entry["text"] for entry in bundle["case"]["entries"]}
+    languages = [value["lang"].casefold() for value in digests]
+    for index, value in enumerate(digests):
+        name = f"digests[{index}]"
+        if languages[index] in languages[:index]:
+            errors.append(f"{name}.lang: there is already a digest in {value['lang']}")
+        for number, item in enumerate(value["key_findings"]):
+            status = recorded_status(item, resolver)
+            if status and item["status_word"] != status:
+                errors.append(
+                    f"{name}.key_findings[{number}].status_word: the recorded status is {status}"
+                )
+        for number, item in enumerate(value["changed"]):
+            ref = item["change_ref"]
+            if not resolver.is_change(ref):
+                errors.append(f"{name}.changed[{number}].change_ref: {ref} was not changed")
+        for number, source in enumerate((value["pivot"] or {}).get("sources", [])):
+            path, ref = f"{name}.pivot.sources[{number}]", source["quote_ref"]
+            if ref not in entries:
+                errors.append(f"{path}.quote_ref: {ref} is not an entry")
+            elif not source["quote"].strip() or source["quote"] not in entries[ref]:
+                errors.append(f"{path}.quote: not found word for word in {ref}")
+        if recommendation := value["recommendation"]:
+            path = f"{name}.recommendation"
+            decision = (bundle["analysis"] or {}).get("decision")
+            if not decision:
+                errors.append(f"{path}: the bundle has no decision to retell")
+            elif recommendation["chosen_option"] != decision["verdict"]["chosen_option"]:
+                errors.append(f"{path}.chosen_option: the verdict chose another option")
     return errors
 
 
@@ -1360,7 +1382,7 @@ def build_bundle(
     synthetic: bool = False,
     analysis=None,
     study=None,
-    plain=None,
+    digests: list | None = None,
     readers: list[dict] | None = None,
 ) -> dict:
     """The complete, checked bundle, or ExportError."""
@@ -1381,11 +1403,12 @@ def build_bundle(
         "arms": arms,
         "analysis": None if analysis is None else complete_analysis(analysis),
         "decision_study": None if study is None else complete_study(study),
-        "digest": None,
+        "digests": [],
         "reader_reports": readers or [],
     }
-    if plain is not None:
-        bundle["digest"] = complete_digest(plain, bundle)
+    bundle["digests"] = [
+        complete_digest(raw, bundle, f"digests[{n}]") for n, raw in enumerate(digests or [])
+    ]
     schema = load(SCHEMA)
     refuse(schema_errors(bundle, schema, schema), "The bundle does not match the schema")
     entries = {entry["id"] for entry in case["entries"]}
@@ -1402,8 +1425,8 @@ def build_bundle(
     hypotheses = {h["id"] for h in (bundle["analysis"] or {}).get("hypotheses", [])}
     # Like a reader report, a digest may also name a hypothesis.
     dangling += [
-        f"digest{path}: {ref}"
-        for path, ref in refs_in(bundle["digest"])
+        f"digests{path}: {ref}"
+        for path, ref in refs_in(bundle["digests"])
         if ref not in resolver and ref not in hypotheses
     ]
     names = [(r["lang"], r["edition"]) for r in bundle["reader_reports"]]
@@ -1416,11 +1439,12 @@ def build_bundle(
             if ref not in resolver and ref not in hypotheses
         ]
     refuse(dangling, "References that lead nowhere")
-    given = " ".join(core.split()).casefold()
-    refuse(digest_errors(bundle["digest"], bundle), "The digest does not agree with the record")
-    invented = invented_numbers(written | {"digest": bundle["digest"]}, given)
-    if bundle["digest"]:
-        invented += foreign_numbers(bundle["digest"], bundle)
+    refuse(digest_errors(bundle["digests"], bundle), "A digest does not agree with the record")
+    # The entries once more as plain text: in `core`, line breaks and quotation marks are escaped.
+    given = [core, *(entry["text"] for entry in case["entries"])]
+    given = " ".join(" ".join(given).split()).casefold()
+    invented = invented_numbers(written | {"digests": bundle["digests"]}, given)
+    invented += foreign_numbers(bundle["digests"], bundle)
     refuse(invented, "Numbers that the run does not contain")
     if synthetic:
         text = " ".join([case["question"], case["context"] or ""]).casefold()
@@ -1489,7 +1513,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--synthetic", action="store_true", help="the case is invented")
     parser.add_argument("--analysis", type=Path)
     parser.add_argument("--decision-study", type=Path)
-    parser.add_argument("--digest", type=Path, help="the investigation in plain language")
+    parser.add_argument(
+        "--digest",
+        type=Path,
+        action="append",
+        default=[],
+        help="the investigation in plain language; may be repeated, once per language",
+    )
     for name in ("", "-lang", "-edition", "-author", "-written"):
         parser.add_argument(f"--reader{name}", action=Reader, default=argparse.SUPPRESS)
     options = parser.parse_args(argv)
@@ -1500,7 +1530,7 @@ def main(argv: list[str] | None = None) -> int:
             synthetic=options.synthetic,
             analysis=load(options.analysis) if options.analysis else None,
             study=load(options.decision_study) if options.decision_study else None,
-            plain=load(options.digest) if options.digest else None,
+            digests=[load(path) for path in options.digest],
             readers=[read_reader(r) for r in getattr(options, "readers", [])],
         )
         size = write(bundle, options.out)

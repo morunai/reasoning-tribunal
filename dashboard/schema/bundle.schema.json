@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:reasoning-tribunal:bundle:1.1",
   "title": "Bundle",
-  "description": "Result bundle of Reasoning Tribunal. Every key is always present; null or [] means absent. The one exception is `digest`, which bundles of version 1.0 do not have. Described in docs/bundle.md.",
+  "description": "Result bundle of Reasoning Tribunal. Every key is always present; null or [] means absent. The one exception is `digests`, which bundles of version 1.0 do not have. Described in docs/bundle.md.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -16,7 +16,7 @@
   ],
   "properties": {
     "schema_version": {
-      "description": "1.1 added `digest` and changed nothing else.",
+      "description": "1.1 added `digests` and changed nothing else.",
       "type": "string",
       "enum": [
         "1.0",
@@ -56,15 +56,12 @@
         }
       ]
     },
-    "digest": {
-      "anyOf": [
-        {
-          "$ref": "#/$defs/Digest"
-        },
-        {
-          "type": "null"
-        }
-      ]
+    "digests": {
+      "description": "The investigation in plain language, at most once per language. The exporter and the loader refuse a second one in the same language.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Digest"
+      }
     },
     "reader_reports": {
       "type": "array",
@@ -75,7 +72,7 @@
   },
   "$defs": {
     "Ref": {
-      "description": "A reference to an object of the same bundle. Inside `arms[].tribunal` it is local to that run (F3, claude.S2, claude.r1.X1, audit1.O2, NS1, claude.answer, framing, answer, synthesis). In `analysis`, `decision_study`, `digest` and reader reports it may start with an arm id (D:F3); without one it means `bundle.primary_arm`. Entry ids are used as they are. See docs/bundle.md.",
+      "description": "A reference to an object of the same bundle. Inside `arms[].tribunal` it is local to that run (F3, claude.S2, claude.r1.X1, audit1.O2, NS1, claude.answer, framing, answer, synthesis). In `analysis`, `decision_study`, `digests` and reader reports it may start with an arm id (D:F3); without one it means `bundle.primary_arm`. Entry ids are used as they are. See docs/bundle.md.",
       "type": "string",
       "minLength": 1
     },
@@ -1635,6 +1632,10 @@
             "$ref": "#/$defs/Ref"
           },
           "description": "Where the challenged claim lives on after it was conceded."
+        },
+        "self_directed": {
+          "type": "boolean",
+          "description": "Raised in a review against the raiser's own reading. Absent when the run did not record it: then it is unknown."
         }
       }
     },
@@ -3523,7 +3524,7 @@
       ]
     },
     "DigestReview": {
-      "description": "Fidelity review of one item of the digest.",
+      "description": "Fidelity review of one item of a digest.",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -3958,6 +3959,160 @@
         }
       }
     },
+    "DigestUncertainty": {
+      "description": "Something the investigation left uncertain.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "origin",
+        "text",
+        "who_could_answer",
+        "refs",
+        "review"
+      ],
+      "properties": {
+        "origin": {
+          "type": "string",
+          "const": "post_hoc_analysis"
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1
+        },
+        "who_could_answer": {
+          "description": "Who or what could settle it, in plain words. Null unless the record says so.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Ref"
+          },
+          "minItems": 1
+        },
+        "review": {
+          "$ref": "#/$defs/DigestReview"
+        }
+      }
+    },
+    "DigestClaimKind": {
+      "description": "What sort of statement the case turns on.",
+      "type": "string",
+      "enum": [
+        "prediction",
+        "assumption",
+        "report",
+        "interpretation",
+        "question"
+      ]
+    },
+    "DigestPivotSource": {
+      "description": "A passage of the input that the claim rests on.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "label",
+        "quote_ref",
+        "quote"
+      ],
+      "properties": {
+        "label": {
+          "description": "Two or three words.",
+          "type": "string",
+          "minLength": 1
+        },
+        "quote_ref": {
+          "description": "The id of an entry in `case.entries`. Nothing else.",
+          "$ref": "#/$defs/Ref"
+        },
+        "quote": {
+          "description": "Copied character for character from the text of that entry. Checked by the exporter.",
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "DigestMissing": {
+      "description": "Support that the record does not contain, for example the other person's own words.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "label",
+        "note"
+      ],
+      "properties": {
+        "label": {
+          "description": "Two or three words.",
+          "type": "string",
+          "minLength": 1
+        },
+        "note": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "DigestPivot": {
+      "description": "The statement the case turns on, what it rests on, and what is missing.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "origin",
+        "claim",
+        "claim_kind",
+        "sources",
+        "missing",
+        "refs",
+        "review"
+      ],
+      "properties": {
+        "origin": {
+          "type": "string",
+          "const": "post_hoc_analysis"
+        },
+        "claim": {
+          "description": "The statement in plain words.",
+          "type": "string",
+          "minLength": 1
+        },
+        "claim_kind": {
+          "$ref": "#/$defs/DigestClaimKind"
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DigestPivotSource"
+          },
+          "minItems": 1,
+          "maxItems": 4
+        },
+        "missing": {
+          "description": "Null when nothing that matters is missing.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DigestMissing"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Ref"
+          },
+          "minItems": 1
+        },
+        "review": {
+          "$ref": "#/$defs/DigestReview"
+        }
+      }
+    },
     "Digest": {
       "description": "The investigation in plain language, written by a model after the run from the bundle alone. It retells and adds nothing.",
       "type": "object",
@@ -3970,6 +4125,7 @@
         "question",
         "conclusion",
         "support",
+        "pivot",
         "uncertain",
         "why_it_matters",
         "key_findings",
@@ -4007,10 +4163,21 @@
         "support": {
           "$ref": "#/$defs/DigestSupport"
         },
+        "pivot": {
+          "description": "For one figure at the top of the page. Null when the case turns on no single statement.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DigestPivot"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "uncertain": {
           "type": "array",
           "items": {
-            "$ref": "#/$defs/DigestText"
+            "$ref": "#/$defs/DigestUncertainty"
           }
         },
         "why_it_matters": {
