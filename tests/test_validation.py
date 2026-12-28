@@ -348,12 +348,12 @@ def test_numeric_claims_match_exactly(base, claim, ok):
 
 @pytest.mark.parametrize("target", ["ada.S9", "zed.S1", "S1", "C1", "ledger.C1", "ada.r1.X1", "F1"])
 def test_reviews_cannot_target_what_does_not_exist(record, target):
-    rejected("not on the record", v.check_review, record, "bo", review(ch("X1", target)))
+    rejected("not on the record", v.check_review, record, review(ch("X1", target)))
 
 
 def test_reviews_can_target_everything_on_the_record(record):
     targets = ["ada.S1", "bo.answer", "ada.C3", "bo.C1", "framing", "calc:K_total", "ada.X1"]
-    v.check_review(record, "bo", review(*(ch(f"X{i}", t) for i, t in enumerate(targets))))
+    v.check_review(record, review(*(ch(f"X{i}", t) for i, t in enumerate(targets))))
 
 
 # ---------------------------------------------------------------- V6 rebuttals
@@ -961,7 +961,6 @@ def test_an_answer_that_was_not_given_cannot_be_cited(base):
         "ada.answer is not on the record",
         v.check_review,
         record,
-        "bo",
         review(ch("X1", "ada.answer")),
     )
     value = synthesis(fi("F1", "speculation", ["ada.answer"]))

@@ -21,7 +21,7 @@ Earlier builds of 0.2 had one more role, a clerk: a model that read the input fi
 | Assess | every participant | A blind first reading of the raw input: premises, statements, challenges to your premises and framing, other readings, an answer or a reason for none |
 | Seal | program | First readings stored and hashed. At least two are required |
 | Ledger | program | The union of all premises, and where they overlap or conflict |
-| Review | every participant | Explicit agreements, and challenges to anything on the record |
+| Review | every participant | Challenges to the other readings, the premises and the framing, and explicit agreements with claims of others |
 | Rebut | every participant whose own words were challenged | A reply to each serious challenge, revisions, retractions, the answer as it now stands |
 | Synthesize | synthesizer, 1 call | Findings, an answer or a reason for none, open questions, next steps |
 | Audit | auditor, 1 call | Objections to the synthesis, or a reason for having none |
@@ -39,8 +39,8 @@ A request is a system prompt, one JSON message and the schema of the reply. It c
 | Role | Receives in addition |
 |---|---|
 | First reading | Nothing a model wrote. A ledger only if you supplied one, as packets do. The request is byte for byte the same for everybody and names no participant |
-| Review | Every first reading in its current state, premises included; the passages that were read differently; earlier challenges with their outcome; agreements so far |
-| Rebuttal | The same as review, plus who you are and the challenges aimed at you |
+| Review | Every first reading in its current state, premises included; the passages that were read differently; earlier challenges with their outcome; agreements so far; which reading is its own. The requests of one round differ only in that |
+| Rebuttal | The same as review, plus the challenges aimed at you |
 | Synthesis | The same as review, plus lists the program computed: which references are unusable, disputed, or able to support an inference |
 | Audit | The same as review, plus the synthesis, everything that was withdrawn or hedged in its old wording, the standing serious challenges and the final positions |
 | Correction | What the synthesizer had, plus its synthesis and the objections |
@@ -132,7 +132,13 @@ A result that a first reading reports as relied on must match the computed value
 
 ### Agreements
 
-An agreement in a review names a statement or answer of another participant. It is rejected if the claim is the author's own, has been retracted, or is seriously challenged in the same review.
+An agreement in a review names a statement or answer of another participant. It is rejected if the claim has been retracted or is seriously challenged in the same review.
+
+An agreement with one's own statement or answer says nothing. The program takes it out and keeps the rest of the reply. How many were removed is in the call's `meta.json`; which ones is in `result.json`, under `digest.own_agreements_removed`. The report mentions them if there were any.
+
+### Self-directed challenges
+
+A participant is asked to examine the other readings, but may challenge its own in a review. Such a challenge follows the same rules as any other and needs a reply in the rebuttal. In `result.json` it has `self_directed: true`, and the report says "self-directed" next to it. It is not counted as a disagreement between participants. Challenges in a first reading never carry the mark: there a participant can name your premises only by its own IDs.
 
 ### Audit
 
@@ -170,7 +176,7 @@ The synthesizer has no field for positions, agreements or disagreements. The pro
 - **Where each participant ended**, and whether that changed since its first reading
 - **What each took back or changed**, by comparing before and after
 - **Explicit agreements**, only those stated outright, with a note if the claim has since been reworded, taken back or seriously challenged by the same participant
-- **Open disagreements**: standing serious challenges of one participant to what another said, or to how it read the input
+- **Open disagreements**: standing serious challenges of one participant to what another said, or to how it read the input. Self-directed ones are left out
 - **Conceded and reworded, not re-examined**: the author took the point up but still asserts something in new words
 - **Raised in a rejected reply and not repeated**: serious challenges in a review that was rejected for an error elsewhere in it, and that the corrected review left out. Nobody was asked to answer them
 - **Passages they read differently**

@@ -26,6 +26,7 @@
 
 ## Independence
 
+- **Each reviewer knows which reading is its own.** It needs to, in order to examine the others, but it may go easier on itself or harder on them. Nobody has measured whether telling it makes the challenges better. A self-directed challenge is marked, not prevented.
 - **The models are not statistically independent.** Requests are isolated: no participant is shown another's reading before all are sealed. Models can still share training data and blind spots, so agreement is not confirmation.
 - The synthesizer and the auditor use the providers of two participants. Each weighs a reading that came from its own model. Naming the same provider and model twice makes the auditor check its own text; the report says so.
 - **Model CLIs are not isolated from your files.** They run as you, and this program does not sandbox them. A stage's replies are kept off the disk until it is over, so a peer's current reply cannot be read there. Everything else you can read, earlier runs included, a CLI could read too. It is trusted not to.

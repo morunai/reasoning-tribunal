@@ -86,6 +86,7 @@ def build(run, record: Record, synthesis, trace, audit: dict) -> dict:
                 "target": entry.target,
                 "raised_by": entry.author,
                 "round": entry.round,
+                "self_directed": entry.self_directed,
                 "action": entry.action,
                 "reply": entry.reply,
                 "resolution": record.resolution(entry),
@@ -121,9 +122,12 @@ def record_digest(run, record: Record, ledger: dict) -> dict:
             }
             for item in record.agreements
         ],
+        # Agreements of a participant with itself, dropped from its review by the program.
+        "own_agreements_removed": run.own_agreements,
         # Standing serious challenges of one participant against something another one said or read
         # in the input. Where the point was taken up in a new wording that still asserts something,
         # nobody has checked whether that meets it: it stands, but it is not a disagreement.
+        # Self-directed challenges are in neither list.
         "disagreements": [d for d in disputes if d["resolution"] != validation.UNEXAMINED],
         "conceded_and_reworded": [d for d in disputes if d["resolution"] == validation.UNEXAMINED],
         # Lost to a formal correction. Nobody was asked to answer these, and they settle nothing.

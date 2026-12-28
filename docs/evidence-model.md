@@ -34,6 +34,10 @@ This check has three holes:
 
 So check section A1 of the report. It prints every premise with its quotes.
 
+### Who raised a challenge
+
+In the review each participant is told which reading is its own and asked to examine the others. If it challenges its own reading all the same, the challenge is marked `self_directed`. That is self-criticism, not an objection by somebody else, so do not count it as one. It still stands against the claim until it is settled.
+
 ## Statuses
 
 Every statement and finding has one status, chosen by the model that wrote it. The first two are only accepted with a matching quote.

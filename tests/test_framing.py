@@ -240,7 +240,7 @@ def test_the_supplied_ledger_takes_part_under_its_own_name(case):
     [group] = v.overlaps(record)
     assert [p["ref"] for p in group["premises"]] == ["ledger.C1", "ada.C1"] and group["conflict"]
     v.check_synthesis(record, synthesis(fi("F1", "inference", ["ledger.C1"])))
-    v.check_review(record, "bo", review(ch("X1", "ledger.C1")))
+    v.check_review(record, review(ch("X1", "ledger.C1")))
 
 
 # ---------------------------------------------------------------- the weaker reading counts
@@ -302,7 +302,7 @@ def test_premises_cannot_be_changed_or_retracted():
 
 def test_anybody_may_challenge_any_premise_and_nobody_has_to_answer(split):
     value = review(ch("X1", "ada.C1", "critical"), ch("X2", "bo.C1"))
-    v.check_review(split, "bo", value)
+    v.check_review(split, value)
     record = split.with_review("bo", 1, value)
     assert record.aimed_at("ada", 1) == record.aimed_at("bo", 1) == []
     v.check_rebuttal(record, "ada", 1, rebuttal())
