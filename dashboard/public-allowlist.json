@@ -2,8 +2,8 @@
   "files": [
     {
       "path": "public/demo/demo-bundle.json",
-      "sha256": "024424b793920c9950a7d2d249965a3af3d4737b5cb49461a93847bef6312a1b",
-      "reviewed": "2026-12-28: exported with --synthetic from the invented case examples/crossroads; frozen input compared byte for byte with that folder; scanned for e-mail addresses, local paths and credentials, none found. Not yet read by a person."
+      "sha256": "9d592496b8779c42ae933b680c83d1f4b81819c33c7442d92d2fa81eb4ba30ad",
+      "reviewed": "2026-12-28: regenerated with --synthetic from the invented case examples/crossroads, same run folder as before, now with a post-hoc analysis and a decision study merged in; both were written by models on the invented case. Frozen input compared byte for byte with that folder; scanned for e-mail addresses, local paths and credentials, none found. Not yet read by a person."
     },
     {
       "path": "../docs/assets/assumption-promoted.jpg",

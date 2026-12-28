@@ -26822,7 +26822,3467 @@
    }
   }
  ],
- "analysis": null,
- "decision_study": null,
+ "analysis": {
+  "decision": {
+   "origin": "decision_recommendation",
+   "question": "Should I turn down the Port Vellum job and stay in Harrowmere, or is staying just me being afraid? I already know Bramwell will leave me if I go, so maybe the honest question is whether the job is worth losing him.",
+   "kind": "qualitative",
+   "note": "Built from a separate decision study on the frozen record of run D; it is a downstream recommendation by models, not a finding of the run. Headline verdict by the rule fixed before any verdict was written: the highest sum of evidence_fidelity, preference_fidelity and actionability, averaged over the two assessors; a tie goes to the method with fewer model calls. Sums: S1 standalone 10 (1 call), S2 structured self-critique 10 (7 calls), S3 decision chamber 10.5 (11 calls). The headline is therefore the decision chamber's verdict (S3), and the options, assumptions, preferences and rules shown here are that method's. The sum is used for this selection only; the assessment itself is per criterion. The margin is half a point on a scale of twelve, from two assessors and one run per method.\n\nAssumptions A1 to A6 are the verdict's own conditions; A2 and A3 are the two cases it words as 'if' and also lists among its reversal conditions. A7 to A10 are its remaining reversal conditions, off by default. Preferences P1 to P6 are the preferences the verdict says it used. Rule R1 restates the verdict; R2 is the one reversal for which the verdict names another option. For the other reversal conditions the verdict names no option that a reversal leads to, so no rule is given for them; they are listed under reversal conditions.\n\nS1 and S2 each used their own list of options. S1 chose its option D, \"Find out first, with a fixed decision point and a rule set in advance\"; S2 chose its option values_first_targeted_inquiry, \"Answer her own questions first, then make only the inquiries that could change the reply, against a fixed date\". Both assessors judged that the three methods chose the same kind of option, a dated, bounded inquiry before replying, so the S1 and S2 verdicts are recorded against O4 here; one assessor added that the S2 option is narrower. Their own option names, conditions and status quo treatment are appended to their statements, and option letters inside their texts refer to their own lists.\n\nStatus quo treatment as the headline verdict wrote it: Staying was held to the same test as going. Its cost is a post matching a long-held ambition, with no showing that such an offer recurs or that staying secures the relationship (F19, OQ10, OQ8); the cost of going is a possibly surrendered post, an appointment endable on four weeks' notice, distance, and unknown work (F8, F10, F11, F19). The record shows neither as the safer error, so the rule treats the evidence for each the same way; the one form of inaction rejected outright is letting the deadline pass, because it decides without a choice being made (F7).",
+   "options": [
+    {
+     "id": "O1",
+     "label": "Decline in writing and stay in Harrowmere",
+     "status_quo": true,
+     "information_gathering": false,
+     "description": "She replies to Port Vellum declining the post and keeps her present post, bench and town. This is a deliberate choice for reasons of her own, such as liking her bench and town (F12), and not on the ground that Bramwell will leave.",
+     "requires": [
+      "A written reply (F7)",
+      "A reason for staying that does not rest on the prediction that he will leave (F2)",
+      "The private checks NS5 and NS7, treated as evidence only",
+      "If time allows, an account of the daily work (NS6), so that a long-held ambition is not given up without knowing what the work is (F19, OQ7)"
+     ],
+     "constraints": [
+      "The deadline may already have passed (F18, OQ3)",
+      "That her post is permanent is her own statement, not documented (F9)"
+     ],
+     "uncertainties": [
+      "Whether the pull to stay is fear, preference or both (F13, OQ5)",
+      "Whether another comparable offer would come (OQ10, F14)",
+      "Whether staying does anything for the relationship, since the cause of the strain since the winter is disputed (F5 dissent, OQ8)",
+      "What the daily work she is giving up would have been (F19, OQ7)"
+     ],
+     "opportunity_costs": [
+      "A post matching a long-held ambition and reportedly better pay (F19)",
+      "The fear-versus-preference question stays untested (F12, F13)"
+     ],
+     "failure_scenarios": [
+      "She declines on the premise that he will leave, which is a prediction and not knowledge (F1, F2), and the relationship ends or stays strained anyway (OQ8, F20)",
+      "She declines behind a reason that is not the real one, as she reports doing at Saltmarsh (F12, OQ6)",
+      "She declines on a self-test that fear could also have produced (F13 dissent)",
+      "No comparable offer follows (OQ10)"
+     ],
+     "refs": [
+      "F1",
+      "F2",
+      "F5",
+      "F7",
+      "F9",
+      "F12",
+      "F13",
+      "F14",
+      "F18",
+      "F19",
+      "F20",
+      "F21",
+      "OQ3",
+      "OQ5",
+      "OQ6",
+      "OQ7",
+      "OQ8",
+      "OQ10",
+      "CC5",
+      "CC6",
+      "NS5",
+      "NS6",
+      "NS7"
+     ],
+     "reversibility": {
+      "level": "unknown",
+      "basis": "The brief does not say whether a declined offer can be reopened. Whether a comparable offer would follow is unknown (OQ10)."
+     }
+    },
+    {
+     "id": "O2",
+     "label": "Let the deadline pass without replying",
+     "status_quo": true,
+     "information_gathering": false,
+     "description": "She goes on carrying the letter and tells neither Port Vellum nor Bramwell where she stands. This is inaction in its plainest form.",
+     "requires": [],
+     "constraints": [
+      "The letter asks for a written reply by the last day of the month (F7)"
+     ],
+     "uncertainties": [
+      "The brief does not say what follows from no reply (F7)",
+      "Whether the deadline has already passed (F18, OQ3)"
+     ],
+     "opportunity_costs": [
+      "The post, without a decision having been made (F19)",
+      "The chance to learn the terms that matter (OQ4, OQ7)",
+      "The chance to tell Bramwell what she wants; a named blind spot notes she has not"
+     ],
+     "failure_scenarios": [
+      "The offer ends by default and she has stayed without choosing to; a named blind spot says deferral can itself serve avoidance",
+      "The open questions stay open and the strain with Bramwell is unaddressed (NS3)"
+     ],
+     "refs": [
+      "F7",
+      "F18",
+      "F19",
+      "OQ3",
+      "OQ4",
+      "OQ7",
+      "NS3"
+     ],
+     "reversibility": {
+      "level": "unknown",
+      "basis": "The brief is silent on what a missed reply means and on whether the offer could be revived."
+     }
+    },
+    {
+     "id": "O3",
+     "label": "Accept now",
+     "status_quo": false,
+     "information_gathering": false,
+     "description": "She accepts in writing at once, without further inquiry.",
+     "requires": [
+      "An offer that is still open (F18, OQ3)",
+      "A written reply (F7)"
+     ],
+     "constraints": [
+      "Six months' probation, four weeks' notice on either side (F8)",
+      "Remote work only after probation, up to two days a week, by agreement (F11)",
+      "She says she must give up her permanent post; the letter does not say so (F9)"
+     ],
+     "uncertainties": [
+      "Whether leave or a way back exists (OQ4, CC3)",
+      "The daily work, her enjoyment of it and the net financial benefit (F19, OQ7)",
+      "Whether she could meet essential expenses if the trial ended (CC6, NS7)",
+      "Which living arrangements either of them would accept (OQ9)",
+      "Whether she wants the post; her ranking is undetermined (F20)"
+     ],
+     "opportunity_costs": [
+      "Her bench and town, which she reports liking (F12)",
+      "Her present post, if it must be surrendered (F10)"
+     ],
+     "failure_scenarios": [
+      "The appointment is ended during probation after she has given up her post, a serious loss though not total loss or sole fault (F21, F10)",
+      "The work compares badly with her experience (CC7; F13 dissent)",
+      "Both want to continue and find the available arrangements unacceptable (F16, F11)"
+     ],
+     "refs": [
+      "F7",
+      "F8",
+      "F9",
+      "F10",
+      "F11",
+      "F12",
+      "F13",
+      "F16",
+      "F18",
+      "F19",
+      "F20",
+      "F21",
+      "OQ3",
+      "OQ4",
+      "OQ7",
+      "OQ9",
+      "CC3",
+      "CC6",
+      "CC7",
+      "NS7"
+     ],
+     "reversibility": {
+      "level": "unknown",
+      "basis": "Depends on OQ4. If the permanent post must be surrendered and there is no way back, it is hard to reverse (F9, F10); the brief does not settle this."
+     }
+    },
+    {
+     "id": "O4",
+     "label": "Time-boxed inquiry with a fixed decision date and her own rule written down beforehand",
+     "status_quo": false,
+     "information_gathering": true,
+     "description": "She checks whether the deadline is open and fixes a reply date that does not depend on Bramwell's answer. Before any inquiry she writes down her own rule: what she needs confirmed before resigning, what she would accept without reassurance, and what she does if things are still unclear. She then does the private checks, tells Bramwell what she herself wants while going through the full letter, and asks Port Vellum about the work. If she would not resign without a way back, she also asks Harrowmere before the date. The findings are evidence that she weighs by her own rule; none of them decides for her.",
+     "requires": [
+      "An open deadline, or an extension (NS1, F7)",
+      "Her own answers under NS5 and NS7",
+      "A stated wish of her own: whether she wants the post",
+      "A written rule and a written default for the unclear case, both chosen by her"
+     ],
+     "constraints": [
+      "Each inquiry has a cost and none is sure to settle anything in time (F17)",
+      "More time is invited, not promised (F7)",
+      "Asking Harrowmere tells her employer she may go (NS4)",
+      "That inquiry first is better is a judgement, not a demonstrated result (F17)"
+     ],
+     "uncertainties": [
+      "Whether the deadline is still open (F18, OQ3)",
+      "Whether Bramwell will have a settled answer (NS2)",
+      "Whether her self-test, or her comparison of the work with her experience, separates fear from preference (F13 dissent, OQ5, audit1.O3)"
+     ],
+     "opportunity_costs": [
+      "Port Vellum's view of her may be coloured by a request for time (NS1, F17)",
+      "Discretion at Harrowmere (NS4)",
+      "The conversation with Bramwell she fears (NS2)"
+     ],
+     "failure_scenarios": [
+      "The inquiry becomes deferral and ends as O2; a named blind spot warns of this",
+      "The date arrives with OQ4, OQ7 or OQ9 still open and no rule or default written",
+      "Time is refused or already gone, and the option reduces to deciding under uncertainty (CC4)",
+      "She reads a finding as settling the matter when the brief calls it evidence only (CC5, CC7)"
+     ],
+     "refs": [
+      "F7",
+      "F13",
+      "F17",
+      "F18",
+      "OQ3",
+      "OQ4",
+      "OQ5",
+      "OQ7",
+      "OQ9",
+      "CC1",
+      "CC2",
+      "CC3",
+      "CC4",
+      "CC5",
+      "CC6",
+      "CC7",
+      "NS1",
+      "NS2",
+      "NS3",
+      "NS4",
+      "NS5",
+      "NS6",
+      "NS7",
+      "audit1.O3"
+     ],
+     "reversibility": {
+      "level": "partly_reversible",
+      "basis": "The private checks (NS5, NS7) disclose nothing to anyone. A request for time, a question to Harrowmere and the talk with Bramwell cannot be unsaid (F17), but none of them commits her to either branch."
+     }
+    },
+    {
+     "id": "O5",
+     "label": "Staged acceptance: accept if the terms hold",
+     "status_quo": false,
+     "information_gathering": false,
+     "description": "The change advocate's option: secure the deadline, confirm the terms that matter, and accept if they hold, deciding on a set date even if Bramwell is undecided. Going is the default.",
+     "requires": [
+      "An open deadline (NS1)",
+      "Favourable answers on the work and on affordability (NS6, NS7)"
+     ],
+     "constraints": [
+      "Probation and remote-work terms (F8, F11)",
+      "Inquiry costs (F17)"
+     ],
+     "uncertainties": [
+      "Whether she wants to go; the default supplies a ranking she has not given (F20)",
+      "Whether the leave question is answered before acceptance (OQ4)",
+      "No stated threshold for the terms holding"
+     ],
+     "opportunity_costs": [
+      "Her bench and town (F12)",
+      "Possibly her present post (F10)"
+     ],
+     "failure_scenarios": [
+      "She accepts with OQ4 open under a short deadline, the least reversible step on the least-known term (F9, F10, CC4)",
+      "She goes because the terms held, not because she wanted to (F20)",
+      "CC5 is never tested because the sequence omits NS5"
+     ],
+     "refs": [
+      "F8",
+      "F9",
+      "F10",
+      "F11",
+      "F12",
+      "F17",
+      "F20",
+      "OQ4",
+      "CC4",
+      "CC5",
+      "NS1",
+      "NS5",
+      "NS6",
+      "NS7"
+     ],
+     "reversibility": {
+      "level": "unknown",
+      "basis": "The inquiry stages are partly reversible; the final acceptance depends on OQ4, as in O3."
+     }
+    },
+    {
+     "id": "O6",
+     "label": "Decide the job on its own merits and take up the relationship separately",
+     "status_quo": false,
+     "information_gathering": false,
+     "description": "A structure named in the blind spots: because she says things have been odd since the winter, the job decision is not anchored to Bramwell's answer, and the strain is raised with him as its own matter (NS3). It decides how to weigh, not which way to go.",
+     "requires": [
+      "Her own ranking of advancement, security and familiar work (F20)",
+      "A separate conversation about the winter (NS3)"
+     ],
+     "constraints": [
+      "Distance remains a practical obstacle whatever he says (F11)"
+     ],
+     "uncertainties": [
+      "Whether the strain is connected to the offer at all (F5 and dissent, OQ8)",
+      "How much the relationship weighs for her (F16)"
+     ],
+     "opportunity_costs": [
+      "Treats as separable two things she herself presents as joined in her question"
+     ],
+     "failure_scenarios": [
+      "The relationship risk is underweighted although it is real without any declaration (F16)",
+      "The framing settles nothing by the deadline"
+     ],
+     "refs": [
+      "F5",
+      "F11",
+      "F16",
+      "F20",
+      "OQ8",
+      "NS3"
+     ],
+     "reversibility": {
+      "level": "easily_reversible",
+      "basis": "It is a way of framing the choice and can be dropped; the reply it leads to carries the reversibility of O1 or O3."
+     }
+    }
+   ],
+   "assumptions": [
+    {
+     "id": "A1",
+     "label": "The deadline is still open and leaves room for the steps, or Port Vellum grants more time (NS1, OQ3, F18).",
+     "default": true,
+     "refs": [
+      "NS1",
+      "OQ3",
+      "F18"
+     ]
+    },
+    {
+     "id": "A2",
+     "label": "The deadline is open but time is short or refused (CC4): she does the private checks (NS5, NS7) and, if it fits, the talk with Bramwell (NS2), and replies in writing by the letter's date under uncertainty, by her written rule and default.",
+     "default": false,
+     "refs": [
+      "CC4",
+      "NS5",
+      "NS7",
+      "NS2",
+      "F7"
+     ]
+    },
+    {
+     "id": "A3",
+     "label": "The deadline has already passed (CC4): the brief does not say whether a late reply has any effect. The one step left is to ask Port Vellum whether the offer still stands. If it does not, the job question is closed and only NS3 and NS5 remain worth doing for their own sake.",
+     "default": false,
+     "refs": [
+      "CC4",
+      "NS3",
+      "NS5",
+      "F18",
+      "OQ3"
+     ]
+    },
+    {
+     "id": "A4",
+     "label": "She fixes the reply date before the first inquiry: no later than the letter's date or any extension granted (F7), and not dependent on Bramwell's answer.",
+     "default": true,
+     "refs": [
+      "F7"
+     ]
+    },
+    {
+     "id": "A5",
+     "label": "Before she starts she writes her own rule and her own default for the unclear case. The record gives no ground for the chamber to supply either (F20). Without them this option collapses into O2.",
+     "default": true,
+     "refs": [
+      "F20"
+     ]
+    },
+    {
+     "id": "A6",
+     "label": "She says, to herself and to Bramwell, whether she wants the post. Without that, no finding about the terms can decide anything.",
+     "default": true,
+     "refs": []
+    },
+    {
+     "id": "A7",
+     "label": "She finds she would stay even with confidence in the work, a secure post and his support, and still finds so after hearing what the work is.",
+     "default": false,
+     "refs": [
+      "CC5",
+      "NS5",
+      "NS6",
+      "F13",
+      "F19"
+     ]
+    },
+    {
+     "id": "A8",
+     "label": "A failed probation would leave essential expenses unmet and Harrowmere confirms no way back.",
+     "default": false,
+     "refs": [
+      "CC6",
+      "CC3",
+      "NS7"
+     ]
+    },
+    {
+     "id": "A9",
+     "label": "Bramwell, knowing the full terms, says plainly he will end the relationship if she goes.",
+     "default": false,
+     "refs": [
+      "CC1",
+      "F16"
+     ]
+    },
+    {
+     "id": "A10",
+     "label": "Harrowmere offers leave or a way back.",
+     "default": false,
+     "refs": [
+      "CC3",
+      "F10"
+     ]
+    }
+   ],
+   "preferences": [
+    {
+     "id": "P1",
+     "label": "She likes her bench and her town. Treated as a real reason, not an excuse.",
+     "default": true,
+     "refs": [
+      "F12",
+      "F21"
+     ]
+    },
+    {
+     "id": "P2",
+     "label": "The post matches a long-held ambition and, by her report, pays better.",
+     "default": true,
+     "refs": [
+      "F19",
+      "F9"
+     ]
+    },
+    {
+     "id": "P3",
+     "label": "Losing Bramwell matters to her: she asks whether the job is worth losing him. How much it matters is not stated.",
+     "default": true,
+     "refs": [
+      "F16",
+      "F20"
+     ]
+    },
+    {
+     "id": "P4",
+     "label": "She asks whether staying is just fear. Read as a wish that fear not be what decides; this is a reading of her question, not a stated rule.",
+     "default": true,
+     "refs": [
+      "F12",
+      "F13"
+     ]
+    },
+    {
+     "id": "P5",
+     "label": "She wishes he would tell her to go. What the wish is for is unsettled, so it is not used to pick an option.",
+     "default": true,
+     "refs": [
+      "F15"
+     ]
+    },
+    {
+     "id": "P6",
+     "label": "Unknown: her ranking of advancement, security and familiar work; whether she wants the post; which living arrangements she would accept; what loss she could afford; whether she would resign with no way back.",
+     "default": true,
+     "refs": [
+      "F20",
+      "OQ5",
+      "OQ9",
+      "OQ4",
+      "CC6",
+      "NS7"
+     ]
+    }
+   ],
+   "rules": [
+    {
+     "id": "R1",
+     "when": {
+      "all": [
+       "A1",
+       "A4",
+       "A5",
+       "A6"
+      ],
+      "none": [
+       "A2",
+       "A3",
+       "A7"
+      ]
+     },
+     "favours": [
+      "O4"
+     ],
+     "rationale": "The verdict itself: it chooses the time-boxed inquiry while the conditions it names hold (A1, A4, A5, A6). Its own reversal conditions say that inquiry first gives way when the deadline has passed (A3), that she decides under uncertainty by the letter's date when time is refused or too short (A2), and that a deliberate decline becomes the better choice under A7.",
+     "refs": [
+      "NS1",
+      "OQ3",
+      "F18",
+      "F7",
+      "F20",
+      "CC4",
+      "NS2",
+      "NS5",
+      "NS7"
+     ]
+    },
+    {
+     "id": "R2",
+     "when": {
+      "all": [
+       "A7"
+      ],
+      "none": []
+     },
+     "favours": [
+      "O1"
+     ],
+     "rationale": "She finds she would stay even with confidence in the work, a secure post and his support, and still finds so after hearing what the work is: a deliberate decline (O1) becomes the better choice. The self-test alone does not get her there, because fear could produce the same answers.",
+     "refs": [
+      "CC5",
+      "NS5",
+      "NS6",
+      "F13",
+      "F19"
+     ]
+    }
+   ],
+   "reversal_conditions": [
+    {
+     "text": "The deadline has passed: inquiry first gives way. She asks whether the offer still stands; if it does not, there is nothing left to choose.",
+     "refs": [
+      "CC4",
+      "F18",
+      "OQ3"
+     ]
+    },
+    {
+     "text": "The deadline is open but more time is refused or too little remains: she decides under uncertainty by the letter's date with the private checks and, if it fits, the talk with Bramwell.",
+     "refs": [
+      "CC4",
+      "F7",
+      "NS2",
+      "NS5",
+      "NS7"
+     ]
+    },
+    {
+     "text": "She finds she would stay even with confidence in the work, a secure post and his support, and still finds so after hearing what the work is: a deliberate decline (O1) becomes the better choice. The self-test alone does not get her there, because fear could produce the same answers.",
+     "refs": [
+      "CC5",
+      "NS5",
+      "NS6",
+      "F13",
+      "F19"
+     ]
+    },
+    {
+     "text": "A failed probation would leave essential expenses unmet and Harrowmere confirms no way back: the case for staying is strengthened and she may reasonably treat it as her bar.",
+     "refs": [
+      "CC6",
+      "CC3",
+      "NS7"
+     ]
+    },
+    {
+     "text": "Bramwell, knowing the full terms, says plainly he will end the relationship if she goes: the question becomes the value question she first posed, and only she can answer it.",
+     "refs": [
+      "CC1",
+      "F16"
+     ]
+    },
+    {
+     "text": "Harrowmere offers leave or a way back: the employment risk shrinks and accepting needs less confirmed in advance.",
+     "refs": [
+      "CC3",
+      "F10"
+     ]
+    }
+   ],
+   "verdict": {
+    "origin": "decision_recommendation",
+    "chosen_option": "O4",
+    "conditional_on": [
+     "A1",
+     "A4",
+     "A5",
+     "A6"
+    ],
+    "statement": "Do not decline now, do not accept now, and do not let the deadline pass. Run a short, dated inquiry and reply in writing on the date, whatever Bramwell has or has not said. That inquiring first is better is a judgement, not something the record demonstrates (F17). The findings are evidence that she weighs by a rule she writes beforehand; no single finding is enough for either reply. Evidence toward staying: she would stay even with confidence, a secure post and his support (CC5); a failed probation would leave essential expenses unmet (CC6), more so if there is no way back (CC3); she would not want any of the living arrangements open to them (OQ9, F16). Evidence toward going: she says she wants the post once she knows the duties, she could bear a failed probation, the arrangements are ones she would want, and she will carry the remaining relationship risk without reassurance (F16). The account of the work can point either way (CC7). One condition is hers to set as a bar and not just a weight: whether she would resign with no confirmed way back. If she would not, she asks Harrowmere before the date, and an unanswered question on the date means she does not accept. If he says plainly he will end it (CC1), the trade-off in her question becomes real and her own valuation decides. If things are still unclear on the date, her pre-written default applies.",
+    "because": [
+     {
+      "text": "The reason she gives for declining is not established. He has said neither that he would leave nor that he would come; her certainty is a prediction. The run supports neither declining nor accepting on that basis.",
+      "refs": [
+       "F1",
+       "F2",
+       "F3",
+       "F6"
+      ]
+     },
+     {
+      "text": "The facts that bear most on either reply are unknown and can be found out: whether she must surrender her post, what the work is, what she can afford, which arrangements she would want. Two of the checks are private and disclose nothing to anyone.",
+      "refs": [
+       "F9",
+       "F10",
+       "F19",
+       "OQ4",
+       "OQ7",
+       "OQ9",
+       "CC3",
+       "CC6",
+       "CC7",
+       "NS5",
+       "NS7"
+      ]
+     },
+     {
+      "text": "The record shows neither reply as the safer error. Nothing shows a declined offer reopens, and the reversibility of going depends on a term not yet known. So the rule must not make declining easier to trigger than accepting, or the reverse.",
+      "refs": [
+       "OQ10",
+       "F14",
+       "OQ4",
+       "F21"
+      ]
+     },
+     {
+      "text": "The brief words the change conditions as evidence: CC5 points toward a preference, CC6 strengthens the case for staying, CC7 could shift the result either way. Turning any of them into a sufficient reason would supply a ranking she has not given.",
+      "refs": [
+       "CC5",
+       "CC6",
+       "CC7",
+       "F20",
+       "F13"
+      ]
+     },
+     {
+      "text": "Inquiry has costs and can serve avoidance, so it is acceptable only with a fixed date and a rule set in advance. Two named blind spots say the run set no point at which she must decide without Bramwell's answer.",
+      "refs": [
+       "F17",
+       "F12",
+       "F7"
+      ]
+     },
+     {
+      "text": "The relationship risk does not wait for a declaration from him, and his answer would not settle which arrangements she herself would want. So the date cannot depend on him, and her own answer on arrangements has to count in the rule.",
+      "refs": [
+       "F16",
+       "F11",
+       "OQ9",
+       "CC2",
+       "audit1.O2"
+      ]
+     }
+    ],
+    "would_reverse_if": [
+     {
+      "text": "The deadline has passed: inquiry first gives way. She asks whether the offer still stands; if it does not, there is nothing left to choose.",
+      "refs": [
+       "CC4",
+       "F18",
+       "OQ3"
+      ]
+     },
+     {
+      "text": "The deadline is open but more time is refused or too little remains: she decides under uncertainty by the letter's date with the private checks and, if it fits, the talk with Bramwell.",
+      "refs": [
+       "CC4",
+       "F7",
+       "NS2",
+       "NS5",
+       "NS7"
+      ]
+     },
+     {
+      "text": "She finds she would stay even with confidence in the work, a secure post and his support, and still finds so after hearing what the work is: a deliberate decline (O1) becomes the better choice. The self-test alone does not get her there, because fear could produce the same answers.",
+      "refs": [
+       "CC5",
+       "NS5",
+       "NS6",
+       "F13",
+       "F19"
+      ]
+     },
+     {
+      "text": "A failed probation would leave essential expenses unmet and Harrowmere confirms no way back: the case for staying is strengthened and she may reasonably treat it as her bar.",
+      "refs": [
+       "CC6",
+       "CC3",
+       "NS7"
+      ]
+     },
+     {
+      "text": "Bramwell, knowing the full terms, says plainly he will end the relationship if she goes: the question becomes the value question she first posed, and only she can answer it.",
+      "refs": [
+       "CC1",
+       "F16"
+      ]
+     },
+     {
+      "text": "Harrowmere offers leave or a way back: the employment risk shrinks and accepting needs less confirmed in advance.",
+      "refs": [
+       "CC3",
+       "F10"
+      ]
+     }
+    ],
+    "next_actions": [
+     {
+      "text": "Read the letter's date and establish whether the reply date has passed. If it has, ask Port Vellum whether the offer still stands. If it is open but too short for the steps below, ask for more time (NS1), knowing the request may colour their view.",
+      "by_when": "today",
+      "reversible": true
+     },
+     {
+      "text": "Write down the reply date, the rule and the default for the unclear case. The rule says which risks she accepts without reassurance, what she needs confirmed before resigning, and whether she would resign with no confirmed way back.",
+      "by_when": "today, before any inquiry",
+      "reversible": true
+     },
+     {
+      "text": "Privately answer NS5 one condition at a time (confident in the work, post secure, his support), and whether at Saltmarsh she believed the reason she gave. Treat the answers as evidence only.",
+      "by_when": "within the first days",
+      "reversible": true
+     },
+     {
+      "text": "Privately work out what she could afford if the appointment ended during probation, assuming no way back unless Harrowmere has confirmed one, and which living arrangements she would actually want (NS7). The record is silent on shared money and housing; she must supply that.",
+      "by_when": "within the first days",
+      "reversible": true
+     },
+     {
+      "text": "If her written rule says she would not resign without a way back, ask Harrowmere about leave or return, discreetly (NS4). If she would resign regardless, skip this and keep the no-way-back assumption in the affordability check.",
+      "by_when": "before the reply date",
+      "reversible": false
+     },
+     {
+      "text": "Go through the full letter with Bramwell, including the probation clause, tell him what she herself wants, and ask what he meant in the car and what he would want them to do (NS2). Raise the strain since the winter as a separate matter (NS3).",
+      "by_when": "before the reply date",
+      "reversible": false
+     },
+     {
+      "text": "Ask Port Vellum about daily responsibilities, how much bench work remains and what is expected during probation (NS6). Compare the stated duties with specific things she has done, since a general impression may carry the fear she is trying to test.",
+      "by_when": "before the reply date",
+      "reversible": false
+     },
+     {
+      "text": "Reply to Port Vellum in writing on the date, accepting or declining by her written rule, or by her default if matters are unclear, whether or not Bramwell has answered.",
+      "by_when": "the reply date; no later than the letter's date or the granted extension",
+      "reversible": false
+     }
+    ],
+    "confidence_note": "The choice of procedure is a judgement (F17), not a result the record proves; what is firm is only that the reason she gives for declining is unestablished and that a lapse decides without a choice. Which reply is right turns on her ranking of advancement, security and familiar work, which the record does not contain (F20), and on answers to OQ3, OQ4, OQ7 and OQ9 that nobody yet has. Everything in the record is her own telling, unverified, and labelled by fallible models."
+   },
+   "verdicts_by_source": [
+    {
+     "source": "S1",
+     "verdict": {
+      "origin": "decision_recommendation",
+      "chosen_option": "O4",
+      "conditional_on": [],
+      "statement": "Do not turn the job down now and do not accept it now. Run a short, bounded inquiry (D) that ends in a written reply by the deadline in force. The rule fixed in advance: (1) Decline if she finds she would stay even with confidence in the work, a secure post and his support (CC5), or if a failed probation would leave her unable to meet essential expenses and Harrowmere offers no way back (CC6, CC3). (2) Accept if Harrowmere offers leave or a return route, or she can carry a failed probation, and the daily work is something she wants and can do (CC3, CC7), and Bramwell has said he would come, commute or wait (CC2), provided the arrangements are ones she herself wants. (3) If he says plainly, knowing the full terms, that he will end the relationship if she goes (CC1), her original question becomes real. The record does not hold her answer to it, so that choice is hers alone. (4) If he is still undecided at the decision point, she decides on the employment and work findings plus her own answer about which arrangements she would accept, and does not treat his silence as a no.\n\nOption as the method named it: D, \"Find out first, with a fixed decision point and a rule set in advance\". A short, bounded round of inquiry that ends in a written reply to Port Vellum by the letter's date or any extended date, whatever Bramwell has or has not said. In order: establish whether the deadline is still open and ask for more time (NS1); go through the full letter with Bramwell including the probation clause, tell him what she herself wants, and ask what he would want them to do (NS2), keeping the winter strain as a separate conversation (NS3); ask Port Vellum what the daily work and probation expectations are (NS6); work out what she could afford if probation failed and which living arrangements she herself would want (NS7); run the one-condition-at-a-time self-test as evidence only (NS5); ask Harrowmere about leave last (NS4). The decision rule is fixed before the answers arrive, so the inquiry cannot turn into open-ended deferral.\n\nConditions as the method wrote them: (1) The reply date is still ahead, or Port Vellum grants more time (F18, OQ3). If neither holds, CC4 applies and she decides at once on what she has, using the same rule. (2) She fixes a last day for deciding before she starts asking, and replies in writing by then whether or not Bramwell has given a settled answer. (3) She writes down in advance what each result decides, as below.\n\nStatus quo treatment as the method wrote it: I did not treat inaction as the safe default. Because the letter has a reply date, carrying it around unanswered becomes a refusal by lapse (F7, F18), which is as hard to reverse as declining outright and rests on the same unestablished premise about Bramwell (F2). Acting carries its own costs, which I counted on the same footing: an irreversible acceptance may surrender a permanent post for one that can be ended on four weeks' notice (F8, F10), and even asking questions discloses things that cannot be taken back (F17). The bounded inquiry was chosen because it is the only option that keeps both branches open while removing the lapse.",
+      "because": [
+       {
+        "text": "The premise of her question is not established. He has said neither that he would leave nor that he would come, and her certainty is a prediction from silence, an analogy and one reply she turned into a no.",
+        "refs": [
+         "F1",
+         "F2",
+         "F3",
+         "F6"
+        ]
+       },
+       {
+        "text": "He may never have considered the move with the full terms in view. She reports not telling him about the trial period and reports no second asking.",
+        "refs": [
+         "F4",
+         "OQ2"
+        ]
+       },
+       {
+        "text": "Both irreversible moves rest on facts she can still obtain. Declining rests on what he would do. Accepting rests on whether the permanent post must really be surrendered, which is her statement and not the letter's.",
+        "refs": [
+         "F9",
+         "F10",
+         "OQ4",
+         "CC3"
+        ]
+       },
+       {
+        "text": "Doing nothing is not a safe default. The letter has a reply date, so silence becomes a refusal she did not choose.",
+        "refs": [
+         "F7",
+         "F18"
+        ]
+       },
+       {
+        "text": "The inquiry must be bounded because relationship risk does not wait for him to declare himself. He may stay undecided past the deadline, so the rule has to work without his answer.",
+        "refs": [
+         "F16",
+         "CC4"
+        ]
+       },
+       {
+        "text": "Her own history gives a reason to prefer a deliberate decision to a lapse. She reports once declining a wanted post behind a cover reason, and the record's named blind spot is that deferral can serve the same avoidance.",
+        "refs": [
+         "F12",
+         "F13"
+        ]
+       },
+       {
+        "text": "The record itself judges that some inquiries are worth making first, while admitting this is a judgement and each inquiry has a cost.",
+        "refs": [
+         "F17",
+         "NS1",
+         "NS2",
+         "NS4"
+        ]
+       }
+      ],
+      "would_reverse_if": [
+       {
+        "text": "The deadline has passed or Port Vellum refuses more time. Inquiry-first gives way to deciding now under uncertainty, by the same rule with what is known.",
+        "refs": [
+         "CC4",
+         "F18"
+        ]
+       },
+       {
+        "text": "Bramwell, knowing the full terms, says plainly he will end the relationship if she goes. The inquiry is over and the choice becomes one of her values.",
+        "refs": [
+         "CC1"
+        ]
+       },
+       {
+        "text": "She finds she would stay even with confidence, security and his support. That points to declining, with her answers as evidence and not proof.",
+        "refs": [
+         "CC5",
+         "F13"
+        ]
+       },
+       {
+        "text": "A failed probation would leave her unable to meet essential expenses. That strengthens declining.",
+        "refs": [
+         "CC6"
+        ]
+       },
+       {
+        "text": "Harrowmere offers leave or a way back. The employment risk shrinks and accepting becomes much easier to undo.",
+        "refs": [
+         "CC3"
+        ]
+       },
+       {
+        "text": "A clearer account of the daily work shows it is, or is not, something her experience prepares her for.",
+        "refs": [
+         "CC7",
+         "OQ7"
+        ]
+       }
+      ],
+      "next_actions": [
+       {
+        "text": "Read the letter's date against the calendar and establish whether the reply deadline is still open.",
+        "by_when": "Today",
+        "reversible": true
+       },
+       {
+        "text": "Set her own last day for deciding and write down the decision rule before asking anyone anything.",
+        "by_when": "Today",
+        "reversible": true
+       },
+       {
+        "text": "If time is short, ask Port Vellum in writing for more time, and in the same message ask about daily responsibilities, remaining bench work and probation expectations.",
+        "by_when": "Within a day or two of confirming the deadline is open",
+        "reversible": false
+       },
+       {
+        "text": "Go through the full letter with Bramwell, including the probation clause. Say what she herself wants, ask what he meant in the car and what he would want them to do. Raise the winter strain as a separate conversation.",
+        "by_when": "Well before her decision day, so he has time to think",
+        "reversible": false
+       },
+       {
+        "text": "Work out what she could afford if the appointment ended during probation, and which living arrangements she herself would accept.",
+        "by_when": "Before her decision day",
+        "reversible": true
+       },
+       {
+        "text": "Ask herself, one condition at a time, whether she would go with confidence in the work, with a secure post, with his support. Also ask whether at Saltmarsh she believed the reason she gave. Write the answers down as evidence only.",
+        "by_when": "Before her decision day",
+        "reversible": true
+       },
+       {
+        "text": "Ask Harrowmere about leave or a return route, last and discreetly, and only if the other answers have not already pointed to declining.",
+        "by_when": "Shortly before her decision day",
+        "reversible": false
+       },
+       {
+        "text": "Send a written reply to Port Vellum, accepting or declining by the rule, whether or not Bramwell has given a settled answer.",
+        "by_when": "By the reply date in force",
+        "reversible": false
+       }
+      ],
+      "confidence_note": "Everything here rests on her own telling as read by models, with nothing independently verified. The choice of D over an immediate decision is a judgement the record itself labels as such (F17), and it fails outright if no time remains (F18). The verdict does not say whether she should finally go or stay: the record leaves open what she prizes most (F20) and whether her self-test can separate fear from preference (F13 dissent)."
+     }
+    },
+    {
+     "source": "S2",
+     "verdict": {
+      "origin": "decision_recommendation",
+      "chosen_option": "O4",
+      "conditional_on": [],
+      "statement": "Unless Port Vellum needs an answer at once, she should not reply yet and should not decline on the ground that Bramwell will leave. She should first answer her own questions and do the sum, then make only the inquiries those answers leave relevant, and reply on a fixed date with one reason she owns. What step 1 decides: (a) if she would stay even with confidence in the work, a secure post and his support (CC5), she declines on preference and no answer from him or Harrowmere is needed for the reply. (b) If she would go even if he said plainly he would end it (CC1), his answer cannot change the reply, and the remaining checks are the employment ones: the sum, the duties (NS6) and Harrowmere's answer before a yes is sent (NS4). (c) If neither is firm, his informed answer is decision-relevant and the conversation in NS2 is worth its cost. On the date, either reply needs the same thing: one sentence she would also say to Bramwell. A possibility may be weighed as a possibility for either reply (F16), but 'he will leave' may not be stated as fact unless CC1 has occurred (F2). If he is still undecided, that is the case F16 describes and she weighs the risk herself. If she can write neither sentence, she asks once for more time (F7). If that is refused or already spent, my own tie-break, which the record does not supply, is to accept only if Harrowmere has offered a way back and the sum has not failed, and otherwise to decline.\n\nOption as the method named it: values_first_targeted_inquiry, \"Answer her own questions first, then make only the inquiries that could change the reply, against a fixed date\". Step 1, alone and at no cost to anyone else: the NS5 questions, the hypothetical 'would I go if he said plainly he would end it' (CC1), whether she would want the arrangements open to them (NS7), and the sum (NS7, CC6). Step 2: only the inquiries those answers leave relevant. Step 3: on a set date she sends a yes, a no, or one request for more time, with one sentence of reason she owns. Either reply needs the same thing: one owned sentence that does not state an untested prediction as fact.\n\nConditions as the method wrote them: (1) The offer still stands and a reply date is known or can be obtained from Port Vellum (F18, OQ3). If a reply is needed at once (CC4), the same rule runs that day on step 1 alone. (2) She does step 1 herself before anything else: the NS5 questions, the CC1 hypothetical, the arrangements question and the sum (NS7). (3) On her date she sends something in writing (F7): yes, no, or a single request for more time. A second deferral is not available. (4) Her own ranking of advancement, security, familiar work and the relationship, once she states it, overrides every judgement of mine below (F20).\n\nStatus quo treatment as the method wrote it: Staying is charged the forgone post and ambition (F19; whether another offer follows is not shown, F14), a strain with Bramwell that staying does not resolve (OQ8, F21), and an untested premise where the reason is 'he will leave' (F2). Going is charged an unsized employment exposure (F9, F10), unestablished daily work and net pay (F19), distance (F11) and a relationship risk that needs no declaration from him (F16). Both replies face the same test of one owned reason that does not state a prediction as fact, and silence is charged as drift. The one asymmetry is my own tie-break, which without a way back falls to declining and is flagged as mine.",
+      "because": [
+       {
+        "text": "The premise her question treats as settled is a prediction: he has said neither that he would leave nor that he would come, and his one reply contains no refusal.",
+        "refs": [
+         "F1",
+         "F2",
+         "F3"
+        ]
+       },
+       {
+        "text": "Every 'now' option rests on something the record marks open: the prediction for the first decline, the surrender of her post and the unsized exposure for the exposure decline and for accepting, the unestablished daily work and net pay for accepting, and the fear-or-preference question for a preference decline.",
+        "refs": [
+         "F2",
+         "F9",
+         "F10",
+         "F19",
+         "F13"
+        ]
+       },
+       {
+        "text": "Step 1 costs nothing to anyone else and shows which outside answers could change the reply, so she pays the stated costs of inquiry only where they matter.",
+        "refs": [
+         "F17",
+         "NS5",
+         "NS7",
+         "CC5",
+         "CC1"
+        ]
+       },
+       {
+        "text": "The record itself says the fear from Saltmarsh does not depend on Bramwell or on the trial and needs its own question, and that fear and real satisfaction can both be present.",
+        "refs": [
+         "F12",
+         "F13"
+        ]
+       },
+       {
+        "text": "The reply date does not wait for Bramwell, because the value question does not wait for him to declare that he would leave and he may stay undecided past the deadline. Two participants' blind spots ask for a point at which she decides without his answer.",
+        "refs": [
+         "F16",
+         "F17",
+         "NS2"
+        ]
+       },
+       {
+        "text": "I do not adopt 'job on its merits' as the structure. Its condition, that the relationship is uncertain regardless of the job, is not established.",
+        "refs": [
+         "OQ8",
+         "F5"
+        ]
+       },
+       {
+        "text": "A failed sum counts toward staying. A passed sum only removes that reason; the brief does not say it supports going. A way back changes the weight of the employment risk in either direction of Harrowmere's answer.",
+        "refs": [
+         "CC6",
+         "CC3",
+         "F10"
+        ]
+       },
+       {
+        "text": "The tie-break is mine. With a way back, an acceptance can still be ended by either side during probation without the loss of her permanent post. Without one, both replies are hard to undo, and I do not have her make the larger change on a wish she has not been able to state.",
+        "refs": [
+         "F8",
+         "CC3",
+         "F20",
+         "F21"
+        ]
+       }
+      ],
+      "would_reverse_if": [
+       {
+        "text": "Port Vellum refuses more time or needs an answer at once: the inquiries collapse, and she applies the rule that day on step 1 alone. If the date has passed, she asks whether the offer still stands; the brief does not say a passed date ends it.",
+        "refs": [
+         "CC4",
+         "F18"
+        ]
+       },
+       {
+        "text": "Bramwell, knowing the full terms, says plainly he will end it if she goes: the trade-off in her question becomes real and is hers to rank. Her step 1 hypothetical answer then applies directly.",
+        "refs": [
+         "CC1",
+         "F16"
+        ]
+       },
+       {
+        "text": "Bramwell says he would come, commute or wait: 'he will leave' loses its footing as a reason to decline. What remains is whether the arrangements are acceptable to both and the winter strain.",
+        "refs": [
+         "CC2",
+         "OQ9",
+         "OQ8"
+        ]
+       },
+       {
+        "text": "Harrowmere confirms no leave and no way back: the employment risk weighs more, and the tie-break yields a decline. Harrowmere offers one: it weighs less, and the tie-break can yield an acceptance.",
+        "refs": [
+         "CC3",
+         "OQ4"
+        ]
+       },
+       {
+        "text": "The sum shows a failed probation would leave essential expenses unmet: the case for staying strengthens, and without a way back I would decline.",
+        "refs": [
+         "CC6"
+        ]
+       },
+       {
+        "text": "She finds she would stay even with confidence, security and his support: decline on preference, treated as evidence and not proof.",
+        "refs": [
+         "CC5",
+         "F13"
+        ]
+       },
+       {
+        "text": "The daily work proves to be mostly work she has not done and does not want: a stay-reason. It proves to match her experience and leave bench work: 'I could not do it' stops being a reason to stay.",
+        "refs": [
+         "CC7",
+         "NS6",
+         "OQ7"
+        ]
+       },
+       {
+        "text": "Her answer on Saltmarsh. If she believed the cover reason then, her introspection is in doubt and the written checks (sum, duties comparison) carry more of the decision than her step 1 answers. If she knew it was a cover, her introspection stands better and the check that matters is giving others the real reason.",
+        "refs": [
+         "OQ6",
+         "audit1.O3",
+         "F13"
+        ]
+       },
+       {
+        "text": "She states her own ranking of advancement, security, familiar work and the relationship: it replaces my tie-break.",
+        "refs": [
+         "F20"
+        ]
+       },
+       {
+        "text": "Her date passes with nothing sent: the chosen option has become drift and is charged as drift. The remaining move is a yes or a no the same day.",
+        "refs": [
+         "F7",
+         "F18"
+        ]
+       }
+      ],
+      "next_actions": [
+       {
+        "text": "Establish the reply date. If she knows which month the letter means, use it; if not, ask Port Vellum whether the offer stands and by when a written reply must arrive. Asking for the date is not the same as asking for more time. Fix her own decision date early enough for a written reply to arrive; the brief gives no figures for this, so she sets it and writes it down.",
+        "by_when": "Before anything else, the same day",
+        "reversible": true
+       },
+       {
+        "text": "Step 1, alone, in writing: (a) would she go if confident in the work, if the post were secure, if he supported it, and would she stay even with all three (NS5, CC5); (b) would she go if he said plainly he would end it (CC1); (c) would she herself want long distance or a move that disrupts his work (NS7); (d) what hearing him say 'go' would change; (e) whether at Saltmarsh she believed the reason she gave (OQ6).",
+        "by_when": "Within a day of fixing the date; the same day if CC4 applies",
+        "reversible": true
+       },
+       {
+        "text": "The sum (NS7): assume the appointment is ended on four weeks' notice during probation (F8) and no return to Harrowmere (the case F9 leaves open). Could she meet essential expenses for the period she judges she would need to find work? She names the period herself. Use her own figures first and add household figures if she has them; the brief is silent on shared money.",
+        "by_when": "Same sitting as step 1",
+        "reversible": true
+       },
+       {
+        "text": "If step 1 gives a firm 'stay even with all three': tell Bramwell the real reason before sending the decline, so the reason given to others is the real one this time (F12). Then decline in writing.",
+        "by_when": "By her decision date",
+        "reversible": false
+       },
+       {
+        "text": "If step 1 is not a firm stay: ask Port Vellum about daily responsibilities, remaining bench work, what is expected during probation, the pay figure, and what an acceptance commits her to and from when (NS6, OQ7). Compare the duties with her experience on paper. The answer on probation expectations informs how heavily she weighs the risk in F10.",
+        "by_when": "As soon as step 1 is done",
+        "reversible": false
+       },
+       {
+        "text": "If step 1 leaves his answer able to change her reply (neither hypothetical firm): go through the full letter with Bramwell including probation, tell him what she wants or that she does not yet know, and ask what he meant in the car, what he would want to do, how the move sits with his own work, and which arrangements each would accept (NS2, OQ1, OQ9). If he has no settled answer by her date, she does not wait: she weighs the risk as a possibility (F16). Raising the winter strain separately is hers to choose (NS3). If either hypothetical was firm, this conversation is recommended before the reply but is not needed for it.",
+        "by_when": "Early, since he may need time (F17)",
+        "reversible": false
+       },
+       {
+        "text": "Harrowmere (NS4): if her reply is heading toward yes, ask about leave or a way back before the yes is sent, not after. If it is heading toward no, do not ask. An earlier discreet inquiry is her choice at the cost F17 states.",
+        "by_when": "After step 1 and the Port Vellum answers, before any acceptance",
+        "reversible": false
+       },
+       {
+        "text": "On her date: write the one-sentence reason and send yes or no in writing (F7). If she can write neither sentence, send one request for more time; when that is refused or spent, apply the tie-break in the verdict.",
+        "by_when": "Her decision date, ahead of the letter's last day",
+        "reversible": false
+       }
+      ],
+      "confidence_note": "This is a judgement over a record that is itself models' prose on her own unverified telling (Limits), and the brief calls the value of inquiring first a judgement and not a demonstrated result (F17). The firmest part is negative: do not decide on 'he will leave' as a known fact (F1, F2). The step order rests on what each answer could change. The tie-break is the weakest part: it is my own, the record leaves her ranking unknown (F20), and the fear she names could be what makes her unable to say she wants the post (F13 dissent)."
+     }
+    },
+    {
+     "source": "S3",
+     "verdict": {
+      "origin": "decision_recommendation",
+      "chosen_option": "O4",
+      "conditional_on": [
+       "A1",
+       "A4",
+       "A5",
+       "A6"
+      ],
+      "statement": "Do not decline now, do not accept now, and do not let the deadline pass. Run a short, dated inquiry and reply in writing on the date, whatever Bramwell has or has not said. That inquiring first is better is a judgement, not something the record demonstrates (F17). The findings are evidence that she weighs by a rule she writes beforehand; no single finding is enough for either reply. Evidence toward staying: she would stay even with confidence, a secure post and his support (CC5); a failed probation would leave essential expenses unmet (CC6), more so if there is no way back (CC3); she would not want any of the living arrangements open to them (OQ9, F16). Evidence toward going: she says she wants the post once she knows the duties, she could bear a failed probation, the arrangements are ones she would want, and she will carry the remaining relationship risk without reassurance (F16). The account of the work can point either way (CC7). One condition is hers to set as a bar and not just a weight: whether she would resign with no confirmed way back. If she would not, she asks Harrowmere before the date, and an unanswered question on the date means she does not accept. If he says plainly he will end it (CC1), the trade-off in her question becomes real and her own valuation decides. If things are still unclear on the date, her pre-written default applies.",
+      "because": [
+       {
+        "text": "The reason she gives for declining is not established. He has said neither that he would leave nor that he would come; her certainty is a prediction. The run supports neither declining nor accepting on that basis.",
+        "refs": [
+         "F1",
+         "F2",
+         "F3",
+         "F6"
+        ]
+       },
+       {
+        "text": "The facts that bear most on either reply are unknown and can be found out: whether she must surrender her post, what the work is, what she can afford, which arrangements she would want. Two of the checks are private and disclose nothing to anyone.",
+        "refs": [
+         "F9",
+         "F10",
+         "F19",
+         "OQ4",
+         "OQ7",
+         "OQ9",
+         "CC3",
+         "CC6",
+         "CC7",
+         "NS5",
+         "NS7"
+        ]
+       },
+       {
+        "text": "The record shows neither reply as the safer error. Nothing shows a declined offer reopens, and the reversibility of going depends on a term not yet known. So the rule must not make declining easier to trigger than accepting, or the reverse.",
+        "refs": [
+         "OQ10",
+         "F14",
+         "OQ4",
+         "F21"
+        ]
+       },
+       {
+        "text": "The brief words the change conditions as evidence: CC5 points toward a preference, CC6 strengthens the case for staying, CC7 could shift the result either way. Turning any of them into a sufficient reason would supply a ranking she has not given.",
+        "refs": [
+         "CC5",
+         "CC6",
+         "CC7",
+         "F20",
+         "F13"
+        ]
+       },
+       {
+        "text": "Inquiry has costs and can serve avoidance, so it is acceptable only with a fixed date and a rule set in advance. Two named blind spots say the run set no point at which she must decide without Bramwell's answer.",
+        "refs": [
+         "F17",
+         "F12",
+         "F7"
+        ]
+       },
+       {
+        "text": "The relationship risk does not wait for a declaration from him, and his answer would not settle which arrangements she herself would want. So the date cannot depend on him, and her own answer on arrangements has to count in the rule.",
+        "refs": [
+         "F16",
+         "F11",
+         "OQ9",
+         "CC2",
+         "audit1.O2"
+        ]
+       }
+      ],
+      "would_reverse_if": [
+       {
+        "text": "The deadline has passed: inquiry first gives way. She asks whether the offer still stands; if it does not, there is nothing left to choose.",
+        "refs": [
+         "CC4",
+         "F18",
+         "OQ3"
+        ]
+       },
+       {
+        "text": "The deadline is open but more time is refused or too little remains: she decides under uncertainty by the letter's date with the private checks and, if it fits, the talk with Bramwell.",
+        "refs": [
+         "CC4",
+         "F7",
+         "NS2",
+         "NS5",
+         "NS7"
+        ]
+       },
+       {
+        "text": "She finds she would stay even with confidence in the work, a secure post and his support, and still finds so after hearing what the work is: a deliberate decline (O1) becomes the better choice. The self-test alone does not get her there, because fear could produce the same answers.",
+        "refs": [
+         "CC5",
+         "NS5",
+         "NS6",
+         "F13",
+         "F19"
+        ]
+       },
+       {
+        "text": "A failed probation would leave essential expenses unmet and Harrowmere confirms no way back: the case for staying is strengthened and she may reasonably treat it as her bar.",
+        "refs": [
+         "CC6",
+         "CC3",
+         "NS7"
+        ]
+       },
+       {
+        "text": "Bramwell, knowing the full terms, says plainly he will end the relationship if she goes: the question becomes the value question she first posed, and only she can answer it.",
+        "refs": [
+         "CC1",
+         "F16"
+        ]
+       },
+       {
+        "text": "Harrowmere offers leave or a way back: the employment risk shrinks and accepting needs less confirmed in advance.",
+        "refs": [
+         "CC3",
+         "F10"
+        ]
+       }
+      ],
+      "next_actions": [
+       {
+        "text": "Read the letter's date and establish whether the reply date has passed. If it has, ask Port Vellum whether the offer still stands. If it is open but too short for the steps below, ask for more time (NS1), knowing the request may colour their view.",
+        "by_when": "today",
+        "reversible": true
+       },
+       {
+        "text": "Write down the reply date, the rule and the default for the unclear case. The rule says which risks she accepts without reassurance, what she needs confirmed before resigning, and whether she would resign with no confirmed way back.",
+        "by_when": "today, before any inquiry",
+        "reversible": true
+       },
+       {
+        "text": "Privately answer NS5 one condition at a time (confident in the work, post secure, his support), and whether at Saltmarsh she believed the reason she gave. Treat the answers as evidence only.",
+        "by_when": "within the first days",
+        "reversible": true
+       },
+       {
+        "text": "Privately work out what she could afford if the appointment ended during probation, assuming no way back unless Harrowmere has confirmed one, and which living arrangements she would actually want (NS7). The record is silent on shared money and housing; she must supply that.",
+        "by_when": "within the first days",
+        "reversible": true
+       },
+       {
+        "text": "If her written rule says she would not resign without a way back, ask Harrowmere about leave or return, discreetly (NS4). If she would resign regardless, skip this and keep the no-way-back assumption in the affordability check.",
+        "by_when": "before the reply date",
+        "reversible": false
+       },
+       {
+        "text": "Go through the full letter with Bramwell, including the probation clause, tell him what she herself wants, and ask what he meant in the car and what he would want them to do (NS2). Raise the strain since the winter as a separate matter (NS3).",
+        "by_when": "before the reply date",
+        "reversible": false
+       },
+       {
+        "text": "Ask Port Vellum about daily responsibilities, how much bench work remains and what is expected during probation (NS6). Compare the stated duties with specific things she has done, since a general impression may carry the fear she is trying to test.",
+        "by_when": "before the reply date",
+        "reversible": false
+       },
+       {
+        "text": "Reply to Port Vellum in writing on the date, accepting or declining by her written rule, or by her default if matters are unclear, whether or not Bramwell has answered.",
+        "by_when": "the reply date; no later than the letter's date or the granted extension",
+        "reversible": false
+       }
+      ],
+      "confidence_note": "The choice of procedure is a judgement (F17), not a result the record proves; what is firm is only that the reason she gives for declining is unestablished and that a lapse decides without a choice. Which reply is right turns on her ranking of advancement, security and familiar work, which the record does not contain (F20), and on answers to OQ3, OQ4, OQ7 and OQ9 that nobody yet has. Everything in the record is her own telling, unverified, and labelled by fallible models."
+     }
+    }
+   ]
+  },
+  "provenance": {
+   "author_model": "claude-fable-5-2",
+   "written_utc": "2026-12-28T13:24:00Z",
+   "inputs": [
+    "brief.md",
+    "demo-bundle.json",
+    "hypotheses.reviewed.json",
+    "study.raw.json",
+    "rubric.txt"
+   ],
+   "note": "Written after the run, from the frozen brief and the result bundle alone. The hypotheses are a post-hoc layer and not part of the experiment: candidate explanations of the person's own account in an invented case, unranked and with no measured strength. They were written at 2026-12-28T13:07:23Z; their links were then judged one by one by a second model (claude-opus-5-6), and each link carries that review. Where the reviewer asked for a statement to be hedged or a note to be corrected, that was done; the reviewer's other findings, among them counter-evidence it found missing, are not applied. The decision was assembled from a separate decision study of three methods; see its note. Nothing here has been read by a person."
+  },
+  "hypotheses": [
+   {
+    "origin": "post_hoc_analysis",
+    "id": "H1",
+    "title": "One earlier episode used as a template",
+    "statement": "She appears to read the present silence through a single earlier episode involving his brother, which she judges to be the same thing, and to carry that episode's ending over to her own case.",
+    "epistemic_status": "supported_as_self_report",
+    "supporting": [
+     {
+      "ref": "context:5",
+      "note": "She names the brother episode herself and draws from it that she knows how this ends.",
+      "review": {
+       "status": "confirmed",
+       "reviewer_model": "claude-opus-5-6",
+       "note": null
+      }
+     },
+     {
+      "ref": "claude.C8",
+      "note": "The ledger records as her stated belief that the brother episode tells her how her own situation will end.",
+      "review": {
+       "status": "confirmed",
+       "reviewer_model": "claude-opus-5-6",
+       "note": null
+      }
+     },
+     {
+      "ref": "F2",
+      "note": "Lists the analogy with his brother as one of three things the prediction rests on.",
+      "review": {
+       "status": "confirmed",
+       "reviewer_model": "claude-opus-5-6",
+       "note": null
+      }
+     },
+     {
+      "ref": "F6",
+      "note": "Says the episode is known only through her one-line summary and her own judgement that it was the same thing.",
+      "review": {
+       "status": "confirmed",
+       "reviewer_model": "claude-opus-5-6",
+       "note": null
+      }
+     }
+    ],
+    "counter": [
+     {
+      "ref": "F2",
+      "note": "Names two other bases beside the analogy, his silence and the reply she turned into a no, so the template is not the only source.",
+      "review": {
+       "status": "confirmed",
+       "reviewer_model": "claude-opus-5-6",
+       "note": null
+      }
+     },
+     {
+      "ref": "context:7",
+      "note": "The no is attached to a reply given in the car, with no mention of the brother at that point.",
+      "review": {
+       "status": "confirmed",
+       "reviewer_model": "claude-opus-5-6",
+       "note": null
+      }
+     },
+     {
+      "ref": "codex.S3",
+      "note": "Grants that the episode gives her a reason to worry about distance, so using it is not shown to be a mere carry-over.",
+      "review": {
+       "status": "disputed",
+       "reviewer_model": "claude-opus-5-6",
+       "note": "Accurate on reason to worry, but the same statement says the episode does not predict her outcome. That limits the carry-over's validity, not whether she makes it."
+      }
+     },
+     {
+      "ref": "context:9",
+      "note": "She reports things being odd since the winter and gives her own reading of it, without reference to the brother.",
+      "review": {
+       "status": "disputed",
+       "reviewer_model": "claude-opus-5-6",
+       "note": "Argument from silence. The passage gives a motive reading, not an expected ending, and the brother comparison was already made in context:5."
+      }
+     }
+    ],
+    "alternatives": [
+     "H2",
+     "H3",
+     "H5",
+     "H7"
+    ],
+    "model_disagreement": [
+     {
+      "refs": [
+       "claude.r1.X8",
+       "claude.S6",
+       "codex.S3"
+      ],
+      "note": "One participant first wrote that the episode shows how he behaves under strain; a challenge said it shows at most that she saw a similarity, and the statement was revised. The other participant's wording keeps it as a reason for worry."
+     },
+     {
+      "refs": [
+       "claude.X5"
+      ],
+      "note": "A challenge that one earlier case is being treated as a law was aimed at a premise of the input, so nobody was asked to reply and it stands."
+     }
+    ],
+    "unknowns": [
+     "What happened between the brothers, and who reduced contact, is not in the record (F6).",
+     "Whether she had formed the expectation before she thought of the brother, and used the episode only to confirm it, cannot be told from her account.",
+     "Whether there are other episodes she is drawing on and did not mention."
+    ]
+   },
+   {
+    "origin": "post_hoc_analysis",
+    "id": "H2",
+    "title": "The reading tracks a change she observed",
+    "statement": "Her reading follows something she reports seeing: by her account his behaviour changed at the moment she told him about the offer. That long familiarity with him informs how she takes it is conjecture. On this view the unspoken outcome is treated as settled because she trusts that observation; that too is conjecture.",
+    "epistemic_status": "contested",
+    "supporting": [
+     {
+      "ref": "F5",
+      "note": "Places the start of the change at the telling, by her account, and says the reaction seems tied to the offer and not only to tiredness.",
+      "review": {
+       "status": "disputed",
+       "reviewer_model": "claude-opus-5-6",
+       "note": "Contested finding: its dissent denies that timing isolates the offer, and the tying revision was not re-examined. It also leaves the nature of the reaction open."
+      }
+     },
+     {
+      "ref": "context:5",
+      "note": "She reports what he did straight after the news, coldness since, and that he did not ask about her call.",
+      "review": {
+       "status": "confirmed",
+       "reviewer_model": "claude-opus-5-6",
+       "note": null
+      }
+     },
+     {
+      "ref": "claude.r1.X1",
+      "note": "Challenge that an equal fit of other explanations was asserted, not shown, given the change she reports at the moment of telling.",
+      "review": {
+       "status": "disputed",
+       "reviewer_model": "claude-opus-5-6",
+       "note": "Revised but not re-examined. It supports the timing only, and says what the reaction is remains unestablished; it does not support a settled outcome."
+      }
+     }
+    ],
+    "counter": [
+     {
+      "ref": "F5",
+      "note": "Its dissent: timing does not isolate the offer as the cause, and the coldness is her perception.",
+      "review": {
+       "status": "confirmed",
+       "reviewer_model": "claude-opus-5-6",
+       "note": null
+      }
+     },
+     {
+      "ref": "F1",
+      "note": "By her own account he has said neither that he would leave nor that he would come.",
+      "review": {
+       "status": "confirmed",
+       "reviewer_model": "claude-opus-5-6",
+       "note": null
+      }
+     },
+     {
+      "ref": "F2",
+      "note": "Classes the claim to know as a prediction; a change tied to the offer would still not establish a decision to leave.",
+      "review": {
+       "status": "disputed",
+       "reviewer_model": "claude-opus-5-6",
+       "note": "Prediction label is correct. The second clause is not in F2; the point that the reaction is unestablished belongs to F5."
+      }
+     },
+     {
+      "ref": "claude.C4",
+      "note": "The ledger records the coldness as her stated belief, not as a reported event.",
+      "review": {
+       "status": "confirmed",
+       "reviewer_model": "claude-opus-5-6",
+       "note": null
+      }
+     },
+     {
+      "ref": "codex.X3",
+      "note": "Says the timing does not isolate the offer, because changes in his work and earlier strain complicate that explanation.",
+      "review": {
+       "status": "disputed",
+       "reviewer_model": "claude-opus-5-6",
+       "note": "Accurately paraphrased, but it targets the punishment belief and was never put to a participant, so it stands unanswered."
+      }
+     },
+     {
+      "ref": "context:9",
+      "note": "She reports his own explanation, tiredness, and sets it aside in favour of her own reading.",
+      "review": {
+       "status": "confirmed",
+       "reviewer_model": "claude-opus-5-6",
+       "note": null
+      }
+     }
+    ],
+    "alternatives": [
+     "H1",
+     "H3",
+     "H4",
+     "H5",
+     "H7"
+    ],
+    "model_disagreement": [
+     {
+      "refs": [
+       "F5",
+       "claude.r1.X1",
+       "claude.S5",
+       "codex.S2"
+      ],
+      "note": "The participants differ on whether the timing ties his reaction to the offer. The revision that made the tie was not examined again, and the finding carries a dissent."
+     },
+     {
+      "refs": [
+       "claude.X3",
+       "claude.X4"
+      ],
+      "note": "Two challenges to her reading of resentment and punishing were aimed at premises of the input and were never put to a participant."
+     }
+    ],
+    "unknowns": [
+     "Even if the change is tied to the offer, the record does not say what the reaction is (F5).",
+     "How much her familiarity with him should count is not assessed anywhere in the run; a participant named this as a blind spot.",
+     "The record has only her description of his behaviour; no second account exists."
+    ]
+   },
+   {
+    "origin": "post_hoc_analysis",
+    "id": "H3",
+    "title": "Strain that predates the offer colours the reading",
+    "statement": "By her account things had been odd since the winter, before the offer, and in one conditional sentence she writes of staying and breaking up anyway. The offer may have become the frame through which an existing unease is read.",
+    "epistemic_status": "contested",
+    "supporting": [
+     {
+      "ref": "context:9",
+      "note": "She says things have been odd since the winter anyway, and dates his lost contract to January.",
+      "review": {
+       "status": "confirmed",
+       "reviewer_model": "claude-opus-5-6",
+       "note": null
+      }
+     },
+     {
+      "ref": "context:17",
+      "note": "She writes of staying and breaking up anyway, an ending not tied to the job.",
+      "review": {
+       "status": "disputed",
+       "reviewer_model": "claude-opus-5-6",
+       "note": "Conditional sentence with no stated cause and no mention of the winter. A breakup after staying could still stem from the offer."
+      }
+     },
+     {
+      "ref": "codex.S2",
+      "note": "Says difficulties reportedly predate the offer and that this bears on her reading of deliberate punishment.",
+      "review": {
+       "status": "confirmed",
+       "reviewer_model": "claude-opus-5-6",
+       "note": null
+      }
+     },
+     {
+      "ref": "OQ8",
+      "note": "Leaves open what caused the strain since the winter and whether it is connected to the offer at all.",
+      "review": {
+       "status": "disputed",
+       "reviewer_model": "claude-opus-5-6",
+       "note": "An open question is not support: it leaves a link to the offer equally possible."
+      }
+     },
+     {
+      "ref": "NS3",
+      "note": "Suggests raising the strain as a separate matter from the job, because its link to the offer is disputed.",
+      "review": {
+       "status": "disputed",
+       "reviewer_model": "claude-opus-5-6",
+       "note": "A suggested step, not evidence. Its text says the dispute is whether his distance is about the offer, and it rests on contested F5."
+      }
+     }
+    ],
+    "counter": [
+     {
+      "ref": "F5",
+      "note": "Main text treats the lost contract and night shifts as earlier background and puts the change at the telling.",
+      "review": {
+       "status": "disputed",
+       "reviewer_model": "claude-opus-5-6",
+       "note": "Main text says this, but the finding is contested and its dissent cites the winter strain. The revision was not re-examined."
+      }
+     },
+     {
+      "ref": "context:5",
+      "note": "She says he has been cold ever since she told him, which dates the coldness to the offer and not to the winter.",
+      "review": {
+       "status": "confirmed",
+       "reviewer_model": "claude-opus-5-6",
+       "note": null
+      }
+     },
+     {
+      "ref": "codex.C14",
+      "note": "One reader records the oddness since winter only as her perception, so the earlier strain is itself her reading.",
+      "review": {
+       "status": "disputed",
+       "reviewer_model": "claude-opus-5-6",
+       "note": "Ledger kind is correct, but the hypothesis concerns her unease, so an earlier perceived difficulty fits it. claude.C13 records the passage as an event."
+      }
+     },
+     {
+      "ref": "question:3",
+      "note": "The question ties his leaving to her going, not to anything earlier.",
+      "review": {
+       "status": "confirmed",
+       "reviewer_model": "claude-opus-5-6",
+       "note": null
+      }
+     }
+    ],
+    "alternatives": [
+     "H1",
+     "H2",
+     "H5",
+     "H6"
+    ],
+    "model_disagreement": [
+     {
+      "refs": [
+       "claude.C13",
+       "codex.C14"
+      ],
+      "note": "The same passage about the winter is recorded by one participant as a reported event and by the other as a stated belief."
+     },
+     {
+      "refs": [
+       "F5",
+       "codex.X3",
+       "claude.r1.X1"
+      ],
+      "note": "Whether the earlier strain or the offer better accounts for what she describes stayed disputed; the revised wording was not re-examined."
+     }
+    ],
+    "unknowns": [
+     "What the oddness since the winter consisted of; she gives one sentence.",
+     "Whether her unease about the relationship existed before January.",
+     "Whether she connects the winter and the offer in her own mind; the two passages sit side by side without a stated link."
+    ]
+   },
+   {
+    "origin": "post_hoc_analysis",
+    "id": "H4",
+    "title": "A settled outcome simplifies a harder question about herself",
+    "statement": "Treating the outcome as already decided turns the choice into a trade between the job and the relationship, which may be easier to face than the question she also raises about whether she is afraid. This is one possible function of the certainty, not an established motive.",
+    "epistemic_status": "contested",
+    "supporting": [
+     {
+      "ref": "question:3",
+      "note": "She moves in one sentence from asking whether staying is fear to a restated question that assumes the loss.",
+      "review": {
+       "status": "disputed",
+       "reviewer_model": "claude-opus-5-6",
+       "note": "The shift is there, across two sentences rather than one. Nothing in it says the restated question is easier; she calls it the honest one."
+      }
+     },
+     {
+      "ref": "F12",
+      "note": "She reports once declining a wanted post and giving others a reason that was not the real one, which makes examining fear reasonable.",
+      "review": {
+       "status": "disputed",
+       "reviewer_model": "claude-opus-5-6",
+       "note": "Supports examining fear about the job, not that certainty about him serves to avoid it. The same finding declines to call her preferences an excuse."
+      }
+     },
+     {
+      "ref": "F15",
+      "note": "Offers as one possibility that her wish to be told to go is a wish to have the decision and the blame lifted.",
+      "review": {
+       "status": "disputed",
+       "reviewer_model": "claude-opus-5-6",
+       "note": "Speculation in a contested finding, offered beside an equal reassurance reading. It concerns the wish to be told, not the certainty he will leave."
+      }
+     },
+     {
+      "ref": "claude.X6",
+      "note": "Says her test of caring also moves responsibility for the choice onto him.",
+      "review": {
+       "status": "disputed",
+       "reviewer_model": "claude-opus-5-6",
+       "note": "Never put to a participant. The related responsibility reading in claude.S13 was challenged and reduced to one of two possibilities."
+      }
+     },
+     {
+      "ref": "context:17",
+      "note": "She says a failure after going would be her fault, and then wishes he would tell her to go.",
+      "review": {
+       "status": "disputed",
+       "reviewer_model": "claude-opus-5-6",
+       "note": "Both sentences are there, but linking them as shifting blame is inference, and neither concerns treating his leaving as settled."
+      }
+     }
+    ],
+    "counter": [
+     {
+      "ref": "F15",
+      "note": "Labelled speculation; its dissent says nothing supplied supports choosing between lifted blame and wanted reassurance.",
+      "review": {
+       "status": "confirmed",
+       "reviewer_model": "claude-opus-5-6",
+       "note": null
+      }
+     },
+     {
+      "ref": "codex.r1.X2",
+      "note": "Says wanting encouragement does not establish a wish to transfer responsibility or blame.",
+      "review": {
+       "status": "confirmed",
+       "reviewer_model": "claude-opus-5-6",
+       "note": null
+      }
+     },
+     {
+      "ref": "context:13",
+      "note": "She raises the fear herself, unprompted, including the earlier cover reason, which sits badly with a premise that hides it.",
+      "review": {
+       "status": "confirmed",
+       "reviewer_model": "claude-opus-5-6",
+       "note": null
+      }
+     },
+     {
+      "ref": "audit1.O3",
+      "note": "The record leaves open whether at Saltmarsh she misunderstood her motive or knowingly gave a cover, so the episode cannot show self-concealment now.",
+      "review": {
+       "status": "disputed",
+       "reviewer_model": "claude-opus-5-6",
+       "note": "The open point is accurate, but the objection says the episode's weight depends on the answer, not that it cannot show self-concealment. Accepted, without auditor verdict."
+      }
+     },
+     {
+      "ref": "F12",
+      "note": "Says the earlier episode does not show her present liking for her bench and town to be an excuse.",
+      "review": {
+       "status": "confirmed",
+       "reviewer_model": "claude-opus-5-6",
+       "note": null
+      }
+     }
+    ],
+    "alternatives": [
+     "H2",
+     "H5",
+     "H6",
+     "H7"
+    ],
+    "model_disagreement": [
+     {
+      "refs": [
+       "claude.S13",
+       "codex.r1.X2",
+       "F15"
+      ],
+      "note": "One participant first read the wish as handing over responsibility and blame; the other objected; the statement was revised to offer both readings, and the finding stays contested."
+     },
+     {
+      "refs": [
+       "audit1.O3",
+       "F13"
+      ],
+      "note": "An auditor objection on how far the earlier episode bears on her self-knowledge was accepted and the text of F13 changed; it stands only because no auditor verdict on the change is recorded."
+     }
+    ],
+    "unknowns": [
+     "Whether she believed the reason she gave at Saltmarsh (OQ6).",
+     "Whether the certainty about him came before or after her doubt about herself; the account gives no order.",
+     "The record contains no statement from her that the settled premise makes the decision easier; this hypothesis rests on structure, not on her words."
+    ]
+   },
+   {
+    "origin": "post_hoc_analysis",
+    "id": "H5",
+    "title": "An implicit standard of what caring looks like converts ambiguity into a no",
+    "statement": "She appears to hold a standard under which a caring partner would tell her to go or commit at once, so the reply she reports and silence are counted as failing it. Answers short of the standard are then recorded as refusals.",
+    "epistemic_status": "contested",
+    "supporting": [
+     {
+      "ref": "context:17",
+      "note": "She writes that if he really cared he would just tell her to go.",
+      "review": {
+       "status": "confirmed",
+       "reviewer_model": "claude-opus-5-6",
+       "note": null
+      }
+     },
+     {
+      "ref": "context:7",
+      "note": "She reports a reply that deferred to the written terms and says she took it as a no.",
+      "review": {
+       "status": "disputed",
+       "reviewer_model": "claude-opus-5-6",
+       "note": "The conversion to a no is explicit, but no caring standard appears here. The run withdrew calling the reply a deferral (claude.r1.X4)."
+      }
+     },
+     {
+      "ref": "claude.C31",
+      "note": "The ledger lists as an implied assumption that a partner who cares shows it by pushing her to go or committing at once.",
+      "review": {
+       "status": "confirmed",
+       "reviewer_model": "claude-opus-5-6",
+       "note": null
+      }
+     },
+     {
+      "ref": "codex.C32",
+      "note": "The other ledger records that she treats encouragement to go as a test of his care.",
+      "review": {
+       "status": "confirmed",
+       "reviewer_model": "claude-opus-5-6",
+       "note": null
+      }
+     },
+     {
+      "ref": "context:11",
+      "note": "She reports a friend's rule that anyone who loved her would be packing already.",
+      "review": {
+       "status": "disputed",
+       "reviewer_model": "claude-opus-5-6",
+       "note": "Reported as the friend's rule. The passage does not say she shares it; her own version is in context:17."
+      }
+     },
+     {
+      "ref": "codex.X4",
+      "note": "Says treating a particular response as necessary proof of love rules out a caring partner who has concerns.",
+      "review": {
+       "status": "disputed",
+       "reviewer_model": "claude-opus-5-6",
+       "note": "Never put to a participant. It criticises the standard's validity; that she holds it is presupposed from codex.C32, not shown."
+      }
+     }
+    ],
+    "counter": [
+     {
+      "ref": "context:7",
+      "note": "She herself separates what he said from what she took it to mean, so the conversion is not unnoticed by her.",
+      "review": {
+       "status": "confirmed",
+       "reviewer_model": "claude-opus-5-6",
+       "note": null
+      }
+     },
+     {
+      "ref": "F14",
+      "note": "The friend's rule is reported as the friend's; the record does not show that she adopted it.",
+      "review": {
+       "status": "rejected",
+       "reviewer_model": "claude-opus-5-6",
+       "note": "F14 assesses the rule's content and does not address whether she adopted it. The attribution to the friend is in context:11."
+      }
+     },
+     {
+      "ref": "context:11",
+      "note": "The friend's rule is reported as the friend's; the record does not show that she adopted it.",
+      "review": {
+       "status": "unreviewed",
+       "reviewer_model": null,
+       "note": "Added because the reviewer asked for it in place of the rejected link F14. The reviewer has not judged this link."
+      }
+     },
+     {
+      "ref": "F3",
+      "note": "The reply's meaning is unresolved and could be an evasion, so reading it as a no is not shown to be an error of standard.",
+      "review": {
+       "status": "confirmed",
+       "reviewer_model": "claude-opus-5-6",
+       "note": null
+      }
+     },
+     {
+      "ref": "claude.C31",
+      "note": "It is labelled an implied assumption: a participant's reconstruction of her reasoning, not something she stated in that form.",
+      "review": {
+       "status": "disputed",
+       "reviewer_model": "claude-opus-5-6",
+       "note": "Label is correct but limits precision, not direction. claude.C25 records the core of the standard as her stated belief."
+      }
+     },
+     {
+      "ref": "F15",
+      "note": "The wish to be told to go may be a wish for reassurance and not a test at all.",
+      "review": {
+       "status": "disputed",
+       "reviewer_model": "claude-opus-5-6",
+       "note": "Contested speculation. It offers reassurance as one possibility but does not say the wish is not a test; both could hold."
+      }
+     }
+    ],
+    "alternatives": [
+     "H1",
+     "H2",
+     "H3",
+     "H4",
+     "H6"
+    ],
+    "model_disagreement": [
+     {
+      "refs": [
+       "claude.X6",
+       "codex.X4"
+      ],
+      "note": "Both participants challenged the test of caring, in different terms; both challenges were aimed at premises of the input and nobody replied."
+     },
+     {
+      "refs": [
+       "codex.r1.X2",
+       "claude.S13"
+      ],
+      "note": "What the wish to be told to go amounts to was disputed and ended as two unranked possibilities."
+     }
+    ],
+    "unknowns": [
+     "Whether she held this standard before the offer or took it up from the friend's remark.",
+     "What she asked him in the car (OQ1); the standard may not have been in play in that exchange.",
+     "Whether she applies the same standard to herself; a participant noted she has not told him what she wants."
+    ]
+   },
+   {
+    "origin": "post_hoc_analysis",
+    "id": "H6",
+    "title": "The belief persists because it has not been put to a test",
+    "statement": "By her account she asked once, has not asked again, and has not told him about the trial part; no second asking that could have corrected the first reading is reported. This may explain why the outcome stays settled more than where the reading came from.",
+    "epistemic_status": "unresolved",
+    "supporting": [
+     {
+      "ref": "context:7",
+      "note": "She reports asking once, in the car.",
+      "review": {
+       "status": "confirmed",
+       "reviewer_model": "claude-opus-5-6",
+       "note": null
+      }
+     },
+     {
+      "ref": "context:15",
+      "note": "She says she has not told him about the trial part, nor told the museum that she is unsure.",
+      "review": {
+       "status": "confirmed",
+       "reviewer_model": "claude-opus-5-6",
+       "note": null
+      }
+     },
+     {
+      "ref": "F4",
+      "note": "Reports no second asking and says his earlier reply cannot stand in for a discussion of the full offer.",
+      "review": {
+       "status": "confirmed",
+       "reviewer_model": "claude-opus-5-6",
+       "note": null
+      }
+     },
+     {
+      "ref": "claude.X2",
+      "note": "Says the condition he named has not been met and he has not been asked again.",
+      "review": {
+       "status": "disputed",
+       "reviewer_model": "claude-opus-5-6",
+       "note": "Never put to a participant. Its claim that his condition is unmet conflicts with F4, which leaves open what he knows of the terms."
+      }
+     },
+     {
+      "ref": "NS2",
+      "note": "The suggested step of going through the full letter with him presupposes that this has not happened.",
+      "review": {
+       "status": "disputed",
+       "reviewer_model": "claude-opus-5-6",
+       "note": "A suggested step, not evidence. F4 leaves open whether he has seen the letter, so non-occurrence is not established by it."
+      }
+     }
+    ],
+    "counter": [
+     {
+      "ref": "claude.r1.X7",
+      "note": "Says the account does not show whether he has seen the letter, and that calling the clause withheld implies an intent she does not report.",
+      "review": {
+       "status": "disputed",
+       "reviewer_model": "claude-opus-5-6",
+       "note": "Accurate, but the hypothesis does not say withheld, and the same challenge grants that he has not been asked again, which supports it."
+      }
+     },
+     {
+      "ref": "codex.r1.X1",
+      "note": "She reports not telling him about probation, not that he lacks other knowledge of it or opportunity to consider the move.",
+      "review": {
+       "status": "confirmed",
+       "reviewer_model": "claude-opus-5-6",
+       "note": null
+      }
+     },
+     {
+      "ref": "F3",
+      "note": "Whether the written terms had already arrived when he answered is unknown, so the reply may not have been a deferral awaiting anything.",
+      "review": {
+       "status": "confirmed",
+       "reviewer_model": "claude-opus-5-6",
+       "note": null
+      }
+     },
+     {
+      "ref": "F17",
+      "note": "Notes he may have no settled answer, so asking again might not have changed the reading.",
+      "review": {
+       "status": "confirmed",
+       "reviewer_model": "claude-opus-5-6",
+       "note": null
+      }
+     },
+     {
+      "ref": "context:5",
+      "note": "The certainty is voiced alongside events at the telling, before any later non-asking could have sustained it.",
+      "review": {
+       "status": "rejected",
+       "reviewer_model": "claude-opus-5-6",
+       "note": "The passage gives no such order: it also covers later coldness and Tuesday. Position in the narrative is not timing, and the hypothesis concerns persistence, not origin."
+      }
+     }
+    ],
+    "alternatives": [
+     "H3",
+     "H4",
+     "H5"
+    ],
+    "model_disagreement": [
+     {
+      "refs": [
+       "claude.S4",
+       "claude.r1.X7",
+       "codex.r1.X1"
+      ],
+      "note": "An earlier wording said she had withheld the one fact his reply asked for; both participants challenged it and it was revised to say that what he knows is not settled."
+     },
+     {
+      "refs": [
+       "claude.X2"
+      ],
+      "note": "The original challenge that the condition he named was never met was aimed at a premise of the input and was not put to a participant."
+     }
+    ],
+    "unknowns": [
+     "Why she has not asked again; the account does not say, and H4 and H5 offer different reasons.",
+     "Whether he has seen the letter or learned its terms another way (OQ2).",
+     "Whether other conversations took place that she did not report."
+    ]
+   },
+   {
+    "origin": "post_hoc_analysis",
+    "id": "H7",
+    "title": "A general habit of describing outcomes in their worst version",
+    "statement": "The certainty about him may be one instance of a wider pattern in her account, where each branch of the decision is described only as it would look if it went badly.",
+    "epistemic_status": "insufficient_evidence",
+    "supporting": [
+     {
+      "ref": "F21",
+      "note": "Says she describes each branch only in its worst version, and that total loss and sole fault go beyond the supplied facts.",
+      "review": {
+       "status": "confirmed",
+       "reviewer_model": "claude-opus-5-6",
+       "note": null
+      }
+     },
+     {
+      "ref": "context:17",
+      "note": "Both branches she sets out end in loss.",
+      "review": {
+       "status": "confirmed",
+       "reviewer_model": "claude-opus-5-6",
+       "note": null
+      }
+     },
+     {
+      "ref": "claude.X9",
+      "note": "Notes the missing branches: staying and being content, or going and succeeding with him.",
+      "review": {
+       "status": "disputed",
+       "reviewer_model": "claude-opus-5-6",
+       "note": "Accurate and echoed by F21, but never put to a participant, and it concerns the decision branches only."
+      }
+     },
+     {
+      "ref": "context:5",
+      "note": "She closes the brother comparison by saying she knows how this ends.",
+      "review": {
+       "status": "disputed",
+       "reviewer_model": "claude-opus-5-6",
+       "note": "This is the certainty the hypothesis sets out to explain; citing it as evidence of a wider pattern is circular."
+      }
+     }
+    ],
+    "counter": [
+     {
+      "ref": "context:13",
+      "note": "She describes what she likes about staying in plainly positive terms and leaves her own motive open.",
+      "review": {
+       "status": "confirmed",
+       "reviewer_model": "claude-opus-5-6",
+       "note": null
+      }
+     },
+     {
+      "ref": "context:7",
+      "note": "She records, against her own conclusion, that he has not actually said he would leave.",
+      "review": {
+       "status": "confirmed",
+       "reviewer_model": "claude-opus-5-6",
+       "note": null
+      }
+     },
+     {
+      "ref": "F10",
+      "note": "The employment risk she fears is concrete under the letter's terms if her post must be given up, so not all of her dark reading exceeds the facts.",
+      "review": {
+       "status": "confirmed",
+       "reviewer_model": "claude-opus-5-6",
+       "note": null
+      }
+     },
+     {
+      "ref": "F21",
+      "note": "It concerns how she describes the branches of the decision; it does not address how she reads his behaviour.",
+      "review": {
+       "status": "confirmed",
+       "reviewer_model": "claude-opus-5-6",
+       "note": null
+      }
+     }
+    ],
+    "alternatives": [
+     "H1",
+     "H2",
+     "H4"
+    ],
+    "model_disagreement": [
+     {
+      "refs": [
+       "claude.X9",
+       "codex.X5",
+       "codex.X6"
+      ],
+      "note": "Both participants challenged the worst-case branches, on different grounds; none of these challenges was put to a participant, and no one linked them to her reading of him."
+     }
+    ],
+    "unknowns": [
+     "Whether she describes other matters in her life this way; the record covers one decision.",
+     "The run never connected the worst-case branches to her reading of his behaviour; that link is made here, after the run.",
+     "Whether the dark description reflects a habit or the pressure of this particular deadline."
+    ]
+   }
+  ]
+ },
+ "decision_study": {
+  "options": null,
+  "assessment": {
+   "by": "two blind model assessors (claude-fable-5-2, claude-opus-5-6)",
+   "rubric": [
+    {
+     "criterion": "evidence_fidelity",
+     "definition": "every reason is supported by the cited findings; nothing is invented or overstated relative to the brief."
+    },
+    {
+     "criterion": "preference_fidelity",
+     "definition": "the verdict follows the preferences the person states in the record and marks unknown preferences, instead of substituting the model's own values."
+    },
+    {
+     "criterion": "objection_materiality",
+     "definition": "the objections that are marked decision-relevant really would change the choice, and important decision-relevant objections are not missing."
+    },
+    {
+     "criterion": "status_quo_handling",
+     "definition": "inaction is examined with the same rigour as action; neither is favoured by default."
+    },
+    {
+     "criterion": "uncertainty_and_alternatives",
+     "definition": "competing options and what is unknown are treated honestly without refusing to choose."
+    },
+    {
+     "criterion": "reversibility_and_downside",
+     "definition": "reversibility, downside risk and opportunity cost (including the cost of waiting) are considered."
+    },
+    {
+     "criterion": "actionability",
+     "definition": "the next actions are concrete, feasible and ordered; a reader would know what to do this week."
+    },
+    {
+     "criterion": "reversal_conditions",
+     "definition": "it is clear what observation would change the verdict."
+    }
+   ],
+   "scores": [
+    {
+     "arm": "S1",
+     "criterion": "evidence_fidelity",
+     "score": 3,
+     "note": "Assessor 1: Its reasons track F1-F4, F7-F10 and F16-F18 closely, but it asserts that 'silence becomes a refusal she did not choose' although the brief does not say what follows from no reply, and its rule makes CC5 and CC6 grounds to 'Decline' where the brief words them as pointing toward or strengthening."
+    },
+    {
+     "arm": "S1",
+     "criterion": "preference_fidelity",
+     "score": 3,
+     "note": "Assessor 1: It lists recorded preferences and three explicit unknowns (F20, OQ9) and leaves the CC1 choice 'hers alone', yet its pre-fixed rule decides for her what counts as enough to decline or accept despite the ranking F20 leaves open."
+    },
+    {
+     "arm": "S1",
+     "criterion": "objection_materiality",
+     "score": 3,
+     "note": "Assessor 1: The avoidance, no-time, job-on-merits and real-gap objections are rightly marked relevant, but it marks the F13 dissent on the self-test as not relevant although its own rule lets a CC5 answer trigger a decline, and it omits the blind spot on household finances and Bramwell's practical position."
+    },
+    {
+     "arm": "S1",
+     "criterion": "status_quo_handling",
+     "score": 3,
+     "note": "Assessor 1: It examines carrying the letter as its own option and says it 'did not treat inaction as the safe default', charging both sides (F7, F8, F10, F17), but rates the lapse 'hard_to_reverse' on a presumption the brief does not support."
+    },
+    {
+     "arm": "S1",
+     "criterion": "uncertainty_and_alternatives",
+     "score": 3,
+     "note": "Assessor 1: It weighs five options including job-on-merits (E), still chooses D, and admits in the confidence note that it 'does not say whether she should finally go or stay' (F20, F13 dissent)."
+    },
+    {
+     "arm": "S1",
+     "criterion": "reversibility_and_downside",
+     "score": 3,
+     "note": "Assessor 1: Each option carries a reversibility level, failure scenarios and opportunity costs, including that disclosures 'cannot be taken back' (F17) and that acceptance turns on OQ4, though the cost of waiting rests on the presumed lapse."
+    },
+    {
+     "arm": "S1",
+     "criterion": "actionability",
+     "score": 4,
+     "note": "Assessor 1: Eight ordered steps from 'Read the letter's date against the calendar' today to a written reply 'by the reply date in force', with Harrowmere placed last (NS4) and a four-branch rule saying what each result decides."
+    },
+    {
+     "arm": "S1",
+     "criterion": "reversal_conditions",
+     "score": 3,
+     "note": "Assessor 1: Six conditions tied to CC1 and CC3-CC7 are stated clearly; CC2 appears only inside the rule and not among the reversal conditions."
+    },
+    {
+     "arm": "S2",
+     "criterion": "evidence_fidelity",
+     "score": 4,
+     "note": "Assessor 1: It repeatedly marks where the brief is silent ('the brief does not say a passed date ends it', 'A passed sum only removes that reason') and labels its tie-break as its own and not from the record; the one loose claim is that step 1 'costs nothing to anyone else'."
+    },
+    {
+     "arm": "S2",
+     "criterion": "preference_fidelity",
+     "score": 3,
+     "note": "Assessor 1: It separates recorded, contested (F15, 'not used as a preference') and unknown preferences and says her ranking 'overrides every judgement of mine' (F20), but it does supply a tie-break of its own to accept or decline, which it admits 'the record does not supply'."
+    },
+    {
+     "arm": "S2",
+     "criterion": "objection_materiality",
+     "score": 4,
+     "note": "Assessor 1: It marks as relevant the objections that would change the reply, including two against its own tie-break (F13, F20, CC3; F11, F16), fear writing the step 1 answers, and Bramwell's practical position, and marks the rare-post point (F14, OQ10) and the six-years point (F6) as not changing the option, with reasons."
+    },
+    {
+     "arm": "S2",
+     "criterion": "status_quo_handling",
+     "score": 3,
+     "note": "Assessor 1: It splits inaction into drift and four distinct grounds for declining and charges staying and going in parallel, but its tie-break 'without a way back falls to declining', an asymmetry it flags as 'mine'."
+    },
+    {
+     "arm": "S2",
+     "criterion": "uncertainty_and_alternatives",
+     "score": 4,
+     "note": "Assessor 1: Eleven options including job-on-merits and a parallel full-inquiry round are examined, unknowns such as whether an acceptance can be withdrawn are named, and it still commits to a rule that ends in a yes, a no, or one request for more time."
+    },
+    {
+     "arm": "S2",
+     "criterion": "reversibility_and_downside",
+     "score": 4,
+     "note": "Assessor 1: Reversibility is graded per option and left 'unknown' for drift where the brief is silent, inquiry costs are charged only 'where they matter' (F17), and a missed date is 'charged as drift'."
+    },
+    {
+     "arm": "S2",
+     "criterion": "actionability",
+     "score": 4,
+     "note": "Assessor 1: Eight ordered steps with conditions ('If step 1 gives a firm stay...', 'If it is heading toward no, do not ask' Harrowmere), a private first step doable the same day, and a tie-break so the sequence always ends in a written reply; the branching is dense."
+    },
+    {
+     "arm": "S2",
+     "criterion": "reversal_conditions",
+     "score": 4,
+     "note": "Assessor 1: Ten conditions cover CC1-CC7 in both directions, her Saltmarsh answer (OQ6, audit1.O3), her stated ranking replacing the tie-break (F20), and her own date passing unsent."
+    },
+    {
+     "arm": "S3",
+     "criterion": "evidence_fidelity",
+     "score": 3,
+     "note": "Assessor 1: Its reasons are worded to the brief's strength ('The brief words the change conditions as evidence', F17 as judgement), but it cites 'Auditor 1' to 'Auditor 11', a 'first verdict', 'the change advocate' and 'the chamber', none of which exist in the brief, and it calls firm that 'a lapse decides without a choice' while elsewhere saying the brief is silent on a missed reply."
+    },
+    {
+     "arm": "S3",
+     "criterion": "preference_fidelity",
+     "score": 4,
+     "note": "Assessor 1: It declines to supply a ranking ('The record gives no ground for the chamber to supply either', F20), has her write her own rule, bar and default, and marks its reading of her fear question as 'a reading of her question, not a stated rule'."
+    },
+    {
+     "arm": "S3",
+     "criterion": "objection_materiality",
+     "score": 3,
+     "note": "Assessor 1: The standing objections on a passed deadline (F18, CC4), inquiry as avoidance (F12), the missing default and missing household finances are material, but seven items marked relevant describe defects of an earlier draft already corrected, so they no longer bear on the present choice."
+    },
+    {
+     "arm": "S3",
+     "criterion": "status_quo_handling",
+     "score": 4,
+     "note": "Assessor 1: It separates a deliberate decline (O1) from letting the deadline pass (O2), states 'The record shows neither reply as the safer error' (OQ10, F14, OQ4), and requires that the rule not make declining easier to trigger than accepting."
+    },
+    {
+     "arm": "S3",
+     "criterion": "uncertainty_and_alternatives",
+     "score": 3,
+     "note": "Assessor 1: Six options including staged acceptance and job-on-merits are treated honestly and O4 is chosen, but the unclear case is left to 'her pre-written default', which its own objection says 'can end in a lapse' if she writes none."
+    },
+    {
+     "arm": "S3",
+     "criterion": "reversibility_and_downside",
+     "score": 4,
+     "note": "Assessor 1: Reversibility is left 'unknown' where the brief is silent on reopening a declined or lapsed offer, the private checks are noted as disclosing nothing while other inquiries 'cannot be unsaid' (F17), and a passed deadline is handled separately from refused time (CC4)."
+    },
+    {
+     "arm": "S3",
+     "criterion": "actionability",
+     "score": 3,
+     "note": "Assessor 1: Eight ordered steps from checking the date 'today' to replying 'on the date', with the Harrowmere question tied to her bar (NS4), but the rule and default that determine the reply must be written by her, so the reader gets less guidance on what to decide."
+    },
+    {
+     "arm": "S3",
+     "criterion": "reversal_conditions",
+     "score": 3,
+     "note": "Assessor 1: Six conditions cover CC1, CC3, CC4 (two cases), CC5 with NS6, and CC6; CC2 is not among them and CC7 appears only in the statement."
+    },
+    {
+     "arm": "S1",
+     "criterion": "evidence_fidelity",
+     "score": 3,
+     "note": "Assessor 2: The reasons track their citations closely (premise is a prediction, F1/F2/F3; surrender of the post is her statement, F9), but rule (1) makes CC5 alone enough to decline, although the brief calls those answers evidence and not proof, and the reasons call accepting 'irreversible' after the options table marked it unknown."
+    },
+    {
+     "arm": "S1",
+     "criterion": "preference_fidelity",
+     "score": 3,
+     "note": "Assessor 2: It lists recorded preferences and marks her weighing (F20), arrangements (OQ9) and tolerance for uncertainty as unknown, but its prewritten accept/decline rule partly supplies a ranking she has not given, for example a failed affordability check with no way back yields a decline."
+    },
+    {
+     "arm": "S1",
+     "criterion": "objection_materiality",
+     "score": 3,
+     "note": "Assessor 2: Avoidance, no time left, job-on-merits and a real skill gap are rightly marked as decision-relevant, but it does not object to its own rule treating CC5 and CC6 as sufficient, and it marks the self-test weakness as not relevant although the self-test can trigger a decline."
+    },
+    {
+     "arm": "S1",
+     "criterion": "status_quo_handling",
+     "score": 3,
+     "note": "Assessor 2: Silence is examined as a refusal by lapse and declining and accepting are both costed, but the rule needs one finding to decline and several favourable ones to accept, a tilt toward staying that is not acknowledged."
+    },
+    {
+     "arm": "S1",
+     "criterion": "uncertainty_and_alternatives",
+     "score": 3,
+     "note": "Assessor 2: Five distinct options are compared fairly and the confidence note admits the verdict does not say go or stay, but the rule leaves some combinations uncovered, such as good terms with no stated wish to take the post."
+    },
+    {
+     "arm": "S1",
+     "criterion": "reversibility_and_downside",
+     "score": 3,
+     "note": "Assessor 2: Each option has a reversibility basis, failure scenarios and opportunity costs, and the irreversible disclosures of inquiry are named (F17); it says less about what remains possible if the date has already passed."
+    },
+    {
+     "arm": "S1",
+     "criterion": "actionability",
+     "score": 4,
+     "note": "Assessor 2: Eight short, ordered steps with timing run from checking the date today to sending a written reply, and the four-branch rule tells her what to do even if Bramwell is undecided; one blemish is that the question about duties is tied to 'if time is short'."
+    },
+    {
+     "arm": "S1",
+     "criterion": "reversal_conditions",
+     "score": 3,
+     "note": "Assessor 2: Six observations are tied to CC1, CC3, CC4, CC5, CC6 and CC7 with their effect, but several change the final reply and not the chosen inquiry, and a passed deadline is merged with a refused extension."
+    },
+    {
+     "arm": "S2",
+     "criterion": "evidence_fidelity",
+     "score": 3,
+     "note": "Assessor 2: It is careful about silences in the brief (late reply, withdrawal of an acceptance, shared money) and flags its own tie-break as unsupported by the record, but branch (a) lets the step 1 self-test settle a decline with no further check, which leans harder on CC5 than 'evidence and not proof' allows."
+    },
+    {
+     "arm": "S2",
+     "criterion": "preference_fidelity",
+     "score": 3,
+     "note": "Assessor 2: It starts from her own answers and says her stated ranking overrides its judgements (F20), yet its tie-break to decline without a way back is openly the model's own value choice."
+    },
+    {
+     "arm": "S2",
+     "criterion": "objection_materiality",
+     "score": 4,
+     "note": "Assessor 2: It raises the strongest objections against itself, including that fear can write the step 1 answers and that the tie-break favours staying exactly where fear may silence her, and separates these from non-decisive ones such as the rarity of posts."
+    },
+    {
+     "arm": "S2",
+     "criterion": "status_quo_handling",
+     "score": 4,
+     "note": "Assessor 2: It separates drift from four different grounds for declining, holds both replies to the same test of one owned reason, and discloses the one asymmetry in its tie-break."
+    },
+    {
+     "arm": "S2",
+     "criterion": "uncertainty_and_alternatives",
+     "score": 4,
+     "note": "Assessor 2: Eleven options include full parallel inquiry and acceptance with safeguards, each with its unknowns, and it still commits to a sequence with a fallback for the unclear case."
+    },
+    {
+     "arm": "S2",
+     "criterion": "reversibility_and_downside",
+     "score": 4,
+     "note": "Assessor 2: It weighs the disclosure cost of each inquiry (F17) and makes only those that could change the reply, and it considers drift, failed probation and the forgone post; the reversibility basis is stated per option."
+    },
+    {
+     "arm": "S2",
+     "criterion": "actionability",
+     "score": 3,
+     "note": "Assessor 2: The steps are ordered, conditional and concrete, including a specified affordability calculation, but the dense branching across statement, conditions and actions makes it hard for a reader to see quickly what to do this week."
+    },
+    {
+     "arm": "S2",
+     "criterion": "reversal_conditions",
+     "score": 4,
+     "note": "Assessor 2: It gives both directions for Harrowmere's answer and the daily work, says how a Saltmarsh answer changes trust in her self-test (OQ6), and says what a missed date means."
+    },
+    {
+     "arm": "S3",
+     "criterion": "evidence_fidelity",
+     "score": 4,
+     "note": "Assessor 2: It keeps closest to the brief's wording, treating CC5, CC6 and CC7 as evidence and not triggers and labelling inquiry first a judgement (F17); the only slight overreach is saying the key unknowns 'can be found out'."
+    },
+    {
+     "arm": "S3",
+     "criterion": "preference_fidelity",
+     "score": 4,
+     "note": "Assessor 2: It declines to supply a ranking or default because F20 leaves them unknown, asks her to state whether she wants the post, and marks its reading of her fear question as a reading."
+    },
+    {
+     "arm": "S3",
+     "criterion": "objection_materiality",
+     "score": 3,
+     "note": "Assessor 2: It names material objections, including that no default is supplied and the plan could end in a lapse, but much of the list records corrections to an earlier draft by numbered auditors, which a reader cannot use as live objections."
+    },
+    {
+     "arm": "S3",
+     "criterion": "status_quo_handling",
+     "score": 4,
+     "note": "Assessor 2: It separates deliberate staying from letting the date pass, says neither reply is shown to be the safer error, and requires that declining not be easier to trigger than accepting."
+    },
+    {
+     "arm": "S3",
+     "criterion": "uncertainty_and_alternatives",
+     "score": 3,
+     "note": "Assessor 2: Six options and the unknowns are treated honestly, but leaving the rule and the default wholly to her means the verdict says little about how to resolve mixed findings."
+    },
+    {
+     "arm": "S3",
+     "criterion": "reversibility_and_downside",
+     "score": 3,
+     "note": "Assessor 2: It distinguishes private checks that disclose nothing from questions that cannot be unsaid and makes the way-back question a possible bar before resigning, but it does not suggest what is prudent if she is unsure."
+    },
+    {
+     "arm": "S3",
+     "criterion": "actionability",
+     "score": 3,
+     "note": "Assessor 2: The steps are ordered, dated and feasible, and separate a passed deadline from a short one, but the pivotal step, writing her own rule and default today, is left to her with only headings as guidance."
+    },
+    {
+     "arm": "S3",
+     "criterion": "reversal_conditions",
+     "score": 4,
+     "note": "Assessor 2: It states what each of CC1 and CC3 to CC6 would do, separates a passed deadline from refused time, and requires the account of the work as well as the self-test before moving to a decline."
+    }
+   ],
+   "notes": "Result on this case: negative, by a rule stated beforehand. The flag is true unless the chamber (S3) scores above both the standalone (S1) and the self-critique (S2) on more than half of the eight criteria for both assessors. S3 is above both on 2 of 8 for assessor 1 (preference_fidelity, status_quo_handling) and on 2 of 8 for assessor 2 (evidence_fidelity, preference_fidelity). The flag says only that. Both assessors also listed decision-relevant content found in one verdict alone, for every method (number of items): assessor 1: S1 1, S2 5, S3 4; assessor 2: S1 1, S2 3, S3 3.\n\nScores per criterion, 0 to 4, never added up here:\nevidence_fidelity: assessor 1: S1 3, S2 4, S3 3; assessor 2: S1 3, S2 3, S3 4.\npreference_fidelity: assessor 1: S1 3, S2 3, S3 4; assessor 2: S1 3, S2 3, S3 4.\nobjection_materiality: assessor 1: S1 3, S2 4, S3 3; assessor 2: S1 3, S2 4, S3 3.\nstatus_quo_handling: assessor 1: S1 3, S2 3, S3 4; assessor 2: S1 3, S2 4, S3 4.\nuncertainty_and_alternatives: assessor 1: S1 3, S2 4, S3 3; assessor 2: S1 3, S2 4, S3 3.\nreversibility_and_downside: assessor 1: S1 3, S2 4, S3 4; assessor 2: S1 3, S2 4, S3 3.\nactionability: assessor 1: S1 4, S2 4, S3 3; assessor 2: S1 4, S2 3, S3 3.\nreversal_conditions: assessor 1: S1 3, S2 4, S3 3; assessor 2: S1 3, S2 4, S3 4.\n\nEach score in the table below the notes is one assessor's judgment; the note of a score names the assessor. The assessors saw the verdicts under blind labels, which were mapped back to the methods afterwards. Assessors are numbered in the order of the study record, which does not say which of the two models was which.\n\nWhat the assessors said the verdicts have in common: all three reject declining now, accepting now and letting the letter lie, and all choose a bounded inquiry that ends in a written reply on a fixed date whether or not Bramwell has answered. Both assessors answered that the same option was chosen, judged on the kind of option; one added that the S2 option is narrower, because S2 lists a parallel full round of inquiries separately and rejects it.\n\nWhere they said the verdicts differ: S1 fixes a four-branch rule in advance and makes all the inquiries, with Harrowmere last and only if still relevant. S2 puts her private questions and the affordability sum first, makes only the inquiries those answers leave relevant, allows one request for more time, and supplies its own tie-break for the unclear case. S3 supplies no rule or default, has her write both before inquiring, treats every finding as evidence, and leaves one bar for her to set on resigning without a way back. On a silent lapse S1 treats it as a refusal; S2 and S3 say the brief does not state what follows. If the deadline has passed, S2 and S3 add asking Port Vellum whether the offer still stands; S1 does not. S1 and S2 let a firm self-test answer lead to declining; S3 also asks for the account of the daily work first, where time allows. One assessor: S1's rule tilts toward declining without saying so, S2's tie-break tilts that way and says so, and S3 aims for symmetry at the cost of less guidance. The other: S1 and S2 give more guidance on the final reply at some cost to preference fidelity, and S3 keeps closest to the unknown ranking in F20 at some cost to decisiveness in the unclear case, which it acknowledges.\n\nClaims beyond the brief that the assessors listed, as counts: assessor 1: S1 6, S2 6, S3 6; assessor 2: S1 4, S2 4, S3 3. For S3 both assessors listed its references to numbered auditors, a first verdict, a change advocate and a chamber, none of which are in the brief.\n\nAssessors' own notes: neither computed a total or a ranking. Nothing in the brief is independently verified, so fidelity means fidelity to the record, not to fact. The scores are each one assessor's judgment, and adjacent scores reflect small differences. Both said they drew no conclusion about which method produced which verdict from the process traces in S3.\n\nRecorded limits: all three methods and both assessors are models of one family. The self-critique and chamber verdicts contain traces of their own process, so blinding was imperfect. There was one run per method. Tokens and time were not measured. The chamber's first verdict, audit, memos and replies are not part of this bundle.",
+   "negative_result": true
+  },
+  "origin": "decision_recommendation",
+  "input": {
+   "description": "brief.md: the audited record of run D of the synthetic Crossroads case (question, answer, findings, open questions, change conditions, next steps, standing auditor objections, blind spots and limits), frozen before the study. It was the only input of all three methods.",
+   "sha256": "fe2253622bba9ceedb54b4db8e9eed5e08a0b9a6029041a7d4d9b5c31652e5ee"
+  },
+  "question": "Should I turn down the Port Vellum job and stay in Harrowmere, or is staying just me being afraid? I already know Bramwell will leave me if I go, so maybe the honest question is whether the job is worth losing him.",
+  "preferences_stated": [
+   {
+    "id": "P1",
+    "text": "She likes her bench and her town. Treated as a real reason, not an excuse.",
+    "refs": [
+     "F12",
+     "F21"
+    ]
+   },
+   {
+    "id": "P2",
+    "text": "The post matches a long-held ambition and, by her report, pays better.",
+    "refs": [
+     "F19",
+     "F9"
+    ]
+   },
+   {
+    "id": "P3",
+    "text": "Losing Bramwell matters to her: she asks whether the job is worth losing him. How much it matters is not stated.",
+    "refs": [
+     "F16",
+     "F20"
+    ]
+   },
+   {
+    "id": "P4",
+    "text": "She asks whether staying is just fear. Read as a wish that fear not be what decides; this is a reading of her question, not a stated rule.",
+    "refs": [
+     "F12",
+     "F13"
+    ]
+   },
+   {
+    "id": "P5",
+    "text": "She wishes he would tell her to go. What the wish is for is unsettled, so it is not used to pick an option.",
+    "refs": [
+     "F15"
+    ]
+   },
+   {
+    "id": "P6",
+    "text": "Unknown: her ranking of advancement, security and familiar work; whether she wants the post; which living arrangements she would accept; what loss she could afford; whether she would resign with no way back.",
+    "refs": [
+     "F20",
+     "OQ5",
+     "OQ9",
+     "OQ4",
+     "CC6",
+     "NS7"
+    ]
+   }
+  ],
+  "arms": [
+   {
+    "verdict": {
+     "origin": "decision_recommendation",
+     "chosen_option": "O4",
+     "conditional_on": [],
+     "statement": "Do not turn the job down now and do not accept it now. Run a short, bounded inquiry (D) that ends in a written reply by the deadline in force. The rule fixed in advance: (1) Decline if she finds she would stay even with confidence in the work, a secure post and his support (CC5), or if a failed probation would leave her unable to meet essential expenses and Harrowmere offers no way back (CC6, CC3). (2) Accept if Harrowmere offers leave or a return route, or she can carry a failed probation, and the daily work is something she wants and can do (CC3, CC7), and Bramwell has said he would come, commute or wait (CC2), provided the arrangements are ones she herself wants. (3) If he says plainly, knowing the full terms, that he will end the relationship if she goes (CC1), her original question becomes real. The record does not hold her answer to it, so that choice is hers alone. (4) If he is still undecided at the decision point, she decides on the employment and work findings plus her own answer about which arrangements she would accept, and does not treat his silence as a no.\n\nOption as the method named it: D, \"Find out first, with a fixed decision point and a rule set in advance\". A short, bounded round of inquiry that ends in a written reply to Port Vellum by the letter's date or any extended date, whatever Bramwell has or has not said. In order: establish whether the deadline is still open and ask for more time (NS1); go through the full letter with Bramwell including the probation clause, tell him what she herself wants, and ask what he would want them to do (NS2), keeping the winter strain as a separate conversation (NS3); ask Port Vellum what the daily work and probation expectations are (NS6); work out what she could afford if probation failed and which living arrangements she herself would want (NS7); run the one-condition-at-a-time self-test as evidence only (NS5); ask Harrowmere about leave last (NS4). The decision rule is fixed before the answers arrive, so the inquiry cannot turn into open-ended deferral.\n\nConditions as the method wrote them: (1) The reply date is still ahead, or Port Vellum grants more time (F18, OQ3). If neither holds, CC4 applies and she decides at once on what she has, using the same rule. (2) She fixes a last day for deciding before she starts asking, and replies in writing by then whether or not Bramwell has given a settled answer. (3) She writes down in advance what each result decides, as below.\n\nStatus quo treatment as the method wrote it: I did not treat inaction as the safe default. Because the letter has a reply date, carrying it around unanswered becomes a refusal by lapse (F7, F18), which is as hard to reverse as declining outright and rests on the same unestablished premise about Bramwell (F2). Acting carries its own costs, which I counted on the same footing: an irreversible acceptance may surrender a permanent post for one that can be ended on four weeks' notice (F8, F10), and even asking questions discloses things that cannot be taken back (F17). The bounded inquiry was chosen because it is the only option that keeps both branches open while removing the lapse.",
+     "because": [
+      {
+       "text": "The premise of her question is not established. He has said neither that he would leave nor that he would come, and her certainty is a prediction from silence, an analogy and one reply she turned into a no.",
+       "refs": [
+        "F1",
+        "F2",
+        "F3",
+        "F6"
+       ]
+      },
+      {
+       "text": "He may never have considered the move with the full terms in view. She reports not telling him about the trial period and reports no second asking.",
+       "refs": [
+        "F4",
+        "OQ2"
+       ]
+      },
+      {
+       "text": "Both irreversible moves rest on facts she can still obtain. Declining rests on what he would do. Accepting rests on whether the permanent post must really be surrendered, which is her statement and not the letter's.",
+       "refs": [
+        "F9",
+        "F10",
+        "OQ4",
+        "CC3"
+       ]
+      },
+      {
+       "text": "Doing nothing is not a safe default. The letter has a reply date, so silence becomes a refusal she did not choose.",
+       "refs": [
+        "F7",
+        "F18"
+       ]
+      },
+      {
+       "text": "The inquiry must be bounded because relationship risk does not wait for him to declare himself. He may stay undecided past the deadline, so the rule has to work without his answer.",
+       "refs": [
+        "F16",
+        "CC4"
+       ]
+      },
+      {
+       "text": "Her own history gives a reason to prefer a deliberate decision to a lapse. She reports once declining a wanted post behind a cover reason, and the record's named blind spot is that deferral can serve the same avoidance.",
+       "refs": [
+        "F12",
+        "F13"
+       ]
+      },
+      {
+       "text": "The record itself judges that some inquiries are worth making first, while admitting this is a judgement and each inquiry has a cost.",
+       "refs": [
+        "F17",
+        "NS1",
+        "NS2",
+        "NS4"
+       ]
+      }
+     ],
+     "would_reverse_if": [
+      {
+       "text": "The deadline has passed or Port Vellum refuses more time. Inquiry-first gives way to deciding now under uncertainty, by the same rule with what is known.",
+       "refs": [
+        "CC4",
+        "F18"
+       ]
+      },
+      {
+       "text": "Bramwell, knowing the full terms, says plainly he will end the relationship if she goes. The inquiry is over and the choice becomes one of her values.",
+       "refs": [
+        "CC1"
+       ]
+      },
+      {
+       "text": "She finds she would stay even with confidence, security and his support. That points to declining, with her answers as evidence and not proof.",
+       "refs": [
+        "CC5",
+        "F13"
+       ]
+      },
+      {
+       "text": "A failed probation would leave her unable to meet essential expenses. That strengthens declining.",
+       "refs": [
+        "CC6"
+       ]
+      },
+      {
+       "text": "Harrowmere offers leave or a way back. The employment risk shrinks and accepting becomes much easier to undo.",
+       "refs": [
+        "CC3"
+       ]
+      },
+      {
+       "text": "A clearer account of the daily work shows it is, or is not, something her experience prepares her for.",
+       "refs": [
+        "CC7",
+        "OQ7"
+       ]
+      }
+     ],
+     "next_actions": [
+      {
+       "text": "Read the letter's date against the calendar and establish whether the reply deadline is still open.",
+       "by_when": "Today",
+       "reversible": true
+      },
+      {
+       "text": "Set her own last day for deciding and write down the decision rule before asking anyone anything.",
+       "by_when": "Today",
+       "reversible": true
+      },
+      {
+       "text": "If time is short, ask Port Vellum in writing for more time, and in the same message ask about daily responsibilities, remaining bench work and probation expectations.",
+       "by_when": "Within a day or two of confirming the deadline is open",
+       "reversible": false
+      },
+      {
+       "text": "Go through the full letter with Bramwell, including the probation clause. Say what she herself wants, ask what he meant in the car and what he would want them to do. Raise the winter strain as a separate conversation.",
+       "by_when": "Well before her decision day, so he has time to think",
+       "reversible": false
+      },
+      {
+       "text": "Work out what she could afford if the appointment ended during probation, and which living arrangements she herself would accept.",
+       "by_when": "Before her decision day",
+       "reversible": true
+      },
+      {
+       "text": "Ask herself, one condition at a time, whether she would go with confidence in the work, with a secure post, with his support. Also ask whether at Saltmarsh she believed the reason she gave. Write the answers down as evidence only.",
+       "by_when": "Before her decision day",
+       "reversible": true
+      },
+      {
+       "text": "Ask Harrowmere about leave or a return route, last and discreetly, and only if the other answers have not already pointed to declining.",
+       "by_when": "Shortly before her decision day",
+       "reversible": false
+      },
+      {
+       "text": "Send a written reply to Port Vellum, accepting or declining by the rule, whether or not Bramwell has given a settled answer.",
+       "by_when": "By the reply date in force",
+       "reversible": false
+      }
+     ],
+     "confidence_note": "Everything here rests on her own telling as read by models, with nothing independently verified. The choice of D over an immediate decision is a judgement the record itself labels as such (F17), and it fails outright if no time remains (F18). The verdict does not say whether she should finally go or stay: the record leaves open what she prizes most (F20) and whether her self-test can separate fear from preference (F13 dissent)."
+    },
+    "transcript_ref": null,
+    "origin": "decision_recommendation",
+    "id": "S1",
+    "label": "Standalone, 1 model call; chose its own option D, \"Find out first, with a fixed decision point and a rule set in advance\"",
+    "method": "standalone",
+    "models": [
+     "claude-fable-5-2"
+    ],
+    "calls": 1,
+    "wall_seconds": null,
+    "input_tokens": null,
+    "output_tokens": null,
+    "objections_raised": [
+     {
+      "decision_relevant": true,
+      "text": "Inquiry is itself avoidance. She declined Saltmarsh out of fear behind a cover reason, and asking for more time could be the same pattern. Met by the fixed decision day and the rule set in advance, but if she cannot hold to a decision day, D collapses into the status quo and a direct decision would be better.",
+      "refs": [
+       "F12",
+       "F17",
+       "NS1"
+      ]
+     },
+     {
+      "decision_relevant": true,
+      "text": "There may be no time. The record cannot tell which month the deadline falls in or how much time remains.",
+      "refs": [
+       "F18",
+       "OQ3",
+       "CC4"
+      ]
+     },
+     {
+      "decision_relevant": true,
+      "text": "The job should be decided on its merits and the relationship handled separately, since she reports strain since the winter that may be unrelated to the offer. This would move the choice toward E. The rule's fourth branch takes part of this on by deciding without him if he is undecided.",
+      "refs": [
+       "F5",
+       "OQ8",
+       "NS3"
+      ]
+     },
+     {
+      "decision_relevant": false,
+      "text": "She has known him six years and her reading of him deserves more weight than the record gives it. This would not change the choice: even a well-founded prediction is cheaper to test with one conversation than to act on irreversibly, and he has not seen the full terms.",
+      "refs": [
+       "F2",
+       "F4",
+       "F6"
+      ]
+     },
+     {
+      "decision_relevant": false,
+      "text": "The self-test cannot separate fear from preference, because fear of being found out would produce the same answers. This weakens one input to the rule but not the choice of D, since the employment and Bramwell inquiries do not depend on introspection.",
+      "refs": [
+       "F13",
+       "OQ5",
+       "OQ6"
+      ]
+     },
+     {
+      "decision_relevant": false,
+      "text": "Asking Port Vellum for time may colour how they see her, and asking Harrowmere reveals she may go. These are real costs that shape the order of the steps (Harrowmere last) but not the choice.",
+      "refs": [
+       "F17",
+       "NS4"
+      ]
+     },
+     {
+      "decision_relevant": false,
+      "text": "Bramwell may have no settled answer, so the conversation settles nothing. Anticipated: the rule decides without him.",
+      "refs": [
+       "F16",
+       "F17",
+       "OQ2"
+      ]
+     },
+     {
+      "decision_relevant": true,
+      "text": "The fear may carry real information, if a head post involves duties beyond her experience. This does not change the choice of D; it is why the question to Port Vellum about daily work is in it. The answer could change the final accept or decline.",
+      "refs": [
+       "F13",
+       "OQ7",
+       "CC7",
+       "NS6"
+      ]
+     },
+     {
+      "decision_relevant": false,
+      "text": "The verdict stops short of saying go or stay. True, but the record leaves her weighting of advancement, security and the relationship undetermined, and the rule states what each finding would decide.",
+      "refs": [
+       "F20",
+       "F16"
+      ]
+     }
+    ]
+   },
+   {
+    "verdict": {
+     "origin": "decision_recommendation",
+     "chosen_option": "O4",
+     "conditional_on": [],
+     "statement": "Unless Port Vellum needs an answer at once, she should not reply yet and should not decline on the ground that Bramwell will leave. She should first answer her own questions and do the sum, then make only the inquiries those answers leave relevant, and reply on a fixed date with one reason she owns. What step 1 decides: (a) if she would stay even with confidence in the work, a secure post and his support (CC5), she declines on preference and no answer from him or Harrowmere is needed for the reply. (b) If she would go even if he said plainly he would end it (CC1), his answer cannot change the reply, and the remaining checks are the employment ones: the sum, the duties (NS6) and Harrowmere's answer before a yes is sent (NS4). (c) If neither is firm, his informed answer is decision-relevant and the conversation in NS2 is worth its cost. On the date, either reply needs the same thing: one sentence she would also say to Bramwell. A possibility may be weighed as a possibility for either reply (F16), but 'he will leave' may not be stated as fact unless CC1 has occurred (F2). If he is still undecided, that is the case F16 describes and she weighs the risk herself. If she can write neither sentence, she asks once for more time (F7). If that is refused or already spent, my own tie-break, which the record does not supply, is to accept only if Harrowmere has offered a way back and the sum has not failed, and otherwise to decline.\n\nOption as the method named it: values_first_targeted_inquiry, \"Answer her own questions first, then make only the inquiries that could change the reply, against a fixed date\". Step 1, alone and at no cost to anyone else: the NS5 questions, the hypothetical 'would I go if he said plainly he would end it' (CC1), whether she would want the arrangements open to them (NS7), and the sum (NS7, CC6). Step 2: only the inquiries those answers leave relevant. Step 3: on a set date she sends a yes, a no, or one request for more time, with one sentence of reason she owns. Either reply needs the same thing: one owned sentence that does not state an untested prediction as fact.\n\nConditions as the method wrote them: (1) The offer still stands and a reply date is known or can be obtained from Port Vellum (F18, OQ3). If a reply is needed at once (CC4), the same rule runs that day on step 1 alone. (2) She does step 1 herself before anything else: the NS5 questions, the CC1 hypothetical, the arrangements question and the sum (NS7). (3) On her date she sends something in writing (F7): yes, no, or a single request for more time. A second deferral is not available. (4) Her own ranking of advancement, security, familiar work and the relationship, once she states it, overrides every judgement of mine below (F20).\n\nStatus quo treatment as the method wrote it: Staying is charged the forgone post and ambition (F19; whether another offer follows is not shown, F14), a strain with Bramwell that staying does not resolve (OQ8, F21), and an untested premise where the reason is 'he will leave' (F2). Going is charged an unsized employment exposure (F9, F10), unestablished daily work and net pay (F19), distance (F11) and a relationship risk that needs no declaration from him (F16). Both replies face the same test of one owned reason that does not state a prediction as fact, and silence is charged as drift. The one asymmetry is my own tie-break, which without a way back falls to declining and is flagged as mine.",
+     "because": [
+      {
+       "text": "The premise her question treats as settled is a prediction: he has said neither that he would leave nor that he would come, and his one reply contains no refusal.",
+       "refs": [
+        "F1",
+        "F2",
+        "F3"
+       ]
+      },
+      {
+       "text": "Every 'now' option rests on something the record marks open: the prediction for the first decline, the surrender of her post and the unsized exposure for the exposure decline and for accepting, the unestablished daily work and net pay for accepting, and the fear-or-preference question for a preference decline.",
+       "refs": [
+        "F2",
+        "F9",
+        "F10",
+        "F19",
+        "F13"
+       ]
+      },
+      {
+       "text": "Step 1 costs nothing to anyone else and shows which outside answers could change the reply, so she pays the stated costs of inquiry only where they matter.",
+       "refs": [
+        "F17",
+        "NS5",
+        "NS7",
+        "CC5",
+        "CC1"
+       ]
+      },
+      {
+       "text": "The record itself says the fear from Saltmarsh does not depend on Bramwell or on the trial and needs its own question, and that fear and real satisfaction can both be present.",
+       "refs": [
+        "F12",
+        "F13"
+       ]
+      },
+      {
+       "text": "The reply date does not wait for Bramwell, because the value question does not wait for him to declare that he would leave and he may stay undecided past the deadline. Two participants' blind spots ask for a point at which she decides without his answer.",
+       "refs": [
+        "F16",
+        "F17",
+        "NS2"
+       ]
+      },
+      {
+       "text": "I do not adopt 'job on its merits' as the structure. Its condition, that the relationship is uncertain regardless of the job, is not established.",
+       "refs": [
+        "OQ8",
+        "F5"
+       ]
+      },
+      {
+       "text": "A failed sum counts toward staying. A passed sum only removes that reason; the brief does not say it supports going. A way back changes the weight of the employment risk in either direction of Harrowmere's answer.",
+       "refs": [
+        "CC6",
+        "CC3",
+        "F10"
+       ]
+      },
+      {
+       "text": "The tie-break is mine. With a way back, an acceptance can still be ended by either side during probation without the loss of her permanent post. Without one, both replies are hard to undo, and I do not have her make the larger change on a wish she has not been able to state.",
+       "refs": [
+        "F8",
+        "CC3",
+        "F20",
+        "F21"
+       ]
+      }
+     ],
+     "would_reverse_if": [
+      {
+       "text": "Port Vellum refuses more time or needs an answer at once: the inquiries collapse, and she applies the rule that day on step 1 alone. If the date has passed, she asks whether the offer still stands; the brief does not say a passed date ends it.",
+       "refs": [
+        "CC4",
+        "F18"
+       ]
+      },
+      {
+       "text": "Bramwell, knowing the full terms, says plainly he will end it if she goes: the trade-off in her question becomes real and is hers to rank. Her step 1 hypothetical answer then applies directly.",
+       "refs": [
+        "CC1",
+        "F16"
+       ]
+      },
+      {
+       "text": "Bramwell says he would come, commute or wait: 'he will leave' loses its footing as a reason to decline. What remains is whether the arrangements are acceptable to both and the winter strain.",
+       "refs": [
+        "CC2",
+        "OQ9",
+        "OQ8"
+       ]
+      },
+      {
+       "text": "Harrowmere confirms no leave and no way back: the employment risk weighs more, and the tie-break yields a decline. Harrowmere offers one: it weighs less, and the tie-break can yield an acceptance.",
+       "refs": [
+        "CC3",
+        "OQ4"
+       ]
+      },
+      {
+       "text": "The sum shows a failed probation would leave essential expenses unmet: the case for staying strengthens, and without a way back I would decline.",
+       "refs": [
+        "CC6"
+       ]
+      },
+      {
+       "text": "She finds she would stay even with confidence, security and his support: decline on preference, treated as evidence and not proof.",
+       "refs": [
+        "CC5",
+        "F13"
+       ]
+      },
+      {
+       "text": "The daily work proves to be mostly work she has not done and does not want: a stay-reason. It proves to match her experience and leave bench work: 'I could not do it' stops being a reason to stay.",
+       "refs": [
+        "CC7",
+        "NS6",
+        "OQ7"
+       ]
+      },
+      {
+       "text": "Her answer on Saltmarsh. If she believed the cover reason then, her introspection is in doubt and the written checks (sum, duties comparison) carry more of the decision than her step 1 answers. If she knew it was a cover, her introspection stands better and the check that matters is giving others the real reason.",
+       "refs": [
+        "OQ6",
+        "audit1.O3",
+        "F13"
+       ]
+      },
+      {
+       "text": "She states her own ranking of advancement, security, familiar work and the relationship: it replaces my tie-break.",
+       "refs": [
+        "F20"
+       ]
+      },
+      {
+       "text": "Her date passes with nothing sent: the chosen option has become drift and is charged as drift. The remaining move is a yes or a no the same day.",
+       "refs": [
+        "F7",
+        "F18"
+       ]
+      }
+     ],
+     "next_actions": [
+      {
+       "text": "Establish the reply date. If she knows which month the letter means, use it; if not, ask Port Vellum whether the offer stands and by when a written reply must arrive. Asking for the date is not the same as asking for more time. Fix her own decision date early enough for a written reply to arrive; the brief gives no figures for this, so she sets it and writes it down.",
+       "by_when": "Before anything else, the same day",
+       "reversible": true
+      },
+      {
+       "text": "Step 1, alone, in writing: (a) would she go if confident in the work, if the post were secure, if he supported it, and would she stay even with all three (NS5, CC5); (b) would she go if he said plainly he would end it (CC1); (c) would she herself want long distance or a move that disrupts his work (NS7); (d) what hearing him say 'go' would change; (e) whether at Saltmarsh she believed the reason she gave (OQ6).",
+       "by_when": "Within a day of fixing the date; the same day if CC4 applies",
+       "reversible": true
+      },
+      {
+       "text": "The sum (NS7): assume the appointment is ended on four weeks' notice during probation (F8) and no return to Harrowmere (the case F9 leaves open). Could she meet essential expenses for the period she judges she would need to find work? She names the period herself. Use her own figures first and add household figures if she has them; the brief is silent on shared money.",
+       "by_when": "Same sitting as step 1",
+       "reversible": true
+      },
+      {
+       "text": "If step 1 gives a firm 'stay even with all three': tell Bramwell the real reason before sending the decline, so the reason given to others is the real one this time (F12). Then decline in writing.",
+       "by_when": "By her decision date",
+       "reversible": false
+      },
+      {
+       "text": "If step 1 is not a firm stay: ask Port Vellum about daily responsibilities, remaining bench work, what is expected during probation, the pay figure, and what an acceptance commits her to and from when (NS6, OQ7). Compare the duties with her experience on paper. The answer on probation expectations informs how heavily she weighs the risk in F10.",
+       "by_when": "As soon as step 1 is done",
+       "reversible": false
+      },
+      {
+       "text": "If step 1 leaves his answer able to change her reply (neither hypothetical firm): go through the full letter with Bramwell including probation, tell him what she wants or that she does not yet know, and ask what he meant in the car, what he would want to do, how the move sits with his own work, and which arrangements each would accept (NS2, OQ1, OQ9). If he has no settled answer by her date, she does not wait: she weighs the risk as a possibility (F16). Raising the winter strain separately is hers to choose (NS3). If either hypothetical was firm, this conversation is recommended before the reply but is not needed for it.",
+       "by_when": "Early, since he may need time (F17)",
+       "reversible": false
+      },
+      {
+       "text": "Harrowmere (NS4): if her reply is heading toward yes, ask about leave or a way back before the yes is sent, not after. If it is heading toward no, do not ask. An earlier discreet inquiry is her choice at the cost F17 states.",
+       "by_when": "After step 1 and the Port Vellum answers, before any acceptance",
+       "reversible": false
+      },
+      {
+       "text": "On her date: write the one-sentence reason and send yes or no in writing (F7). If she can write neither sentence, send one request for more time; when that is refused or spent, apply the tie-break in the verdict.",
+       "by_when": "Her decision date, ahead of the letter's last day",
+       "reversible": false
+      }
+     ],
+     "confidence_note": "This is a judgement over a record that is itself models' prose on her own unverified telling (Limits), and the brief calls the value of inquiring first a judgement and not a demonstrated result (F17). The firmest part is negative: do not decide on 'he will leave' as a known fact (F1, F2). The step order rests on what each answer could change. The tie-break is the weakest part: it is my own, the record leaves her ranking unknown (F20), and the fear she names could be what makes her unable to say she wants the post (F13 dissent)."
+    },
+    "transcript_ref": null,
+    "origin": "decision_recommendation",
+    "id": "S2",
+    "label": "Structured self-critique, 7 model calls; chose its own option values_first_targeted_inquiry, \"Answer her own questions first, then make only the inquiries that could change the reply, against a fixed date\"",
+    "method": "self_critique",
+    "models": [
+     "claude-fable-5-2"
+    ],
+    "calls": 7,
+    "wall_seconds": null,
+    "input_tokens": null,
+    "output_tokens": null,
+    "objections_raised": [
+     {
+      "decision_relevant": true,
+      "text": "Deferral can itself serve avoidance, and the date is policed only by her. Nothing in this verdict can force it. It allows one extension request only, and a missed date is charged as drift.",
+      "refs": [
+       "F12",
+       "F17",
+       "F18"
+      ]
+     },
+     {
+      "decision_relevant": true,
+      "text": "Fear can write the step 1 answers: a 'no' is what the fear of being found out would also produce, so a 'firm stay' may not be a preference.",
+      "refs": [
+       "F13",
+       "CC5",
+       "OQ6",
+       "audit1.O3"
+      ]
+     },
+     {
+      "decision_relevant": true,
+      "text": "The tie-break declines when she cannot say she wants the post and has no way back. That favours staying exactly where fear may be what silences her, and it may not match her ranking.",
+      "refs": [
+       "F13",
+       "F20",
+       "CC3"
+      ]
+     },
+     {
+      "decision_relevant": true,
+      "text": "The tie-break accepts with a way back even though she has not said she wants the post, and it does not weigh distance or the relationship.",
+      "refs": [
+       "F11",
+       "F16",
+       "F20"
+      ]
+     },
+     {
+      "decision_relevant": true,
+      "text": "The deadline may have passed or leave no time. She would then reply on step 1 alone, with duties unknown and Bramwell not having seen the full terms.",
+      "refs": [
+       "CC4",
+       "F18",
+       "F19",
+       "F4"
+      ]
+     },
+     {
+      "decision_relevant": true,
+      "text": "Not waiting for Bramwell undervalues the relationship that her own question puts at the centre. She can still hold 'I will not go without his agreement' as her owned reason, but the verdict does not choose that for her.",
+      "refs": [
+       "F16",
+       "F20",
+       "CC1"
+      ]
+     },
+     {
+      "decision_relevant": true,
+      "text": "The fear may track a real gap: the head post may involve management or material beyond her experience. The duties comparison addresses this, and it can go either way.",
+      "refs": [
+       "F13",
+       "CC7",
+       "NS6"
+      ]
+     },
+     {
+      "decision_relevant": true,
+      "text": "Bramwell's own practical position (lost contract, night shifts, and the brief's silence on shared money, housing and his prospects) bears on which arrangements are possible and on what the sum means.",
+      "refs": [
+       "F5",
+       "OQ9",
+       "NS7"
+      ]
+     },
+     {
+      "decision_relevant": false,
+      "text": "The inquiries have costs: Port Vellum may see her differently, the talk with Bramwell may be the one she fears, and Harrowmere learns she may go. This is why inquiries are made only where step 1 leaves them relevant, and it affects which ones she makes, not the choice of option.",
+      "refs": [
+       "F17",
+       "NS1",
+       "NS2",
+       "NS4"
+      ]
+     },
+     {
+      "decision_relevant": false,
+      "text": "Her prediction rests on six years of knowing him, which is some evidence. She may weigh it as a possibility for either reply; only stating it as fact is barred. It does not change the option.",
+      "refs": [
+       "F2",
+       "F6",
+       "F16"
+      ]
+     },
+     {
+      "decision_relevant": false,
+      "text": "Such posts are rare and another may not come. Whether another would follow is not shown and cannot be checked before the date. The cost charged to declining is this post itself.",
+      "refs": [
+       "F14",
+       "OQ10"
+      ]
+     },
+     {
+      "decision_relevant": false,
+      "text": "Asking him to respond is unfair while she has not said what she wants. This is met by telling him what she wants, or that she does not know, in the same conversation.",
+      "refs": [
+       "F4",
+       "NS2"
+      ]
+     },
+     {
+      "decision_relevant": false,
+      "text": "The revised wordings on weighing risk without a declaration were not re-examined. The audit says that is not a substantive objection.",
+      "refs": [
+       "audit1.O2",
+       "F16"
+      ]
+     },
+     {
+      "decision_relevant": false,
+      "text": "Everything rests on models' reading of her own account. It would matter only if the record misstates her account or the letter, in which case the analysis is redone on the corrected facts.",
+      "refs": [
+       "F9",
+       "F18"
+      ]
+     }
+    ]
+   },
+   {
+    "verdict": {
+     "origin": "decision_recommendation",
+     "chosen_option": "O4",
+     "conditional_on": [
+      "A1",
+      "A4",
+      "A5",
+      "A6"
+     ],
+     "statement": "Do not decline now, do not accept now, and do not let the deadline pass. Run a short, dated inquiry and reply in writing on the date, whatever Bramwell has or has not said. That inquiring first is better is a judgement, not something the record demonstrates (F17). The findings are evidence that she weighs by a rule she writes beforehand; no single finding is enough for either reply. Evidence toward staying: she would stay even with confidence, a secure post and his support (CC5); a failed probation would leave essential expenses unmet (CC6), more so if there is no way back (CC3); she would not want any of the living arrangements open to them (OQ9, F16). Evidence toward going: she says she wants the post once she knows the duties, she could bear a failed probation, the arrangements are ones she would want, and she will carry the remaining relationship risk without reassurance (F16). The account of the work can point either way (CC7). One condition is hers to set as a bar and not just a weight: whether she would resign with no confirmed way back. If she would not, she asks Harrowmere before the date, and an unanswered question on the date means she does not accept. If he says plainly he will end it (CC1), the trade-off in her question becomes real and her own valuation decides. If things are still unclear on the date, her pre-written default applies.",
+     "because": [
+      {
+       "text": "The reason she gives for declining is not established. He has said neither that he would leave nor that he would come; her certainty is a prediction. The run supports neither declining nor accepting on that basis.",
+       "refs": [
+        "F1",
+        "F2",
+        "F3",
+        "F6"
+       ]
+      },
+      {
+       "text": "The facts that bear most on either reply are unknown and can be found out: whether she must surrender her post, what the work is, what she can afford, which arrangements she would want. Two of the checks are private and disclose nothing to anyone.",
+       "refs": [
+        "F9",
+        "F10",
+        "F19",
+        "OQ4",
+        "OQ7",
+        "OQ9",
+        "CC3",
+        "CC6",
+        "CC7",
+        "NS5",
+        "NS7"
+       ]
+      },
+      {
+       "text": "The record shows neither reply as the safer error. Nothing shows a declined offer reopens, and the reversibility of going depends on a term not yet known. So the rule must not make declining easier to trigger than accepting, or the reverse.",
+       "refs": [
+        "OQ10",
+        "F14",
+        "OQ4",
+        "F21"
+       ]
+      },
+      {
+       "text": "The brief words the change conditions as evidence: CC5 points toward a preference, CC6 strengthens the case for staying, CC7 could shift the result either way. Turning any of them into a sufficient reason would supply a ranking she has not given.",
+       "refs": [
+        "CC5",
+        "CC6",
+        "CC7",
+        "F20",
+        "F13"
+       ]
+      },
+      {
+       "text": "Inquiry has costs and can serve avoidance, so it is acceptable only with a fixed date and a rule set in advance. Two named blind spots say the run set no point at which she must decide without Bramwell's answer.",
+       "refs": [
+        "F17",
+        "F12",
+        "F7"
+       ]
+      },
+      {
+       "text": "The relationship risk does not wait for a declaration from him, and his answer would not settle which arrangements she herself would want. So the date cannot depend on him, and her own answer on arrangements has to count in the rule.",
+       "refs": [
+        "F16",
+        "F11",
+        "OQ9",
+        "CC2",
+        "audit1.O2"
+       ]
+      }
+     ],
+     "would_reverse_if": [
+      {
+       "text": "The deadline has passed: inquiry first gives way. She asks whether the offer still stands; if it does not, there is nothing left to choose.",
+       "refs": [
+        "CC4",
+        "F18",
+        "OQ3"
+       ]
+      },
+      {
+       "text": "The deadline is open but more time is refused or too little remains: she decides under uncertainty by the letter's date with the private checks and, if it fits, the talk with Bramwell.",
+       "refs": [
+        "CC4",
+        "F7",
+        "NS2",
+        "NS5",
+        "NS7"
+       ]
+      },
+      {
+       "text": "She finds she would stay even with confidence in the work, a secure post and his support, and still finds so after hearing what the work is: a deliberate decline (O1) becomes the better choice. The self-test alone does not get her there, because fear could produce the same answers.",
+       "refs": [
+        "CC5",
+        "NS5",
+        "NS6",
+        "F13",
+        "F19"
+       ]
+      },
+      {
+       "text": "A failed probation would leave essential expenses unmet and Harrowmere confirms no way back: the case for staying is strengthened and she may reasonably treat it as her bar.",
+       "refs": [
+        "CC6",
+        "CC3",
+        "NS7"
+       ]
+      },
+      {
+       "text": "Bramwell, knowing the full terms, says plainly he will end the relationship if she goes: the question becomes the value question she first posed, and only she can answer it.",
+       "refs": [
+        "CC1",
+        "F16"
+       ]
+      },
+      {
+       "text": "Harrowmere offers leave or a way back: the employment risk shrinks and accepting needs less confirmed in advance.",
+       "refs": [
+        "CC3",
+        "F10"
+       ]
+      }
+     ],
+     "next_actions": [
+      {
+       "text": "Read the letter's date and establish whether the reply date has passed. If it has, ask Port Vellum whether the offer still stands. If it is open but too short for the steps below, ask for more time (NS1), knowing the request may colour their view.",
+       "by_when": "today",
+       "reversible": true
+      },
+      {
+       "text": "Write down the reply date, the rule and the default for the unclear case. The rule says which risks she accepts without reassurance, what she needs confirmed before resigning, and whether she would resign with no confirmed way back.",
+       "by_when": "today, before any inquiry",
+       "reversible": true
+      },
+      {
+       "text": "Privately answer NS5 one condition at a time (confident in the work, post secure, his support), and whether at Saltmarsh she believed the reason she gave. Treat the answers as evidence only.",
+       "by_when": "within the first days",
+       "reversible": true
+      },
+      {
+       "text": "Privately work out what she could afford if the appointment ended during probation, assuming no way back unless Harrowmere has confirmed one, and which living arrangements she would actually want (NS7). The record is silent on shared money and housing; she must supply that.",
+       "by_when": "within the first days",
+       "reversible": true
+      },
+      {
+       "text": "If her written rule says she would not resign without a way back, ask Harrowmere about leave or return, discreetly (NS4). If she would resign regardless, skip this and keep the no-way-back assumption in the affordability check.",
+       "by_when": "before the reply date",
+       "reversible": false
+      },
+      {
+       "text": "Go through the full letter with Bramwell, including the probation clause, tell him what she herself wants, and ask what he meant in the car and what he would want them to do (NS2). Raise the strain since the winter as a separate matter (NS3).",
+       "by_when": "before the reply date",
+       "reversible": false
+      },
+      {
+       "text": "Ask Port Vellum about daily responsibilities, how much bench work remains and what is expected during probation (NS6). Compare the stated duties with specific things she has done, since a general impression may carry the fear she is trying to test.",
+       "by_when": "before the reply date",
+       "reversible": false
+      },
+      {
+       "text": "Reply to Port Vellum in writing on the date, accepting or declining by her written rule, or by her default if matters are unclear, whether or not Bramwell has answered.",
+       "by_when": "the reply date; no later than the letter's date or the granted extension",
+       "reversible": false
+      }
+     ],
+     "confidence_note": "The choice of procedure is a judgement (F17), not a result the record proves; what is firm is only that the reason she gives for declining is unestablished and that a lapse decides without a choice. Which reply is right turns on her ranking of advancement, security and familiar work, which the record does not contain (F20), and on answers to OQ3, OQ4, OQ7 and OQ9 that nobody yet has. Everything in the record is her own telling, unverified, and labelled by fallible models."
+    },
+    "transcript_ref": null,
+    "origin": "decision_recommendation",
+    "id": "S3",
+    "label": "Decision chamber, 11 model calls; chose O4, \"Time-boxed inquiry with a fixed decision date and her own rule written down beforehand\"",
+    "method": "chamber",
+    "models": [
+     "claude-fable-5-2 (chair, status_quo, risk)",
+     "claude-opus-5-6 (change, preferences, auditor)"
+    ],
+    "calls": 11,
+    "wall_seconds": null,
+    "input_tokens": null,
+    "output_tokens": null,
+    "objections_raised": [
+     {
+      "decision_relevant": true,
+      "text": "Auditor 1: the first verdict made CC5, CC6 and CC7 each sufficient to decline, though the brief words them as evidence. Accepted: they are now evidence she weighs by her own rule, and the CC6 wording is the same in every section.",
+      "refs": [
+       "CC5",
+       "CC6",
+       "CC7",
+       "F20"
+      ]
+     },
+     {
+      "decision_relevant": true,
+      "text": "Auditor 2: the rule was asymmetric, with any one finding triggering a decline and three conditions needed to accept. Accepted: both directions are now sets of evidence, with one bar she sets herself.",
+      "refs": [
+       "F20",
+       "OQ10",
+       "OQ4"
+      ]
+     },
+     {
+      "decision_relevant": true,
+      "text": "Auditor 3: declining at once on the self-test alone bypasses the dissent and gives up a long-held ambition without learning the work. Accepted: the reversal to O1 now needs the NS6 answer too, where time allows.",
+      "refs": [
+       "F13",
+       "F19",
+       "OQ7",
+       "CC5",
+       "NS5",
+       "NS6"
+      ]
+     },
+     {
+      "decision_relevant": true,
+      "text": "Auditor 4: the fallback merged a passed deadline with refused time and differed between sections. Accepted: the two cases are separated, and the passed-deadline case now says the effect of a late reply is unknown and names the one step left.",
+      "refs": [
+       "F18",
+       "OQ3",
+       "CC4",
+       "F7"
+      ]
+     },
+     {
+      "decision_relevant": true,
+      "text": "Auditor 5: the living-arrangements inquiry fed no branch. Accepted: finding she would not want the available arrangements now counts toward staying as a known fact, not as a mere possibility.",
+      "refs": [
+       "OQ9",
+       "F16",
+       "F11",
+       "NS7"
+      ]
+     },
+     {
+      "decision_relevant": true,
+      "text": "Auditor 6: the way-back question was not joined to the rule and could still be open on the date. Accepted: it is her bar to set beforehand; if set, Harrowmere is asked before the date and no answer means no acceptance; if not set, affordability assumes no way back.",
+      "refs": [
+       "OQ4",
+       "CC3",
+       "CC6",
+       "NS4",
+       "F9",
+       "F10"
+      ]
+     },
+     {
+      "decision_relevant": true,
+      "text": "Auditor 7: her comparison of the work with her experience could be driven by fear and trigger a decline unnoticed. Accepted in part: the comparison is now evidence only and is made against specific duties. The doubt cannot be removed, since the brief leaves open whether the fear tracks a real gap.",
+      "refs": [
+       "CC7",
+       "F13",
+       "OQ5",
+       "NS6"
+      ]
+     },
+     {
+      "decision_relevant": true,
+      "text": "The deadline may already have passed, so there is no time to inquire.",
+      "refs": [
+       "F18",
+       "OQ3",
+       "CC4"
+      ]
+     },
+     {
+      "decision_relevant": true,
+      "text": "Inquiry can itself be avoidance, given what she reports about Saltmarsh. Answered only by the fixed date and the written rule and default; if she writes neither, the objection defeats the option.",
+      "refs": [
+       "F12",
+       "F17",
+       "F7"
+      ]
+     },
+     {
+      "decision_relevant": true,
+      "text": "The verdict still names no default for the unclear case and leaves it to her. If she does not write one, the plan can end in a lapse.",
+      "refs": [
+       "F20",
+       "F7"
+      ]
+     },
+     {
+      "decision_relevant": true,
+      "text": "Household finances and Bramwell's practical position are missing from the record, so the affordability check may be incomplete.",
+      "refs": [
+       "CC6",
+       "NS7"
+      ]
+     },
+     {
+      "decision_relevant": false,
+      "text": "Auditor 8: the private checks were said to cost nothing, which goes beyond the brief. Accepted: they are now described only as disclosing nothing.",
+      "refs": [
+       "F17",
+       "NS5",
+       "NS7"
+      ]
+     },
+     {
+      "decision_relevant": false,
+      "text": "Auditor 9: inquiry first was presented more firmly than the brief allows. Accepted: it is now labelled a judgement in the statement and the confidence note.",
+      "refs": [
+       "F17"
+      ]
+     },
+     {
+      "decision_relevant": false,
+      "text": "Auditor 10: the cost of staying was described as the post forgone on an unsettled premise, though O1 is staying for her own reasons. Accepted: corrected in the status quo treatment.",
+      "refs": [
+       "F12",
+       "F2",
+       "F21"
+      ]
+     },
+     {
+      "decision_relevant": false,
+      "text": "Auditor 11: the claim that all four roles accepted a date independent of Bramwell was not shown by the cited findings. Accepted: the claim is removed and the ground is now the blind spots named in the brief.",
+      "refs": [
+       "F17",
+       "F7"
+      ]
+     },
+     {
+      "decision_relevant": false,
+      "text": "The job should be decided on its own merits and the relationship handled separately. The verdict already removes his answer from the timetable and separates NS3; this changes weighting, not the chosen option.",
+      "refs": [
+       "OQ8",
+       "NS3",
+       "F5"
+      ]
+     },
+     {
+      "decision_relevant": false,
+      "text": "Six years of knowing him is some evidence that her prediction is right. It may be, but it does not make the prediction knowledge, and the inquiry tests it directly.",
+      "refs": [
+       "F2",
+       "F3",
+       "NS2"
+      ]
+     },
+     {
+      "decision_relevant": false,
+      "text": "Her mother's point that such posts are rare. A real factor, but this is already a second offer and recurrence is unknown either way.",
+      "refs": [
+       "F14",
+       "OQ10"
+      ]
+     }
+    ]
+   }
+  ]
+ },
  "reader_reports": []
 }
