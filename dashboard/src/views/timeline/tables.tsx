@@ -2,11 +2,12 @@
 import { useState } from "react";
 import { ArmScope } from "@/app/arm-context";
 import { DataTable } from "@/components/shared/data-table";
-import { Section } from "@/components/shared/layout";
+import { DisclosureSection } from "@/components/shared/disclosure";
 import { OriginBlock, OriginTag } from "@/components/shared/origin";
 import { RefLink, RefList } from "@/components/shared/ref-link";
 import { Button } from "@/components/ui/knowns/button";
 import { NONE, plural, sentTime } from "@/lib/format";
+import { sourceNames, type DatedAction } from "./decisions";
 import { isoDay, type DatedEntry, type Mark, type Placed, type Tension, type Week } from "./model";
 
 const FEW = 50;
@@ -39,6 +40,7 @@ export function Tables({
   entries,
   findings,
   hypotheses,
+  actions,
   tensions,
   weeks,
   arm,
@@ -47,6 +49,8 @@ export function Tables({
   entries: DatedEntry[];
   findings: Placed[];
   hypotheses: Placed[] | null;
+  /** Null: the drawing has no lane for them. */
+  actions: DatedAction[] | null;
   tensions: Tension[];
   weeks: Week[];
   arm: string | null;
@@ -56,7 +60,7 @@ export function Tables({
   const citing = (items: Placed[], id: string) => items.filter((item) => item.marks.some((m) => m.entry === id)).map((item) => item.ref);
   const conflicts = (id: string) => tensions.filter((t) => t.says === "read as conflicting by" && t.sides.some((s) => s.marks.some((m) => m.entry === id))).map((t) => t.id);
   return (
-    <Section title="The same data as tables" lead="They follow the period and the filters above.">
+    <DisclosureSection title="The same data as tables" hint={`${plural(entries.length, "passage")}, ${plural(findings.length, "finding")}; they follow the period and the filters above`}>
       <OriginBlock origin="experiment">
         <h3 className="mb-1 font-medium">What the author wrote</h3>
         <p className="measure mb-2 text-[12px] text-muted-foreground">Each passage as it stands in the input. The bundle does not record who wrote it; a supplied document can hold words of somebody else.</p>
@@ -102,6 +106,27 @@ export function Tables({
           </OriginBlock>
         </ArmScope>
       )}
+      {actions && (
+        <OriginBlock origin="decision_recommendation" className="mt-7">
+          <h3 className="mb-1 font-medium">Decisions</h3>
+          {actions.length ? (
+            <DataTable
+              label="Recommended next actions by date"
+              rows={actions}
+              rowKey={(a) => a.id}
+              columns={[
+                { id: "at", header: "Date", cell: (a) => <span className="machine whitespace-nowrap">{isoDay(a.at)}</span> },
+                { id: "written", header: "As written", cell: (a) => a.action.by_when },
+                { id: "text", header: "Next action", cell: (a) => <p className="max-w-[70ch] min-w-56">{a.action.text}</p> },
+                { id: "undo", header: "Can it be undone", cell: (a) => (a.action.reversible ? "yes" : "no") },
+                { id: "from", header: "Recommended by", cell: (a) => sourceNames(a.sources) },
+              ]}
+            />
+          ) : (
+            <p className="text-muted-foreground">No recommended next action has its date in this period.</p>
+          )}
+        </OriginBlock>
+      )}
       {tensions.length > 0 && (
         <div className="mt-7">
           <h3 className="mb-1 font-medium">Passages set against each other</h3>
@@ -119,7 +144,7 @@ export function Tables({
           />
         </div>
       )}
-      <details className="mt-7">
+      <details className="disclosure mt-7">
         <summary className="w-fit font-medium">Selected excerpts per week</summary>
         <OriginBlock origin="experiment" className="mt-2 max-w-md">
           <DataTable
@@ -133,7 +158,7 @@ export function Tables({
           />
         </OriginBlock>
       </details>
-    </Section>
+    </DisclosureSection>
   );
 }
 

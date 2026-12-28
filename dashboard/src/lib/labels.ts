@@ -31,6 +31,15 @@ export const ORIGIN: Record<Origin, { label: string; explain: string }> = {
   },
 };
 
+/** What became of an object: the second axis next to the layer. See `findingStatus` in selectors.ts for findings. */
+export type ObjectStatus = "established" | "contested" | "unresolved" | "rejected";
+export const OBJECT_STATUS: Record<ObjectStatus, { label: string; explain: string }> = {
+  established: { label: "Established", explain: "Quoted from a supplied document, and not contested in the run. That does not make it true." },
+  contested: { label: "Contested", explain: "A dispute about it was not settled. That does not mean that the challenge is right." },
+  unresolved: { label: "Unresolved", explain: "The input does not settle it." },
+  rejected: { label: "Rejected", explain: "It was taken back, or a reviewer rejected it. That does not show that it is false." },
+};
+
 export const EPISTEMIC: Record<EpistemicClass, { label: string; explain: string }> = {
   direct_evidence: {
     label: "Quoted document",

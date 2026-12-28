@@ -11,7 +11,9 @@ import { useInspector } from "@/inspector/inspector-context";
 import type { Origin } from "@/lib/bundle-types";
 import { plural, sentTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { sourceNames, type DatedAction } from "./decisions";
 import { axisTicks, LEFT, pack, RIGHT, scale } from "./layout";
+import { groupEntries, namedKind, visibleIn, type Group, type Level } from "./levels";
 import { inPeriod, isoDay, tensionLabel, type DatedEntry, type Gap, type Mark, type Period, type Placed, type Tension } from "./model";
 import { hatch } from "./strip";
 import { useWidth } from "./use-width";
@@ -24,6 +26,9 @@ const RAIL_ROW = 40;
 const CHIP = 32;
 /** Rows of labelled passages before the labels are left out. */
 const LABELLED_ROWS = 6;
+/** The same for years and months, which can do with the number alone. */
+const GROUP_ROWS = 3;
+const AUTHOR = "What the author wrote";
 
 const SIDES = { for: "in support", against: "against", both: "in support and against" } as const;
 
@@ -74,7 +79,7 @@ function LaneHead({ title, origin, top, note }: { title: string; origin: Origin;
     <div className="absolute inset-x-0 flex items-start justify-between gap-3 px-3 pt-1.5" style={{ top, height: HEAD }}>
       <div className="min-w-0">
         {/* The ground keeps the lines of the axis out of the letters. */}
-        <h3 className="w-fit max-w-full truncate bg-panel pr-1.5 text-[13px] leading-tight font-semibold">{title}</h3>
+        <h3 className="w-fit max-w-full truncate bg-panel pr-1.5 type-note leading-tight font-semibold">{title}</h3>
         <div className="flex w-fit bg-panel pr-1.5">
           <OriginTag origin={origin} />
         </div>
@@ -89,26 +94,41 @@ const Quiet = ({ children }: { children: ReactNode }) => <p className="px-3 text
 export function Lanes({
   entries,
   shown,
+  kinds,
+  level,
   gaps,
   findings,
   hypotheses,
+  heldBack,
+  actions,
   tensions,
   period,
   chosen,
   onChoose,
+  onGroup,
+  onAction,
   arm,
 }: {
   /** Dated entries that pass the filters. */
   entries: DatedEntry[];
   /** Their ids. A mark of another entry is drawn faint. */
   shown: ReadonlySet<string>;
+  /** The kinds that the input names, one lane each. Empty: one lane for all. */
+  kinds: (string | null)[];
+  level: Level;
   gaps: Gap[];
   findings: Placed[];
   hypotheses: Placed[] | null;
+  /** How many hypotheses "As known on" hides. */
+  heldBack: number;
+  /** Null: no lane, because the bundle dates no next action or it is held back. */
+  actions: DatedAction[] | null;
   tensions: Tension[];
   period: Period;
   chosen: Tension | null;
   onChoose: (tension: Tension) => void;
+  onGroup: (group: Group) => void;
+  onAction: () => void;
   arm: string | null;
 }) {
   const [box, width] = useWidth();
@@ -121,20 +141,39 @@ export function Lanes({
   const x = scale(period, width);
   const right = width - RIGHT;
 
-  const visible = useMemo(() => entries.filter((e) => inPeriod(e.at, period)), [entries, period]);
-  const drawn = useMemo(() => {
+  const shelves = useMemo(() => {
     const at = scale(period, width);
-    const labelled = visible.map(({ entry, at: time }) => {
-      const size = mono(entry.id) + 14;
+    const fit = (time: number, size: number) => {
       const x0 = Math.max(0, Math.min(at(time) - 5, width - size - 4));
       return { x0, x1: x0 + size };
+    };
+    const arrange = (items: DatedEntry[]) => {
+      if (level !== "events") {
+        const groups = groupEntries(items, level);
+        const full = groups.map((g) => fit(g.first, mono(`${g.key} ${g.entries.length}`) + 20));
+        const rows = pack(full, 4);
+        if (rows.count <= GROUP_ROWS) return { items, groups, labels: true, boxes: full, ...rows };
+        const small = groups.map((g) => fit(g.first, mono(String(g.entries.length)) + 12));
+        return { items, groups, labels: false, boxes: small, ...pack(small, 3) };
+      }
+      const labelled = items.map(({ entry, at: time }) => fit(time, mono(entry.id) + 14));
+      const rows = pack(labelled, 4);
+      if (rows.count <= LABELLED_ROWS) return { items, groups: null, labels: true, boxes: labelled, ...rows };
+      const half = coarse ? 12 : 6;
+      const small = items.map(({ at: time }) => ({ x0: at(time) - half, x1: at(time) + half }));
+      return { items, groups: null, labels: false, boxes: small, ...pack(small, 1) };
+    };
+    const visible = visibleIn(entries, period);
+    let top = AXIS;
+    return (kinds.length ? kinds : [undefined]).map((kind) => {
+      const drawn = arrange(kind === undefined ? visible : visible.filter(({ entry }) => namedKind(entry.flags) === kind));
+      const row = drawn.labels || drawn.groups ? 28 : coarse ? 26 : 16;
+      const height = Math.max(row * Math.max(1, drawn.count), 40) + 8;
+      const shelf = { ...drawn, title: kind === undefined ? AUTHOR : `${AUTHOR}: ${kind ?? "no kind named"}`, row, height, top, base: top + HEAD + height };
+      top = shelf.base;
+      return shelf;
     });
-    const rows = pack(labelled, 4);
-    if (rows.count <= LABELLED_ROWS) return { labels: true, boxes: labelled, ...rows };
-    const half = coarse ? 12 : 6;
-    const small = visible.map(({ at: time }) => ({ x0: at(time) - half, x1: at(time) + half }));
-    return { labels: false, boxes: small, ...pack(small, 1) };
-  }, [visible, period, width, coarse]);
+  }, [entries, kinds, level, period, width, coarse]);
 
   /** Marks inside the period and the ends of the line, which run to the edge when cited dates lie outside. */
   const line = (marks: Mark[], first: number, last: number) => ({
@@ -168,16 +207,28 @@ export function Lanes({
   const read = spans(findings);
   const guessed = hypotheses && spans(hypotheses);
 
-  const entryRow = drawn.labels ? 28 : coarse ? 26 : 16;
-  const shelf = Math.max(entryRow * Math.max(1, drawn.count), 40) + 8;
-  const base = AXIS + HEAD + shelf;
+  const base = shelves.at(-1)!.base;
+  const shelfBase = new Map(shelves.flatMap((shelf) => shelf.items.map(({ entry }) => [entry.id, shelf.base] as const)));
+  /** Where a line to a passage begins: at the foot of its lane. */
+  const footOf = (entry: string) => shelfBase.get(entry) ?? base;
   const railTop = base + 10;
   const readTop = railTop + rails.count * RAIL_ROW + 6;
   const readBody = readTop + HEAD + 4;
   const guessTop = readBody + Math.max(1, read.count) * SPAN_ROW + 10;
   const laterTop = guessTop + HEAD + 4;
   const guessBody = laterTop + laterRails.count * RAIL_ROW;
-  const height = guessed ? guessBody + Math.max(1, guessed.count) * SPAN_ROW + 8 : guessTop;
+  const doneTop = guessed ? guessBody + Math.max(1, guessed.count) * SPAN_ROW + 8 : guessTop;
+  const doneBody = doneTop + HEAD + 4;
+  const due = (actions ?? [])
+    .filter((item) => inPeriod(item.at, period))
+    .map((item) => {
+      const label = isoDay(item.at);
+      const size = mono(label) + 16;
+      const x0 = Math.max(4, Math.min(x(item.at) - 5, width - size - 4));
+      return { item, label, x0, x1: x0 + size };
+    });
+  const dueRows = pack(due, 4);
+  const height = actions ? doneBody + Math.max(1, dueRows.count) * SPAN_ROW + 6 : doneTop;
 
   // Lines from the selected object to its exhibits.
   const selected = [...read.lines.map((l) => ({ ...l, y: readBody + l.row * SPAN_ROW + 14 })), ...(guessed?.lines ?? []).map((l) => ({ ...l, y: guessBody + l.row * SPAN_ROW + 14 }))].find(
@@ -254,7 +305,7 @@ export function Lanes({
             className="group absolute h-9 text-left outline-offset-0"
             style={{ left: start, width: end - start, top: row * RAIL_ROW }}
           >
-            <span className={cn("absolute top-0 left-1 inline-flex items-center gap-1.5 bg-panel px-1 font-mono text-[11.5px] leading-[18px] whitespace-nowrap group-hover:text-foreground", on ? "text-foreground" : "text-muted-foreground")}>
+            <span className={cn("absolute top-0 left-1 inline-flex items-center gap-1.5 bg-panel px-1 text-[12px] leading-[18px] whitespace-nowrap group-hover:text-foreground", on ? "text-foreground" : "text-muted-foreground")}>
               <span aria-hidden className={cn("h-2 w-2.5 border-x border-b border-current", item.origin !== "experiment" && "border-dashed")} />
               {tensionLabel(item)}
             </span>
@@ -279,8 +330,8 @@ export function Lanes({
     </Lane>
   );
 
-  const wire = (key: string, at: number, from: number, style: CSSProperties) => (
-    <div key={key} className="pointer-events-none absolute w-px" style={{ left: x(at), top: base, height: from - base, transformOrigin: "bottom", animation: "wire-down var(--dur-reveal) var(--ease-reveal) backwards", ...style }} />
+  const wire = (key: string, at: number, top: number, end: number, style: CSSProperties) => (
+    <div key={key} className="pointer-events-none absolute w-px" style={{ left: x(at), top, height: end - top, transformOrigin: "bottom", animation: "wire-down var(--dur-reveal) var(--ease-reveal) backwards", ...style }} />
   );
 
   return (
@@ -293,8 +344,10 @@ export function Lanes({
                 const [from, to] = [Math.max(gap.from, period.from), Math.min(gap.to + 1, period.to + 1)];
                 if (from >= to) return null;
                 const size = x(to) - x(from);
+                // Narrower than the pattern it would be a grey bar, which says nothing. The strip below has all of them.
+                if (size < 12) return null;
                 return (
-                  <div key={gap.from} className="absolute overflow-hidden border-x border-border" style={{ left: x(from), width: size, top: AXIS + HEAD, height: shelf, background: hatch }}>
+                  <div key={gap.from} className="absolute overflow-hidden border-x border-border" style={{ left: x(from), width: size, top: AXIS + HEAD, height: base - AXIS - HEAD, background: hatch }}>
                     {size > 150 && <span className="absolute top-1 left-1/2 -translate-x-1/2 bg-panel px-1.5 text-[11.5px] whitespace-nowrap text-muted-foreground">none shown, {plural(gap.weeks, "week")}</span>}
                   </div>
                 );
@@ -308,12 +361,16 @@ export function Lanes({
                 </div>
               ))}
               <div className="absolute inset-x-0 border-t border-border-strong" style={{ top: AXIS }} />
-              <div className="absolute inset-x-0 border-t border-border-strong" style={{ top: base }} />
+              {shelves.map((shelf) => (
+                <div key={shelf.title} className="absolute inset-x-0 border-t border-border-strong" style={{ top: shelf.base }} />
+              ))}
               <div className="absolute inset-x-0 border-t border-border" style={{ top: readTop }} />
               {guessed && <div className="absolute inset-x-0 border-t border-border" style={{ top: guessTop }} />}
+              {actions && <div className="absolute inset-x-0 border-t border-border" style={{ top: doneTop }} />}
               {/* The rule of each layer. */}
-              <div data-origin="experiment" className="origin absolute left-0" style={{ top: AXIS, height: (guessed ? guessTop : height) - AXIS }} />
-              {guessed && <div data-origin="post_hoc_analysis" className="origin absolute left-0" style={{ top: guessTop, height: height - guessTop }} />}
+              <div data-origin="experiment" className="origin absolute left-0" style={{ top: AXIS, height: guessTop - AXIS }} />
+              {guessed && <div data-origin="post_hoc_analysis" className="origin absolute left-0" style={{ top: guessTop, height: doneTop - guessTop }} />}
+              {actions && <div data-origin="decision_recommendation" className="origin absolute left-0" style={{ top: doneTop, height: height - doneTop }} />}
 
               {/* Connectors between passages are neutral: one style for every source, no direction. */}
               {rails.lines.flatMap((l) =>
@@ -321,52 +378,85 @@ export function Lanes({
                   <div
                     key={`${l.item.id}-${i}`}
                     className={cn("absolute border-l", l === rail ? "border-foreground" : "border-border-strong")}
-                    style={{ left: x(m.at), top: base, height: railTop + l.row * RAIL_ROW + 28 - base }}
+                    style={{ left: x(m.at), top: footOf(m.entry), height: railTop + l.row * RAIL_ROW + 28 - footOf(m.entry) }}
                   />
                 )),
               )}
               {/* Those of the hypotheses reach down only while they are compared, because they would cross the findings. */}
               {laterRail?.inside.map((m, i) => (
-                <div key={i} className="absolute border-l border-dashed border-foreground" style={{ left: x(m.at), top: base, height: laterTop + laterRail.row * RAIL_ROW + 28 - base }} />
+                <div key={i} className="absolute border-l border-dashed border-foreground" style={{ left: x(m.at), top: footOf(m.entry), height: laterTop + laterRail.row * RAIL_ROW + 28 - footOf(m.entry) }} />
               ))}
-              {selected && selected.inside.map((m) => wire(`${selected.item.id}-${m.entry}`, m.at, selected.y, { background: `var(--origin-${selected.item.origin})` }))}
-              {visible.map(({ entry, at }, i) => (
-                <div
-                  key={entry.id}
-                  className="absolute w-px"
-                  style={{ left: x(at), top: base - (drawn.rows[i]! + 1) * entryRow + 10, height: (drawn.rows[i]! + 1) * entryRow - 10, background: lit.has(entry.id) ? "var(--primary)" : "var(--border-strong)" }}
-                />
-              ))}
+              {selected && selected.inside.map((m) => wire(`${selected.item.id}-${m.entry}`, m.at, footOf(m.entry), selected.y, { background: `var(--origin-${selected.item.origin})` }))}
+              {shelves.flatMap((shelf) =>
+                shelf.groups
+                  ? // From the first to the last passage of the group, on the ground of the lane.
+                    shelf.groups.map((group) => (
+                      <div
+                        key={`${shelf.title}-${group.key}`}
+                        className="absolute h-[3px]"
+                        style={{ left: x(group.first) - 1, width: Math.max(3, x(group.last) - x(group.first) + 2), top: shelf.base - 3, background: group.entries.some((e) => lit.has(e.entry.id)) ? "var(--primary)" : "var(--border-strong)" }}
+                      />
+                    ))
+                  : shelf.items.map(({ entry, at }, i) => {
+                      const high = (shelf.rows[i]! + 1) * shelf.row - 10;
+                      return <div key={entry.id} className="absolute w-px" style={{ left: x(at), top: shelf.base - high, height: high, background: lit.has(entry.id) ? "var(--primary)" : "var(--border-strong)" }} />;
+                    }),
+              )}
             </div>
 
-            <LaneHead title="What the author wrote" origin="experiment" top={AXIS} note="as it stands in the input; the bundle does not record who wrote a passage" />
-            <Lane label="What the author wrote" top={AXIS + HEAD} height={shelf}>
-              {visible.length ? (
-                visible.map(({ entry, at }, i) => {
-                  const place = drawn.boxes[i]!;
-                  const on = current?.id === entry.id;
-                  const bright = on || lit.has(entry.id);
-                  return (
-                    <button
-                      key={entry.id}
-                      type="button"
-                      data-item={entry.id}
-                      aria-pressed={on}
-                      aria-label={`Passage ${entry.id}, sent ${sentTime(entry.sent)}${entry.thread ? `, thread ${entry.thread}` : ""}. ${entry.text}`}
-                      onClick={() => open(entry.id)}
-                      {...hints({ ref: entry.id, when: [sentTime(entry.sent), entry.thread, ...entry.flags].filter(Boolean).join(", "), text: entry.text })}
-                      className={cn("absolute", on && drawn.labels && "brackets", drawn.labels ? "border bg-background font-mono text-[12px] text-primary hover:border-primary" : "flex items-center justify-center", drawn.labels && (bright ? "border-primary bg-accent" : "border-border-strong"))}
-                      style={{ left: place.x0, width: place.x1 - place.x0, height: entryRow - (drawn.labels ? 6 : 2), top: shelf - (drawn.rows[i]! + 1) * entryRow - 2 }}
-                    >
-                      {drawn.labels ? entry.id : <span className={cn("size-[9px] border border-primary", bright ? "bg-primary" : "bg-background", on && "outline-2 outline-offset-2 outline-primary")} />}
-                      {drawn.labels && <span aria-hidden className="absolute -bottom-[3px] size-[5px] bg-primary" style={{ left: x(at) - place.x0 - 3 }} />}
-                    </button>
-                  );
-                })
-              ) : (
-                <Quiet>No passage in this period matches the filters.</Quiet>
-              )}
-            </Lane>
+            {shelves.map((shelf, n) => (
+              <div key={shelf.title} className="contents">
+                <LaneHead title={shelf.title} origin="experiment" top={shelf.top} note={n ? undefined : "as it stands in the input; the bundle does not record who wrote a passage"} />
+                <Lane label={shelf.title} top={shelf.top + HEAD} height={shelf.height}>
+                  {!shelf.items.length ? (
+                    <Quiet>No passage in this period matches the filters.</Quiet>
+                  ) : shelf.groups ? (
+                    shelf.groups.map((group, i) => {
+                      const place = shelf.boxes[i]!;
+                      const size = plural(group.entries.length, "passage");
+                      const bright = group.entries.some((e) => lit.has(e.entry.id) || e.entry.id === current?.id);
+                      return (
+                        <button
+                          key={group.key}
+                          type="button"
+                          data-item={`group:${group.key}`}
+                          aria-label={`${size} sent in ${group.key}. Show this ${level === "years" ? "year by month" : "month by passage"}.`}
+                          onClick={() => onGroup(group)}
+                          {...hints({ ref: group.key, when: size, text: `Select it to show this ${level === "years" ? "year by month" : "month by passage"}.` })}
+                          className={cn("absolute inline-flex items-center justify-center gap-2 border bg-background font-mono text-[12px] whitespace-nowrap text-primary hover:border-primary", bright ? "border-primary bg-accent" : "border-border-strong")}
+                          style={{ left: place.x0, width: place.x1 - place.x0, height: shelf.row - 6, top: shelf.height - (shelf.rows[i]! + 1) * shelf.row - 2 }}
+                        >
+                          {shelf.labels && <span>{group.key}</span>}
+                          <span className="font-semibold text-foreground">{group.entries.length}</span>
+                        </button>
+                      );
+                    })
+                  ) : (
+                    shelf.items.map(({ entry, at }, i) => {
+                      const place = shelf.boxes[i]!;
+                      const on = current?.id === entry.id;
+                      const bright = on || lit.has(entry.id);
+                      return (
+                        <button
+                          key={entry.id}
+                          type="button"
+                          data-item={entry.id}
+                          aria-pressed={on}
+                          aria-label={`Passage ${entry.id}, sent ${sentTime(entry.sent)}${entry.thread ? `, thread ${entry.thread}` : ""}. ${entry.text}`}
+                          onClick={() => open(entry.id)}
+                          {...hints({ ref: entry.id, when: [sentTime(entry.sent), entry.thread, ...entry.flags].filter(Boolean).join(", "), text: entry.text })}
+                          className={cn("absolute", on && shelf.labels && "brackets", shelf.labels ? "border bg-background font-mono text-[12px] text-primary hover:border-primary" : "flex items-center justify-center", shelf.labels && (bright ? "border-primary bg-accent" : "border-border-strong"))}
+                          style={{ left: place.x0, width: place.x1 - place.x0, height: shelf.row - (shelf.labels ? 6 : 2), top: shelf.height - (shelf.rows[i]! + 1) * shelf.row - 2 }}
+                        >
+                          {shelf.labels ? entry.id : <span className={cn("size-[9px] border border-primary", bright ? "bg-primary" : "bg-background", on && "outline-2 outline-offset-2 outline-primary")} />}
+                          {shelf.labels && <span aria-hidden className="absolute -bottom-[3px] size-[5px] bg-primary" style={{ left: x(at) - place.x0 - 3 }} />}
+                        </button>
+                      );
+                    })
+                  )}
+                </Lane>
+              </div>
+            ))}
 
             {rails.lines.length > 0 && railLane(rails, railTop, "Passages read as conflicting")}
 
@@ -380,7 +470,33 @@ export function Lanes({
                 <LaneHead title="Candidate explanations" origin="post_hoc_analysis" top={guessTop} note="hypotheses, at the dates of what they link to; square: in support, two bars: against" />
                 {laterRails.lines.length > 0 && railLane(laterRails, laterTop, "Passages cited for and against one explanation")}
                 <Lane label="Candidate explanations" top={guessBody} height={Math.max(1, guessed.count) * SPAN_ROW}>
-                  {guessed.lines.length ? spanButtons(guessed, true) : <Quiet>No hypothesis links to a passage shown in this period.</Quiet>}
+                  {guessed.lines.length ? spanButtons(guessed, true) : <Quiet>{heldBack ? "Hypotheses that link to a later passage are hidden." : "No hypothesis links to a passage shown in this period."}</Quiet>}
+                </Lane>
+              </>
+            )}
+
+            {actions && (
+              <>
+                <LaneHead title="Decisions" origin="decision_recommendation" top={doneTop} note="recommended next actions that name a calendar date, at that date" />
+                <Lane label="Decisions" top={doneBody} height={Math.max(1, dueRows.count) * SPAN_ROW}>
+                  {due.length ? (
+                    due.map(({ item, label, x0, x1 }, i) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        data-item={item.id}
+                        aria-label={`Recommended next action, when: ${item.action.by_when}. ${item.action.text} From ${sourceNames(item.sources)}. Open the recommendation.`}
+                        onClick={onAction}
+                        {...hints({ ref: label, when: `written as "${item.action.by_when}"; recommended by ${sourceNames(item.sources)}; ${item.action.reversible ? "can be undone" : "cannot be undone"}`, text: item.action.text })}
+                        className="absolute h-[22px] border bg-background font-mono text-[12px] whitespace-nowrap hover:bg-accent"
+                        style={{ left: x0, width: x1 - x0, top: dueRows.rows[i]! * SPAN_ROW + 3, color: "var(--origin-decision_recommendation)", borderColor: "var(--origin-decision_recommendation)" }}
+                      >
+                        {label}
+                      </button>
+                    ))
+                  ) : (
+                    <Quiet>No recommended next action has its date in this period.</Quiet>
+                  )}
                 </Lane>
               </>
             )}

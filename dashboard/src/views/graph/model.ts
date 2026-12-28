@@ -182,6 +182,15 @@ export function collapse(model: Model, view: View, id: string): View {
   return { ...view, expanded };
 }
 
+/** Everything beneath one object, for the outline on a narrow screen. Goes through findings, statements and premises. */
+export function expandBranch(model: Model, view: View, id: string): View {
+  const through = (at: string) => at === id || BRANCH.has(model.nodes.get(at)!.type);
+  const expanded = new Set(view.expanded);
+  for (const at of reach(model, [id], through, NO_FILTERS)) if (through(at) && model.children.has(at)) expanded.add(at);
+  return { ...view, expanded };
+}
+const BRANCH = new Set<NodeType>(["finding", ...OPENS_THROUGH]);
+
 export const toggle = (model: Model, view: View, id: string): View =>
   view.expanded.has(id) ? collapse(model, view, id) : expand(model, view, id);
 
@@ -363,10 +372,9 @@ export interface Viewport {
 }
 
 /** The part of the canvas that shows these boxes. When they do not fit at a readable size, the first one stays in sight. */
-export function frame(boxes: Box[], pane: { width: number; height: number }, least: number, most = 1): Viewport | null {
+export function frame(boxes: Box[], pane: { width: number; height: number }, least: number, most = 1, margin = 28): Viewport | null {
   const first = boxes[0];
   if (!first || !pane.width || !pane.height) return null;
-  const margin = 28;
   const axis = (at: "x" | "y", size: "width" | "height") => {
     const from = Math.min(...boxes.map((box) => box[at]));
     const to = Math.max(...boxes.map((box) => box[at] + box[size]));
@@ -376,7 +384,8 @@ export function frame(boxes: Box[], pane: { width: number; height: number }, lea
   const zoom = Math.min(most, Math.max(least, Math.min(x.room / x.length, y.room / y.length)));
   const place = ({ from, length, room, start, own }: typeof x, lead: boolean) => {
     if (length * zoom <= room + 1) return margin + (room - length * zoom) / 2 - from * zoom;
-    return lead ? margin - start * zoom : margin + room / 2 - (start + own / 2) * zoom;
+    // Not further than needed: no empty strip at the far end while something is cut off here.
+    return lead ? Math.max(margin - start * zoom, margin + room - (from + length) * zoom) : margin + room / 2 - (start + own / 2) * zoom;
   };
   return { x: place(x, true), y: place(y, false), zoom };
 }

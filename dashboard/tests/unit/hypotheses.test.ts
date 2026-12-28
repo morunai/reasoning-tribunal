@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createResolver } from "../../src/lib/resolver";
 import { layoutMap } from "../../src/views/hypotheses/map-layout";
 import { alternativePairs, buildMatrix, countedLinks, reviewSummary, sharedWith, shownLinks } from "../../src/views/hypotheses/model";
-import { notesOf } from "../../src/views/hypotheses/comparison";
+import { notesOf } from "../../src/views/hypotheses/link-table";
 import { tallyLinks, tallyText } from "../../src/lib/selectors";
 import { full } from "../fixtures/bundles";
 import { invented, withHypotheses } from "./hypotheses.fixture";

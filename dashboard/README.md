@@ -74,7 +74,7 @@ tests/            unit/ and e2e/; fixtures/bundles.ts has a synthetic bundle wit
 ### Adding a view
 
 1. **Component.** Write `src/views/<name>.tsx` with a named export that takes no properties. Start with `<ViewHeader title="..." />`; its heading is what the tests look for.
-2. **Route and navigation.** `ROUTES` in `src/app/routes.tsx` is the only list. The navigation, the search and the page title read it. Set `view` to `page(() => import("@/views/<name>"), "<Export>")`. `layer` is what the status line shows for the view.
+2. **Route and navigation.** `ROUTES` in `src/app/routes.tsx` is the only list. The navigation, the search and the page title read it. Set `view` to `page(() => import("@/views/<name>"), "<Export>")`. `layer` is what the status line, or on narrow screens the line above the title, shows for the view.
 3. **Test.** Add a text that only the finished view shows to `VIEWS` in `tests/e2e/smoke.spec.ts`. `full()` in `tests/fixtures/bundles.ts` has dated entries, hypotheses, a decision, a study and reader reports; `bare()` has the runs alone. The texts in `VIEWS` must hold for the demonstration as it is.
 4. **Licences.** List new packages in `THIRD_PARTY.md`.
 
@@ -90,14 +90,15 @@ What a view can use:
 | A reference on screen | `<RefLink to="F3" />` or `<RefList refs={...} />` |
 | References that belong to another run | Wrap the part in `<ArmScope arm={...}>`. Text written after the run means the primary run: `<ArmScope arm={bundle.bundle.primary_arm}>` |
 | Parameters in the address | `useLocation().params`, `navigate(path, { ... })`, `href(path, { ... })`. References only, never text |
-| The three layers | `<OriginBlock origin={item.origin}>` around every object or group of objects |
+| The three layers | `<LayerObject origin={item.origin}>` for one object, `<Section origin=...>` or `<OriginBlock origin=...>` for a group |
 | Words for codes | `src/lib/labels.ts` |
 | A link of a hypothesis with its review | `ReviewedLinkItem` in `src/inspector/details.tsx` |
 | What a reviewer made of a link | `ReviewMark`, the only place that draws it; `tallyLinks` and `tallyText` in `src/lib/selectors.ts` for counts |
 | The focus after a control removes itself | `focusAfter` in `src/app/focus.ts`; for buttons that run out, `aria-disabled` instead of `disabled` |
 | Quotes, findings, tables, bars, prose, long notes, menus | `QuoteList`, `CaseNote`, `DataTable`, `BarPanel`, `Markdown`, `LongText`, `Select` in `src/components/shared/` |
+| Short blocks, parts that open on demand, status | `BriefBlock`, `DisclosureSection`, `DisclosureLine`, `StatusTag`; see [Design round 2](#design-round-2) |
 | Shapes and stamps | `ClassGlyph`, `FlagGlyph`, `KindGlyph` for a canvas; `ClassTag`, `FlagTag`, `OriginTag` with the word |
-| Whether things may move | `isStill()` or `useStill()` from `src/app/settings.ts`; style sheets are covered by `html[data-motion="reduced"]` |
+| Whether things may move, and for how long | `isStill()` or `useStill()` from `src/app/settings.ts`, `motionMs("trace")` from `src/app/motion.ts`; style sheets are covered by `html[data-motion="reduced"]` |
 
 To let the inspector show a new kind of object, add it to `Resolved` in `src/lib/resolver.ts`, to `KIND` in `src/lib/labels.ts` and to `Details` in `src/inspector/details.tsx`. Options, assumptions and rules of a decision are not resolvable today, because no reference may name them.
 
@@ -113,11 +114,12 @@ To let the inspector show a new kind of object, add it to `Resolved` in `src/lib
 
 ## The look
 
-A console for examining evidence: dark blue-black or cool white surfaces, 1px lines, one cyan for structure. It is an original design. Every value is a token in `src/styles/tokens.css`; components name tokens, never colours.
+A console for examining evidence: dark blue-black or cool paper surfaces, 1px lines, one cyan for structure. It is an original design. Every value is a token in `src/styles/tokens.css`; components name tokens, never colours.
 
 | Token | Use |
 |---|---|
-| `--background`, `--panel`, `--popover`, `--muted`, `--accent` | Surfaces, from back to front; `--accent` is behind what is selected |
+| `--background`, `--panel`, `--popover` | Canvas, surface, active object: from back to front, nearer is lighter |
+| `--muted`, `--accent` | Strips and hover; the fill of what is chosen in a list or menu |
 | `--foreground`, `--muted-foreground`, `--accent-foreground` | Text |
 | `--primary` | Structure and selection |
 | `--border`, `--border-strong`, `--grid-line` | Lines; the last one only behind charts and canvases |
@@ -126,12 +128,92 @@ A console for examining evidence: dark blue-black or cool white surfaces, 1px li
 | `--origin-<origin>` | The three layers, with a solid, dashed or double line |
 | `--flag` | Amber: standing or contested. Nothing else is amber |
 | `--critical`, `--mark`, `--chart` | Errors, search hits, bars |
-| `--dur-state`, `--dur-reveal`, `--ease-reveal`, `--chamfer`, `--radius` | Motion and geometry |
+| `--type-*`, `--measure`, `--dur-*`, `--ease-reveal`, `--chamfer`, `--radius` | Type, motion and geometry; see [Design round 2](#design-round-2) |
 
-Classes in `src/styles/index.css`: `label` (mono, uppercase, for names of things), `chamfer` (one cut corner on a main panel), `brackets` (around the one selected object), `wire` with `wire-trunk` (from a claim to its exhibits; `data-live` draws it), `resolve`, `pulse-once` (once, on a search hit), `dot-grid` (behind canvases), `prose-book`.
+Classes in `src/styles/index.css`: `label` (sans, for names of things), `chamfer` (one cut corner: recorded by the run), `brackets` (around the one selected object), `wire` with `wire-trunk` (from a claim to its exhibits; `data-live` draws it), `resolve`, `pulse-once` (once, on a search hit), `dot-grid` (behind canvases), `prose-book`.
 
 Glyphs: filled hexagon for a quoted document, circle with a core for a self-report, triangle for an inference, diamond for a hypothesis, square with a diagonal for a value judgment, broken circle for unresolved, flag for a challenge (filled while it stands).
 
-Movement has a reason: brackets close in on a newly opened object, lines are drawn to its exhibits, counts run up once after loading. A reveal takes 220 ms, a change of state 120 ms, the counts 400 ms. Nothing loops. All of it is off when the system asks for reduced motion or the switch in the status line is on.
+Movement has a reason: brackets close in on a newly opened object, lines are drawn to its exhibits, counts run up once after loading. A reveal takes 220 ms, a change of state 120 ms, the counts 400 ms. Nothing loops. All of it is off when the system asks for reduced motion or the switch "Reduce motion" is on. It is in the status line, on narrow screens in the menu.
 
 The look must not add precision that is not there: no meters, percentages or threat levels, and no scanning effect that suggests a measurement.
+
+### Design round 2
+
+The identity of the tool is where a statement comes from and what limits it, not its corners. Two things are told about an object, on two axes that never mix: its **layer** by line, its **status** by glyph and word.
+
+**Type.** The mono face is for machine things only: ids, timestamps, names of runs and models, counts in tables. Everything read as language is sans, labels included.
+
+| Class | Use | Token |
+|---|---|---|
+| `type-verdict` | The headline of a decision: 32 px, 24 px below 640 px | `--type-verdict` |
+| `type-title` | Title of a view (`ViewHeader` sets it): 26 px, 22 px below 640 px | `--type-title` |
+| `type-section` | Heading of a section: 18 px, 17 px below 640 px | `--type-section` |
+| `type-lead` | A question or one-sentence summary: 19 px, 17 px below 640 px | `--type-lead` |
+| `type-body` | Running text, 15 px at line height 1.6. The page's default, so it is needed only inside something smaller | `--type-body`, `--leading-body` |
+| `type-note` | Notes and provenance, 13 px | `--type-note` |
+| `label` | The name of a thing: sans, 12 px, semibold, as written | `--type-label` |
+| `caps` | The words that head a brief block. Sparingly | `--type-caps` |
+| `machine` | Ids and the like inside running text or a label | none; 0.92 of the text around it |
+| `num` | Numbers in tables: mono, right-aligned. A header cell with it is sans | none |
+| `measure` | The width for reading, about 74 characters of body text | `--measure` |
+
+`cn()` knows Tailwind's names only: write `type-note`, not `text-note`, and do not put `text-[13px]` beside a `type-*` class, because the utility wins.
+
+**Surfaces.** `bg-canvas` (the same as `bg-background`), `bg-surface` (`bg-panel`), `bg-active` (`bg-popover`, `--active`). Nearer is lighter in both themes. `bg-active` is for the one selected or inspected object. `contrast.test.ts` checks every text colour on the five surfaces and the size of the steps.
+
+**First axis, the layer.** Readable in greyscale:
+
+| Layer | Object | Block | In front of the word |
+|---|---|---|---|
+| Recorded by the run | solid left rule, cut corner | solid rule | bar |
+| Written after the run | dashed outline | dashed rule | dashed square |
+| Recommendation | double left rule | double rule | double bar |
+
+| Part, in `src/components/shared/` | Use |
+|---|---|
+| `LayerObject` (`origin.tsx`) | `<LayerObject origin selected label as className>`: one object. `selected` lifts it and adds the brackets. The label stands at its foot; `label={false}` only if the object holds an `OriginTag` of its own |
+| class `object` with `data-origin`, `data-selected` | The same for elements that a library draws. Add `brackets` with `data-selected` |
+| `OriginTag` | The label with its line. `LayerTag` takes `"mixed"` as well |
+| `Section origin="..."` (`layout.tsx`) | The layer in the heading line. Objects below keep their own lines; an `OriginBlock` around them is then not needed |
+| `OriginBlock` | For text and tables without objects of their own |
+
+**Second axis, the status.** `<StatusTag status="established | contested | unresolved | rejected">` and `StatusGlyph` in `status.tsx`; words and explanations in `OBJECT_STATUS` (`labels.ts`). Established is a neutral block, contested the amber flag, unresolved a broken circle, rejected a cross. None is green, because none says that something is true. `children` replaces the word: `<StatusTag status="contested">Still stands</StatusTag>`.
+
+`findingStatus(finding)` in `selectors.ts` reads the status of a finding from recorded facts. It gives null when no word fits; show no status then, never a guess. It is not for hypotheses: a link that a second model confirmed does not establish anything.
+
+`firstConfirmed(links)` gives the one link to show where only one fits. The bundle has no order of strength, so label it with `FIRST_CONFIRMED` ("first confirmed item, in the analysis' order").
+
+**Geometry.** The cut corner means recorded by the run, and `LayerObject` sets it. `brackets` mean selected or under inspection. Everything else has square corners.
+
+**Motion.**
+
+| Token | Time | Class or use |
+|---|---|---|
+| `--dur-dim` | 150 ms | `dimmable`; with `data-dim` the element fades to `--dim` (0.35). Only while something is selected, since dimmed text is below the contrast for reading |
+| `--dur-trace` | 320 ms for the whole path | `trace-edge` on a path with `pathLength="1"`; `--i` is its place in the order, `--n` the number of stretches. It uses the dash pattern, so put it on a line above a dashed one |
+| `--dur-expand` | 180 ms | `expand` on what appears; `disclosure` has it already |
+| `--dur-inspector`, `--shift-inspector` | 180 ms, 10 px | `slide-in`. For a sheet from below set `--shift-inspector: 0px` on it |
+| `--dur-crossfade` | 180 ms | Nothing to do: `select()` of `useArms()` crossfades the page. Do not put the run into a React `key`, or objects lose their place |
+| `--dur-state`, `--dur-reveal` | 120 ms, 220 ms | As before |
+
+With less motion all of them are 0. Scripts read them with `motionMs("expand")`; it returns 0 then too.
+
+**Brief block** (`brief-block.tsx`): what is read in seconds.
+
+```tsx
+<BriefGrid>
+  <BriefBlock title="Rationale" items={reasons.map((r) => ({ text: splitLead(r.text)[0], refs: r.refs }))} empty="The verdict lists no reason." />
+  <BriefBlock title="Next actions" numbered items={[{ text: "...", aside: "by Friday; can be undone" }]} empty="..." />
+</BriefGrid>
+```
+
+Further properties: `note` (whose words these are, how they were chosen), `more` (how many are left out), `level` (2 or 3), `arm` on an item. `splitLead(text)` in `long-text.tsx` gives the first whole sentence and the rest, so nothing is cut inside a sentence. If a sentence is left out, the full text must be one step away.
+
+**Parts that open on demand** (`disclosure.tsx`): `<DisclosureSection title hint origin defaultOpen lazy level id>` for a part of a view, `<DisclosureLine line>` for a line of provenance with the full note behind it. `hint` says what is inside ("7 reasons"). `lazy` is for canvases, which need a size. `openDisclosure(id)` opens one from elsewhere and moves the focus there. Closed parts are printed, except lazy ones. The class `disclosure` gives the same marker and movement to any `details`.
+
+**Frame.** Below 900 px the header is one row: menu, case with the data label, the run (opens a sheet), search. Theme, Open bundle and Reduce motion are in the menu. There is no status line; `ViewHeader` shows the layer of the view above its title, so every view must use it. From 900 px on the status line stays.
+
+**Path in the graph.** `src/views/graph/path.ts` computes it from recorded links only. It can hold less than `finding.trace`, which also counts premises found through an overlapping quote; the path bar says so.
+
+**Timeline.** A header field `kind ...` (kept as a flag) gives a passage its own lane. A next action gets a place on the axis only if its `by_when` is a calendar date.

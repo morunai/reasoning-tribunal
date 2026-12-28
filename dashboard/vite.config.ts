@@ -115,6 +115,6 @@ export default defineConfig(({ command, mode }) => {
         onwarn: (warning, warn) => warning.code !== "MODULE_LEVEL_DIRECTIVE" && warn(warning),
       },
     },
-    test: { environment: "node", include: ["tests/unit/**/*.test.{ts,tsx,mjs}"] },
+    test: { environment: "node", include: ["tests/unit/**/*.test.{ts,tsx,mjs}"], setupFiles: ["tests/unit/setup.ts"] },
   };
 });

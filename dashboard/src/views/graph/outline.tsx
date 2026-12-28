@@ -4,6 +4,7 @@ import type { Node } from "@/lib/bundle-types";
 import { plural } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { Aim } from "./canvas";
+import { claimLine, opening } from "./claim";
 import { State, type Facts } from "./facts";
 import type { GroupId, Row } from "./model";
 import { edgeNote, GROUP, RELATION } from "./words";
@@ -17,6 +18,7 @@ export function GraphOutline({
   onInspect,
   onToggle,
   onGroup,
+  onActive,
 }: {
   rows: Row[];
   facts: (node: Node) => Facts;
@@ -25,6 +27,8 @@ export function GraphOutline({
   onInspect: (id: string) => void;
   onToggle: (id: string) => void;
   onGroup: (id: GroupId, show: boolean) => void;
+  /** The row the reader is on, for "Expand selected branch". */
+  onActive: (row: { node: string | null; group: GroupId }) => void;
 }) {
   const tree = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState<string | null>(null);
@@ -32,6 +36,10 @@ export function GraphOutline({
   const current = rows.some((row) => row.key === active) ? active : (rows[0]?.key ?? null);
   // An object can stand in several rows. The brackets are around one of them: where the reader is, else the first.
   const chosen = selected === null ? undefined : (rows.find((row) => row.key === current && row.node?.id === selected) ?? rows.find((row) => row.node?.id === selected))?.key;
+  const settle = (row: Row) => {
+    setActive(row.key);
+    onActive({ node: row.node?.id ?? null, group: row.group });
+  };
   const element = (key: string) => tree.current?.querySelector<HTMLElement>(`[data-row="${CSS.escape(key)}"]`);
 
   const turn = useRef(aim.turn);
@@ -44,14 +52,14 @@ export function GraphOutline({
     if (!aim.pulse) return;
     const row = rows.find((r) => r.node?.id === aim.id);
     if (!row) return;
-    setActive(row.key);
+    settle(row);
     setHit({ key: row.key, turn: aim.turn });
     element(row.key)?.scrollIntoView({ block: "center" });
   }, [aim, rows]);
 
   const focus = (row: Row | undefined) => {
     if (!row) return;
-    setActive(row.key);
+    settle(row);
     element(row.key)?.focus();
   };
   const toggle = (row: Row) => (row.node ? onToggle(row.node.id) : onGroup(row.group, !row.open));
@@ -100,7 +108,7 @@ export function GraphOutline({
             aria-expanded={row.open ?? undefined}
             aria-selected={row.key === chosen}
             tabIndex={row.key === current ? 0 : -1}
-            onFocus={() => setActive(row.key)}
+            onFocus={() => settle(row)}
             onKeyDown={(event) => onKeyDown(event, row, index)}
             onClick={() => (row.node ? onInspect(row.node.id) : toggle(row))}
             style={{ "--level": row.level } as CSSProperties}
@@ -115,7 +123,7 @@ export function GraphOutline({
                   title={row.open ? "Close" : "Open"}
                   onClick={(event) => {
                     event.stopPropagation();
-                    setActive(row.key);
+                    settle(row);
                     toggle(row);
                   }}
                   className="-my-1 flex size-7 flex-none items-center justify-center text-primary hover:bg-muted pointer-coarse:size-9"
@@ -127,15 +135,15 @@ export function GraphOutline({
                 <div className="min-w-0 flex-1">
                   <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px]">
                     {row.edges.length > 0 && <span className="text-muted-foreground">{row.edges.map((edge) => RELATION[edge.relation].below).join(", ")}</span>}
-                    <span className="inline-flex items-center gap-1.5 font-mono font-semibold">
+                    <span className="inline-flex items-center gap-1.5 font-semibold">
                       {item.glyph}
-                      {item.ref}
+                      <span className={item.kind === item.ref ? undefined : "machine"}>{item.ref}</span>
                     </span>
-                    {item.kind.toLowerCase() !== item.ref && <span className="label text-muted-foreground">{item.kind}</span>}
+                    {item.kind !== item.ref && <span className="label text-muted-foreground">{item.kind}</span>}
                     <State facts={item} />
-                    {row.open === false && <span className="font-mono text-primary">+{row.count}</span>}
+                    {row.open === false && <span className="machine text-primary">+{row.count}</span>}
                   </p>
-                  {row.node!.type !== "participant" && <p className={cn("mt-0.5 max-w-[90ch] text-[13px]", row.node!.type === "answer" ? "line-clamp-4" : "line-clamp-2")}>{item.text}</p>}
+                  {row.node!.type !== "participant" && <p className="mt-0.5 max-w-[80ch] text-[14px] leading-normal">{row.node!.type === "answer" ? opening(item.text, 320) : claimLine(item.text, 150)}</p>}
                   {notes.length > 0 && <p className="text-[12px] text-muted-foreground">{notes.join("; ")}</p>}
                   {row.listed && <p className="text-[12px] text-muted-foreground">What lies beneath it is listed at its first place. The right arrow key goes there.</p>}
                 </div>

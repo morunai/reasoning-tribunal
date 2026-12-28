@@ -35,9 +35,11 @@ export function BarPanel({
   /** Largest value of all panels that are meant to be compared. They then share one axis. */
   max?: number;
 }) {
+  // Ids of arms are for machines; names of outcomes are language.
+  const language = rows.some((row) => /\s/.test(row.name));
   const longest = Math.max(...rows.map((row) => row.name.length));
   const columns: Column<BarRow>[] = [
-    { id: "name", header: "", cell: (row) => row.name },
+    { id: "name", header: "", cell: (row) => <span className={language ? undefined : "machine"}>{row.name}</span> },
     { id: "value", header: unit, numeric: true, cell: (row) => format(row.value), className: "pr-0" },
   ];
   return (
@@ -66,9 +68,9 @@ export function BarPanel({
               <YAxis
                 type="category"
                 dataKey="name"
-                width={Math.min(210, 14 + longest * 7.4)}
+                width={Math.min(210, 14 + longest * (language ? 6.8 : 7.4))}
                 interval={0}
-                tick={{ fontSize: 12, fontFamily: "var(--font-mono)", fill: "var(--foreground)" }}
+                tick={{ fontSize: 12, fontFamily: language ? "var(--font-sans)" : "var(--font-mono)", fill: "var(--foreground)" }}
                 tickLine={false}
                 axisLine={{ stroke: "var(--border-strong)" }}
               />

@@ -56,7 +56,7 @@ export function OptionStamps({ option, chosen, rules }: { option: DecisionOption
 }
 
 /** The id by which the texts of the analysis name an option, a condition or a rule. */
-export const Id = ({ children, className }: { children: string; className?: string }) => <span className={cn("font-mono text-[12px] font-medium tracking-normal whitespace-nowrap text-muted-foreground", className)}>{children}</span>;
+export const Id = ({ children, className }: { children: string; className?: string }) => <span className={cn("machine whitespace-nowrap text-muted-foreground", className)}>{children}</span>;
 
 export const None = ({ children = "none stated" }: { children?: ReactNode }) => <span className="text-muted-foreground">{children}</span>;
 
@@ -84,3 +84,13 @@ export function Reasons({ items, className }: { items: readonly ReasonedText[]; 
 
 /** A small square: filled when a condition is on. Always next to the word. */
 export const Pip = ({ on }: { on: boolean }) => <span aria-hidden className={cn("inline-block size-2 flex-none border border-primary", on && "bg-primary")} />;
+
+/** Whether a step can be taken back: an arrow that returns, or one that ends at a wall, and the words. */
+export const UndoMark = ({ reversible, className }: { reversible: boolean; className?: string }) => (
+  <span className={cn("inline-flex items-center gap-1.5 whitespace-nowrap", !reversible && "font-semibold text-foreground", className)}>
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden className="size-3 flex-none">
+      {reversible ? <path d="M6 2.5 2.5 6 6 9.5M2.5 6H10a3.5 3.5 0 0 1 0 7H6" /> : <path d="M1.5 8h9M7 4.5 10.5 8 7 11.5M14 2.5v11" />}
+    </svg>
+    {reversible ? "Can be undone" : "Cannot be undone"}
+  </span>
+);

@@ -8,24 +8,24 @@
 :root {
   color-scheme: light;
 
-  /* Surfaces, from back to front */
-  --background: #f6f9fb;
-  --panel: #edf2f6;
+  /* Surfaces, from back to front: canvas, surface, active object. In both themes nearer is lighter, in clear steps. */
+  --background: #e6ecf1;
+  --panel: #f4f7fa;
   --popover: #ffffff;
-  --muted: #e3eaf0;
-  --accent: #d6ecf3;
+  --muted: #d9e2e9;
+  --accent: #c9e6ef;
 
   /* Text */
   --foreground: #0e1a25;
-  --muted-foreground: #475a6b;
+  --muted-foreground: #425566;
   --accent-foreground: #0b4b60;
   --primary-foreground: #ffffff;
 
   /* Lines and structure */
-  --primary: #00647f;
-  --border: #ccd7e0;
-  --border-strong: #7a90a2;
-  --grid-line: #dfe7ed;
+  --primary: #005f79;
+  --border: #bccad5;
+  --border-strong: #6b8193;
+  --grid-line: #d3dde5;
 
   /* What a claim rests on (epistemic class) */
   --ep-direct_evidence: #0a6a4a;
@@ -33,11 +33,11 @@
   --ep-inference: #3d4f5e;
   --ep-hypothesis: #6a46b0;
   --ep-normative: #97316c;
-  --ep-unresolved: #5b636b;
+  --ep-unresolved: #545c64;
 
   /* Recorded links */
-  --rel-cites: #00647f;
-  --rel-challenges: #a83a1f;
+  --rel-cites: #005f79;
+  --rel-challenges: #a03519;
   --rel-objects: #97316c;
   --rel-revises: #0a6a4a;
 
@@ -46,7 +46,7 @@
   --origin-post_hoc_analysis: var(--ep-hypothesis);
   --origin-decision_recommendation: var(--ep-normative);
 
-  --flag: #855200;
+  --flag: #7a4a00;
   --critical: #a5281b;
   --mark: #f7e3a3;
   --chart: #2b85a0;
@@ -55,9 +55,54 @@
   --backdrop: rgb(0 0 0 / 0.4);
   --radius: 2px;
   --chamfer: 10px;
+  /* The surface of the one selected or inspected object. The same value as --popover. */
+  --active: var(--popover);
+
+  /* Sizes of type. The classes type-* in index.css use them. */
+  --type-verdict: 24px;
+  --type-title: 22px;
+  --type-section: 17px;
+  --type-lead: 17px;
+  --type-body: 15px;
+  --type-note: 13px;
+  --type-label: 12px;
+  --type-caps: 11.5px;
+  --leading-body: 1.6;
+  /* About 70 characters of Manrope; its zero is wider than its average letter. */
+  --measure: 58ch;
+
+  /* Motion. Every movement has one of these names, and all of them are 0 when the reader wants less motion (below). */
   --dur-state: 120ms;
   --dur-reveal: 220ms;
+  --dur-dim: 150ms;
+  --dur-trace: 320ms;
+  --dur-expand: 180ms;
+  --dur-inspector: 180ms;
+  --dur-crossfade: 180ms;
+  --shift-inspector: 10px;
+  --dim: 0.35;
   --ease-reveal: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@media (min-width: 640px) {
+  :root {
+    --type-verdict: 32px;
+    --type-title: 26px;
+    --type-section: 18px;
+    --type-lead: 19px;
+  }
+}
+
+/* Set by src/app/settings.ts, by the system's wish or the switch "Reduce motion". */
+html[data-motion="reduced"] {
+  --dur-state: 0ms;
+  --dur-reveal: 0ms;
+  --dur-dim: 0ms;
+  --dur-trace: 0ms;
+  --dur-expand: 0ms;
+  --dur-inspector: 0ms;
+  --dur-crossfade: 0ms;
+  --shift-inspector: 0px;
 }
 
 @media print {
@@ -73,21 +118,21 @@
   .dark {
     color-scheme: dark;
 
-    --background: #0a1119;
-    --panel: #0e1823;
-    --popover: #111d2a;
-    --muted: #182735;
-    --accent: #0f3341;
+    --background: #090e14;
+    --panel: #121b25;
+    --popover: #1e2936;
+    --muted: #223140;
+    --accent: #124054;
 
     --foreground: #dde8f0;
-    --muted-foreground: #93a8ba;
+    --muted-foreground: #9db1c2;
     --accent-foreground: #a9e6f7;
     --primary-foreground: #04202a;
 
     --primary: #5ccfee;
-    --border: #1f3142;
-    --border-strong: #4a677f;
-    --grid-line: #14222f;
+    --border: #2b3d4e;
+    --border-strong: #5f7f99;
+    --grid-line: #182430;
 
     --ep-direct_evidence: #6fdcae;
     --ep-self_report: #8fbcff;
@@ -115,6 +160,9 @@
   --color-foreground: var(--foreground);
   --color-panel: var(--panel);
   --color-popover: var(--popover);
+  --color-canvas: var(--background);
+  --color-surface: var(--panel);
+  --color-active: var(--active);
   --color-popover-foreground: var(--foreground);
   --color-card: var(--background);
   --color-card-foreground: var(--foreground);

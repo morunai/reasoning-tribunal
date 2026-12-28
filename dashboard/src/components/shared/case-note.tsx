@@ -1,9 +1,8 @@
 import type { Finding } from "@/lib/bundle-types";
 import { plural } from "@/lib/format";
 import { useInspector } from "@/inspector/inspector-context";
-import { cn } from "@/lib/utils";
 import { FlagGlyph } from "./glyph";
-import { ClassTag, FlagTag } from "./origin";
+import { ClassTag, FlagTag, LayerObject, OriginTag } from "./origin";
 import { RefLink } from "./ref-link";
 
 const SHOWN = 3;
@@ -18,13 +17,13 @@ export function CaseNote({ finding, arm }: { finding: Finding; arm: string }) {
   const rows = [...exhibits].slice(0, SHOWN);
   const serious = finding.trace.serious_challenges.length;
   return (
-    <article className={cn("chamfer flex flex-col border border-border bg-panel p-4", selected && "brackets bg-popover")}>
+    <LayerObject origin={finding.origin} selected={selected} label={false} className="flex flex-col">
       <div className="flex flex-wrap items-center gap-2 pr-3">
         <RefLink to={finding.id} arm={arm} />
         <ClassTag value={finding.epistemic_class} />
         {finding.contested && <FlagTag>Contested</FlagTag>}
       </div>
-      <p className="mt-2.5 flex-1 leading-relaxed">{finding.text}</p>
+      <p className="mt-2.5 flex-1">{finding.text}</p>
       {rows.length > 0 && (
         <ul className="wire mt-3 space-y-1.5 pt-1" data-live={selected || undefined} aria-label="Exhibits">
           {rows.map(([id, text]) => (
@@ -45,7 +44,8 @@ export function CaseNote({ finding, arm }: { finding: Finding; arm: string }) {
             {plural(serious, "serious challenge")} beneath it
           </span>
         )}
+        <OriginTag origin={finding.origin} className="ml-auto" />
       </p>
-    </article>
+    </LayerObject>
   );
 }

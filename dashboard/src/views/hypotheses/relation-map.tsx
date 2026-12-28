@@ -12,11 +12,11 @@ import { Button } from "@/components/ui/knowns/button";
 import { useInspector } from "@/inspector/inspector-context";
 import type { Hypothesis } from "@/lib/bundle-types";
 import { KIND, REVIEW } from "@/lib/labels";
-import { tallyLinks, tallyText } from "@/lib/selectors";
+import { plural } from "@/lib/format";
 import type { Resolved } from "@/lib/resolver";
 import { cn } from "@/lib/utils";
-import { notesOf } from "./comparison";
-import { LinkNotes, PROPOSED, SIDE, SideGlyph, StatusTag } from "./marks";
+import { notesOf } from "./link-table";
+import { LinkNotes, PROPOSED, SIDE, SideGlyph, StatedStatus } from "./marks";
 import { layoutMap, SIZE, type ItemBox, type MapLayout } from "./map-layout";
 import { alternativePairs, countedLinks, isRejected, type Matrix, type Pair } from "./model";
 import { useTargets } from "./use-targets";
@@ -68,10 +68,10 @@ function MapButton({ id, to, label, className, children }: { id: string; to: str
 function HypothesisBox({ data: { hypothesis: h, count } }: NodeProps<HypothesisNode>) {
   return (
     <>
-      <MapButton id={h.id} to={h.id} label={`Hypothesis ${h.id}: ${h.title}. ${count.replace("\n", ". ")}`} className="chamfer flex size-full flex-col gap-2 border-dashed px-3.5 py-2.5">
+      <MapButton id={h.id} to={h.id} label={`Hypothesis ${h.id}: ${h.title}. ${count.replace("\n", " ")}`} className="flex size-full flex-col gap-2 border-dashed px-3.5 py-2.5">
         <span className="flex items-center gap-2.5">
           <span className="font-mono text-[13px] font-medium text-primary">{h.id}</span>
-          <StatusTag status={h.epistemic_status} />
+          <StatedStatus status={h.epistemic_status} />
         </span>
         <span className="line-clamp-2 text-[14px] leading-snug font-semibold">{h.title}</span>
         <span className="mt-auto text-[11.5px] leading-[1.4] whitespace-pre-line text-muted-foreground tabular-nums">{count}</span>
@@ -94,7 +94,7 @@ function ItemBoxNode({ data: { item, target } }: NodeProps<ItemNode>) {
           <span
             key={i}
             title={`${p.hypothesis}: ${SIDE[p.side]}, ${REVIEW[p.link.review.status]}`}
-            className="absolute inset-x-0 flex items-center gap-1.5 bg-background pl-0.5 font-mono text-[11px] whitespace-nowrap text-(--origin-post_hoc_analysis)"
+            className="absolute inset-x-0 flex items-center gap-1.5 bg-background pl-0.5 text-[12px] font-medium whitespace-nowrap text-(--origin-post_hoc_analysis)"
             style={{ top: p.offset - SIZE.port.height / 2, height: SIZE.port.height }}
           >
             <SideGlyph side={p.side} />
@@ -103,7 +103,7 @@ function ItemBoxNode({ data: { item, target } }: NodeProps<ItemNode>) {
           </span>
         ))}
       </div>
-      <MapButton id={item.id} to={item.row.ref} label={`${name}: ${links}`} className="flex min-w-0 flex-1 flex-col justify-center gap-0.5 px-3">
+      <MapButton id={item.id} to={item.row.ref} label={`${name}: ${links}`} className="chamfer flex min-w-0 flex-1 flex-col justify-center gap-0.5 border-l-[3px] px-3">
         <span className="flex items-center gap-1.5 font-mono text-[12px] text-primary">
           {target && <KindGlyph target={target} />}
           {label}
@@ -175,8 +175,9 @@ function Controls() {
 }
 const FIT = { padding: "16px", minZoom: 0.6, maxZoom: 1 } as const;
 
+/** One number for both sides: two side by side would read as votes. The marks on the lines say what each link is. */
 const countText = (h: Hypothesis, confirmedOnly: boolean) =>
-  `In support ${tallyText(tallyLinks(countedLinks(h.supporting, confirmedOnly)))}\nAgainst ${tallyText(tallyLinks(countedLinks(h.counter, confirmedOnly)))}`;
+  `${plural([...h.supporting, ...h.counter].filter((link) => countedLinks([link], confirmedOnly).length).length, "link")} for and against.\nA count, not a vote.`;
 
 function Canvas({ layout, hypotheses, confirmedOnly }: { layout: MapLayout; hypotheses: Hypothesis[]; confirmedOnly: boolean }) {
   const lookup = useTargets();

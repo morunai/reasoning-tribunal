@@ -1,6 +1,6 @@
 /** Counts and comparisons. Pure functions of the bundle; no weighting, no ranking, no overall score. */
-import type { Arm, Bundle, Case, Challenge, ChallengeOutcome, Decision, DecisionStudy, ReviewedLink, ReviewStatus, StudyArm, StudyAssessment, StudyScore, TribunalRun } from "./bundle-types";
-import { OUTCOME, OUTCOMES } from "./labels";
+import type { Arm, Bundle, Case, Challenge, ChallengeOutcome, Decision, DecisionStudy, Finding, ReviewedLink, ReviewStatus, StudyArm, StudyAssessment, StudyScore, TribunalRun } from "./bundle-types";
+import { OUTCOME, OUTCOMES, type ObjectStatus } from "./labels";
 
 export interface EvidenceSize {
   passages: Record<"document" | "context" | "question", number>;
@@ -228,5 +228,19 @@ export function tallyLinks(links: readonly ReviewedLink[]): LinkTally {
 /** Never the bare number: five disputed links would look like five that hold. */
 export const tallyText = ({ total, confirmed, disputed, unreviewed }: LinkTally) =>
   total ? `${total}: ${[`${confirmed} confirmed`, `${disputed} disputed`, ...(unreviewed ? [`${unreviewed} not reviewed`] : [])].join(", ")}` : "0";
+
+/**
+ * The status of a finding, read from what the run recorded and nothing else. Null when none of the words fits, for
+ * example for an inference that nobody contested: say nothing then, and let `ClassTag` say what the finding rests on.
+ */
+export function findingStatus(finding: Pick<Finding, "contested" | "epistemic_class" | "trace">): ObjectStatus | null {
+  if (finding.contested) return "contested";
+  if (finding.epistemic_class === "unresolved") return "unresolved";
+  return finding.epistemic_class === "direct_evidence" && !finding.trace.serious_challenges.length ? "established" : null;
+}
+
+/** For places that show one link only. A bundle does not say which link is the strongest; `FIRST_CONFIRMED` says how this one was chosen. */
+export const firstConfirmed = (links: readonly ReviewedLink[]): ReviewedLink | null => links.find((link) => link.review.status === "confirmed") ?? null;
+export const FIRST_CONFIRMED = "first confirmed item, in the analysis' order";
 
 export const studyReference = (arms: StudyArm[]) => arms.find((arm) => arm.id === "S1") ?? null;

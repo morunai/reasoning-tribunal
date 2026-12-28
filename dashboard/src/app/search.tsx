@@ -92,7 +92,7 @@ export function Search({ open, onOpenChange }: { open: boolean; onOpenChange: (o
     ...findObjects(objects, query).shown.map((o) => ({
       id: o.id,
       label: excerpt(o.text, query.trim().split(/\s+/)[0] ?? ""),
-      meta: <span className="font-mono">{o.id}</span>,
+      meta: <span className="machine">{o.id}</span>,
       icon: <KindGlyph target={o} />,
       badge: standing(o) && <FlagTag>{standing(o)}</FlagTag>,
       // The layer stands with the group: every hit in it has the same one.

@@ -28,21 +28,46 @@ const text = [
   ...["direct_evidence", "self_report", "inference", "hypothesis", "normative", "unresolved"].map((c) => `ep-${c}`),
   ...["cites", "challenges", "objects", "revises"].map((r) => `rel-${r}`),
 ];
-const surfaces = ["background", "panel", "popover"];
+// Canvas, surface, active object; then the strip behind headers and rows, and the fill of what is chosen in a list.
+const surfaces = ["background", "panel", "popover", "muted", "accent"];
+const objects = ["background", "panel", "popover"];
+
+/** Lightness as the eye sees it (CIE L*), 0 to 100. */
+const lightness = (hex: string) => {
+  const y = luminance(hex);
+  return y > 0.008856 ? 116 * Math.cbrt(y) - 16 : 903.3 * y;
+};
+/** Distance between the strongest and the weakest channel: how coloured a surface is. */
+const chroma = (hex: string) => {
+  const channels = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  return Math.max(...channels) - Math.min(...channels);
+};
 
 it.each([":root", ".dark"])("%s", (selector) => {
   const c = block(selector);
   const pairs = [
     ...text.flatMap((t) => surfaces.map((s) => [t, s, 4.5] as const)),
-    ["muted-foreground", "muted", 4.5],
-    ["muted-foreground", "accent", 4.5],
     ["accent-foreground", "accent", 4.5],
-    ["primary", "accent", 4.5],
     ["primary-foreground", "primary", 4.5],
     ["foreground", "mark", 4.5],
     // Parts of controls and charts.
-    ["border-strong", "background", 3],
-    ["chart", "background", 3],
+    ...objects.flatMap((s) => [["border-strong", s, 3], ["chart", s, 3]] as const),
   ] as const;
   for (const [a, b, least] of pairs) expect(contrast(c[a]!, c[b]!), `${a} on ${b}`).toBeGreaterThanOrEqual(least);
+});
+
+it.each([[":root", 2.5], [".dark", 5]] as const)("surfaces of %s are told apart by lightness, not by colour", (selector, step) => {
+  const c = block(selector);
+  const [canvas, surface, active] = objects.map((name) => lightness(c[name]!));
+  expect(surface! - canvas!).toBeGreaterThanOrEqual(step);
+  expect(active! - surface!).toBeGreaterThanOrEqual(step);
+  for (const name of objects) expect(chroma(c[name]!), name).toBeLessThanOrEqual(25);
+});
+
+it("less motion sets every duration and shift to zero", () => {
+  const names = (text: string) => [...text.matchAll(/--((?:dur|shift)-[\w-]+): ([^;]+);/g)];
+  const all = new Set(names(css).map((m) => m[1]));
+  const still = names(css.split('html[data-motion="reduced"] {')[1]!.split("}")[0]!);
+  expect(new Set(still.map((m) => m[1]))).toEqual(all);
+  for (const [, name, value] of still) expect(parseFloat(value!), name).toBe(0);
 });

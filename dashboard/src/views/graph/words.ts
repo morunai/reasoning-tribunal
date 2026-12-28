@@ -1,7 +1,8 @@
 /** Words for the graph. Those for outcomes, classes and kinds of object are in src/lib/labels.ts. */
 import type { AgreementState, Edge, NodeType, Relation } from "@/lib/bundle-types";
 import { plural } from "@/lib/format";
-import type { GroupId } from "./model";
+import type { GroupId, Model } from "./model";
+import type { Path } from "./path";
 
 /** `short` is written along a line of the selected object. `explain` follows the recorded direction. `below` stands in front of an object in the outline, seen from the one above it. */
 export const RELATION: Record<Relation, { label: string; short: string; explain: string; below: string }> = {
@@ -63,4 +64,36 @@ export function hiddenWords({ closed, filtered, limited }: { closed: number; fil
   if (!total) return "Nothing is hidden";
   const why = [closed && `${closed} not opened`, filtered && `${filtered} by filters`, limited && `${limited} over the limit`].filter(Boolean);
   return `${plural(total, "object")} hidden: ${why.join(", ")}`;
+}
+
+/** One line about a path: what lies beneath, whether the answer names it, and what is disputed. Counts only. */
+export function pathWords(path: Path, model: Model, traced: boolean): string {
+  const anchor = model.nodes.get(path.anchor)!;
+  const count = (type: NodeType) => [...path.beneath].filter((id) => model.nodes.get(id)!.type === type).length;
+  const parts: string[] = [];
+  if (anchor.type === "answer") {
+    const findings = count("finding");
+    parts.push(findings ? `The answer names ${plural(findings, "finding")}. Select one to trace it further.` : "The answer names no finding.");
+  } else if (!traced) {
+    parts.push(`${anchor.ref} and what is one link away from it.`);
+  } else if (["finding", "statement", "ledger_item", "challenge", "next_step", "participant_answer"].includes(anchor.type)) {
+    const through = [count("finding") && plural(count("finding"), "finding"), count("statement") && plural(count("statement"), "statement"), count("ledger_item") && plural(count("ledger_item"), "premise")].filter(Boolean).join(" and ");
+    const exhibits = count("entry");
+    parts.push(`${anchor.ref} is traced to ${exhibits ? plural(exhibits, "exhibit") : "no exhibit"}${through ? ` through ${through}` : ""}.`);
+  } else {
+    parts.push(`What leads to ${anchor.ref}, as far as it is drawn.`);
+  }
+  if (anchor.type === "finding") parts.push(path.answered ? "The answer names it." : "The answer does not name it.");
+  const standing = path.disputes.filter((dispute) => dispute.standing).length;
+  if (path.disputes.length) {
+    const kind = path.disputes.some(({ id }) => model.nodes.get(id)!.type === "objection") ? ["challenge or objection", "challenges and objections"] : ["challenge", "challenges"];
+    parts.push(`${plural(path.disputes.length, kind[0]!, kind[1])} ${path.disputes.length === 1 ? "is" : "are"} aimed at it or at what lies beneath; ${standing} still ${standing === 1 ? "stands" : "stand"}.`);
+  }
+  return parts.join(" ");
+}
+
+/** What the run's own trace of a finding counts although no link leads there. */
+export function beyondWords(premises: number, challenges: number): string {
+  const parts = [premises && plural(premises, "premise"), challenges && plural(challenges, "challenge")].filter(Boolean);
+  return parts.length ? `The run's own trace also counts ${parts.join(" and ")} found through an overlapping quote, without a recorded link.` : "";
 }

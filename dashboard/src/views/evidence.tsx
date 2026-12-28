@@ -305,7 +305,7 @@ export function Evidence() {
                             )}
                           >
                             {header.column.getCanSort() ? (
-                              <button type="button" onClick={header.column.getToggleSortingHandler()} className={cn("uppercase hover:text-foreground", numeric ? "text-right" : "text-left")}>
+                              <button type="button" onClick={header.column.getToggleSortingHandler()} className={cn("hover:text-foreground", numeric ? "text-right" : "text-left")}>
                                 {label}
                                 {sorted === "asc" && <ArrowUp aria-hidden className="ml-0.5 inline size-3" />}
                                 {sorted === "desc" && <ArrowDown aria-hidden className="ml-0.5 inline size-3" />}

@@ -1,4 +1,5 @@
 /** What the reader can switch, and what the rules of the analysis make of it. */
+import { OriginTag } from "@/components/shared/origin";
 import { RefList } from "@/components/shared/ref-link";
 import { Button } from "@/components/ui/knowns/button";
 import type { Condition, Decision } from "@/lib/bundle-types";
@@ -25,9 +26,9 @@ function Switches({
   used: ReadonlySet<string>;
 }) {
   return (
-    <fieldset className="not-first:mt-7">
-      <legend className="label mb-1 text-primary">{title}</legend>
-      <p className="mb-2 text-[12px] text-muted-foreground">{explain}</p>
+    <fieldset className="min-w-0">
+      <legend className="label mb-1">{title}</legend>
+      <p className="measure type-note mb-2 text-muted-foreground">{explain}</p>
       {items.length ? (
         <ul className="divide-y divide-border border-y border-border">
           {items.map((item) => {
@@ -85,7 +86,7 @@ function Rule({ result, isOn, names }: { result: RuleResult; isOn: (id: string) 
   return (
     <li className={cn("border p-3.5 text-[13px]", applies ? "border-primary bg-panel" : "border-border")}>
       <p className="flex flex-wrap items-baseline justify-between gap-x-3">
-        <span className="font-mono text-[12px] text-primary">{rule.id}</span>
+        <span className="machine text-primary">{rule.id}</span>
         <span className={cn("label", applies ? "text-primary" : "text-muted-foreground")}>{STATE[state]}</span>
       </p>
       <p className="label mt-2 mb-1 text-muted-foreground">When all of this is so</p>
@@ -119,15 +120,7 @@ function Rule({ result, isOn, names }: { result: RuleResult; isOn: (id: string) 
   );
 }
 
-export function Assumptions({
-  decision,
-  evaluation,
-  comparison,
-  isOn,
-  set,
-  reset,
-  names,
-}: {
+interface SwitchProps {
   decision: Decision;
   evaluation: Evaluation;
   comparison: Comparison;
@@ -135,33 +128,64 @@ export function Assumptions({
   set: (id: string, on: boolean) => void;
   reset: () => void;
   names: Names;
-}) {
-  const { verdict, assumptions, preferences } = decision;
-  const { changed, unused } = comparison;
-  const used = usedConditions(decision);
+}
+
+/** Stays focusable when there is nothing to reset, so that the keyboard does not lose its place after use. */
+const Reset = ({ changed, reset }: { changed: boolean; reset: () => void }) => (
+  <Button size="sm" variant="secondary" className="mt-5 aria-disabled:cursor-default aria-disabled:opacity-60" aria-disabled={!changed} onClick={() => changed && reset()}>
+    Reset to the analysis' assumptions
+  </Button>
+);
+
+/** What the rules favour now. Not announced here: the view has one live region for it, whichever part is open. */
+function Outcome({ evaluation, comparison: { unused }, names }: Pick<SwitchProps, "evaluation" | "comparison" | "names">) {
   return (
-    <div className="mt-4 grid gap-x-12 gap-y-8 @5xl:grid-cols-2">
+    <>
+      <h3 className="label mb-1">What the rules make of it</h3>
+      <p className="mb-2 font-medium">{favouredText(evaluation, names)}</p>
+      {unused.length > 0 && <p className="type-note mb-2">{unusedText(unused, names)}</p>}
+    </>
+  );
+}
+
+/** The preferences of the bundle: they belong to the person who decides. */
+export function Criteria({ decision, evaluation, comparison, isOn, set, reset, names }: SwitchProps) {
+  return (
+    // The label is for the wording only: what somebody wants is not a recommendation.
+    <div className="grid gap-x-12 gap-y-6 border border-border-strong bg-panel p-4 @5xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] @5xl:p-5">
+      <Switches
+        title="What you want"
+        explain="Yours to set. A model can check a recommendation against them, but it does not set them. The wording is the analysis' reading of what was said; switch off what is not so."
+        items={decision.preferences}
+        isOn={isOn}
+        set={set}
+        needed={decision.verdict.conditional_on}
+        used={usedConditions(decision)}
+      />
+      <div>
+        <Outcome evaluation={evaluation} comparison={comparison} names={names} />
+        <p className="type-note text-muted-foreground">
+          Whether they hold is for you to say. Their wording, and the rules: <OriginTag origin="decision_recommendation" />
+        </p>
+        <Reset changed={comparison.changed.length > 0} reset={reset} />
+      </div>
+    </div>
+  );
+}
+
+export function Assumptions({ decision, evaluation, comparison, isOn, set, reset, names }: SwitchProps) {
+  return (
+    <div className="grid gap-x-12 gap-y-8 @5xl:grid-cols-2">
       <div className="self-start @5xl:sticky @5xl:top-0">
-        <Switches title="Assumptions" explain="What is taken to be the case. A switch says what to assume, not what is true." items={assumptions} isOn={isOn} set={set} needed={verdict.conditional_on} used={used} />
-        <Switches title="Preferences" explain="What the person is taken to want. Nobody else can settle these." items={preferences} isOn={isOn} set={set} needed={verdict.conditional_on} used={used} />
-        {/* Stays focusable when there is nothing to reset, so that the keyboard does not lose its place after use. */}
-        <Button size="sm" variant="secondary" className="mt-5 aria-disabled:cursor-default aria-disabled:opacity-60" aria-disabled={!changed.length} onClick={() => changed.length && reset()}>
-          Reset to the analysis' assumptions
-        </Button>
+        <Switches title="Assumptions" explain="What is taken to be the case. A switch says what to assume, not what is true." items={decision.assumptions} isOn={isOn} set={set} needed={decision.verdict.conditional_on} used={usedConditions(decision)} />
+        <Reset changed={comparison.changed.length > 0} reset={reset} />
       </div>
       <div>
         {/* Stays in sight beside the switches, which are taller than the screen. */}
         <div className="z-10 bg-background pb-1 @5xl:sticky @5xl:-top-6 @5xl:pt-2">
-        <h3 className="label mb-1 text-primary">What the rules make of it</h3>
-        <p role="status" className="mb-2 text-[15px] leading-relaxed font-medium">
-          {favouredText(evaluation, names)}
-        </p>
-        {/* Always there, so that a screen reader announces the text when it appears. */}
-        <p role="status" className="text-[13px] not-empty:mb-2">
-          {unused.length > 0 && unusedText(unused, names)}
-        </p>
+          <Outcome evaluation={evaluation} comparison={comparison} names={names} />
         </div>
-        <p className="mb-4 text-[12px] text-muted-foreground">
+        <p className="type-note mb-4 text-muted-foreground">
           The rules are part of the same analysis as the verdict. A rule that favours the verdict's option is not independent support for it.
         </p>
         {evaluation.rules.length ? (

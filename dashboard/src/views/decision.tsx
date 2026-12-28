@@ -1,26 +1,28 @@
-/** The Decision view: the verdict first, then the options, what they depend on, and what would turn the verdict round. */
+/** The Decision view: a brief that is read in seconds, and behind it, on demand, everything the brief rests on. */
 import { Scale } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { ArmScope } from "@/app/arm-context";
 import { useBundle } from "@/app/bundle-context";
 import { href } from "@/app/router";
 import { focusAfter } from "@/app/focus";
 import { useMedia } from "@/app/use-media";
-import { Section, ViewHeader } from "@/components/shared/layout";
-import { LongText } from "@/components/shared/long-text";
-import { OriginBlock } from "@/components/shared/origin";
+import { DisclosureLine, DisclosureSection, openDisclosure } from "@/components/shared/disclosure";
+import { ViewHeader } from "@/components/shared/layout";
+import { splitLead } from "@/components/shared/long-text";
 import { Button } from "@/components/ui/knowns/button";
 import { Empty } from "@/components/ui/knowns/empty";
 import type { AnalysisProvenance, Decision } from "@/lib/bundle-types";
 import { utc } from "@/lib/format";
 import { METHOD } from "@/lib/labels";
 import { cn } from "@/lib/utils";
-import { Assumptions } from "./decision/assumptions";
+import { Assumptions, Criteria } from "./decision/assumptions";
+import { reversals } from "./decision/brief";
 import { DecisionMap } from "./decision/map";
-import { Reasons } from "./decision/marks";
+import { None, Reasons } from "./decision/marks";
+import { Methods } from "./decision/methods";
 import { compareWithVerdict, conditionsOf, defaultToggles, evaluate, verdictColumns, type Toggles } from "./decision/model";
 import { OptionList, type OptionsState } from "./decision/options";
-import { Methods, VerdictPanel, type Names } from "./decision/verdict";
+import { favouredText, unusedText, VerdictPanel, type Names } from "./decision/verdict";
 
 const QUALITATIVE = "Qualitative decision logic: no probabilities or expected values were estimated.";
 
@@ -95,12 +97,6 @@ function Content({ decision, provenance }: { decision: Decision; provenance: Ana
   const [chosenForm, setForm] = useState<"map" | "list" | null>(null);
   const form = !canMap ? "list" : (chosenForm ?? (roomy ? "map" : "list"));
 
-  const assumptions = useRef<HTMLDivElement>(null);
-  const adjust = () => {
-    assumptions.current?.scrollIntoView();
-    assumptions.current?.focus({ preventScroll: true });
-  };
-
   /** Whose verdict the headline repeats. The rule by which it was picked is in the author's note, not in the bundle's fields. */
   const { bundle } = useBundle();
   const source = useMemo(() => {
@@ -112,39 +108,101 @@ function Content({ decision, provenance }: { decision: Decision; provenance: Ana
     });
     return `${names.join(" and ")}, one of ${decision.verdicts_by_source.length} methods`;
   }, [decision, bundle]);
-  const note = useRef<HTMLElement>(null);
-  const showNote = () => {
-    note.current?.scrollIntoView({ block: "center" });
-    note.current?.focus({ preventScroll: true });
+
+  const about = (
+    <DisclosureLine id="about-decision" line={`${source ? `This is the verdict of ${source}. ` : ""}${decision.note ? "How it was selected: see the author's note" : "Who wrote it"}`}>
+      {decision.note && (
+        <>
+          <p className="label mb-1">Author's note</p>
+          <p className="whitespace-pre-line">{decision.note}</p>
+        </>
+      )}
+      <p className="mt-2">
+        Written by <span className="machine">{provenance.author_model}</span> after the run, {utc(provenance.written_utc)}. A reference shows what a sentence names as its support; it does not show that the support is sound.
+      </p>
+    </DisclosureLine>
+  );
+  const { assumptions, preferences, verdict } = decision;
+  const wants = verdict.conditional_on.some((id) => preferences.some((p) => p.id === id));
+  const adjust = (
+    <>
+      <Button size="sm" variant="secondary" onClick={() => openDisclosure("assumptions")}>
+        Change the assumptions
+      </Button>
+      {wants && (
+        <Button size="sm" variant="secondary" onClick={() => openDisclosure("criteria")}>
+          Change your criteria
+        </Button>
+      )}
+    </>
+  );
+  const [question, more] = splitLead(decision.question);
+  const turn = reversals(decision);
+  const switches = { decision, evaluation, comparison, isOn, set: (id: string, on: boolean) => change({ ...toggles, [id]: on }), reset, names };
+  const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+  const changedIn = (items: readonly { id: string }[]) => {
+    const n = items.filter((item) => comparison.changed.includes(item.id)).length;
+    return n ? `, ${n} changed by you` : "";
   };
 
   return (
     <>
-      <ViewHeader title="Decision" lead={decision.question}>
-        <p className="mt-2 text-[13px] font-medium">{QUALITATIVE}</p>
+      <ViewHeader title="Decision">
+        {more ? (
+          <DisclosureLine className="mt-1" line={question}>
+            {more}
+          </DisclosureLine>
+        ) : (
+          <p className="type-note measure mt-1 text-muted-foreground">{question}</p>
+        )}
       </ViewHeader>
 
-      <OriginBlock origin="decision_recommendation">
-        <VerdictPanel decision={decision} evaluation={evaluation} comparison={comparison} isOn={isOn} names={names} source={source} onSource={showNote} onAdjust={adjust} onReset={resetFromBanner} />
-        <aside ref={note} tabIndex={-1} aria-label="About this decision" className="mt-4 text-[13px] text-muted-foreground outline-none">
-          {decision.note && (
-            <>
-              <h2 className="label mb-1">Author's note</h2>
-              <LongText by="paragraph" className="max-w-[95ch]" text={decision.note} rest="The rest of the author's note" />
-            </>
-          )}
-          <p className="mt-2 max-w-[95ch]">
-            Written by {provenance.author_model} after the run, {utc(provenance.written_utc)}. A reference shows what a sentence names as its support; it does not show that the support is sound.
-          </p>
-        </aside>
-      </OriginBlock>
+      {/* One live region for the switches, whichever part is open. The same words stand beside the switches. */}
+      <div className="relative">
+        <p role="status" className="sr-only">
+          {favouredText(evaluation, names)}
+        </p>
+        <p role="status" className="sr-only">
+          {comparison.unused.length > 0 && unusedText(comparison.unused, names)}
+        </p>
+      </div>
+
+      <VerdictPanel decision={decision} evaluation={evaluation} comparison={comparison} isOn={isOn} names={names} about={about} adjust={adjust} onReset={resetFromBanner} />
+      <p className="type-note mt-3 mb-6 text-muted-foreground">{QUALITATIVE}</p>
+
+      <DisclosureSection id="statement" title="The full statement" hint={`${comparison.banner === "reader" ? "of the recorded verdict, " : ""}and the model's own note on how sure it is`} origin="decision_recommendation">
+        <p className="measure whitespace-pre-line">{verdict.statement}</p>
+        <h3 className="label mt-5 mb-1">The model's note on how sure it is</h3>
+        <p className="measure">{verdict.confidence_note || <None />}</p>
+      </DisclosureSection>
+
+      <DisclosureSection id="reversal" title="What would reverse the decision" hint={count(turn.verdict.length + turn.others.length, "condition")} origin="decision_recommendation">
+        <h3 className="label mb-2">The verdict would reverse if</h3>
+        <Reasons items={turn.verdict} className="measure" />
+        {turn.others.length > 0 && (
+          <>
+            <h3 className="label mt-6 mb-2">Reopen the decision, whichever option you chose, if</h3>
+            <Reasons items={turn.others} className="measure" />
+          </>
+        )}
+      </DisclosureSection>
+
+      <DisclosureSection id="criteria" title="Criteria that are yours" hint={`${count(preferences.length, "criterion", "criteria")}${changedIn(preferences)}`}>
+        <Criteria {...switches} />
+      </DisclosureSection>
+
+      <DisclosureSection id="assumptions" title="Assumptions and rules" hint={`${count(assumptions.length, "assumption")}, ${count(decision.rules.length, "rule")}${changedIn(assumptions)}`} origin="decision_recommendation">
+        <p className="measure type-note mb-4 text-muted-foreground">
+          Switch what is assumed. The rules are those of the analysis, applied as written; the switches are kept until the bundle is closed and are never stored.
+        </p>
+        <Assumptions {...switches} />
+      </DisclosureSection>
 
       <Methods decision={decision} names={names} />
 
-      <Section
-        title="The options"
-        lead="What each option needs, costs and leaves open. Open an option to see its parts."
-        actions={
+      <DisclosureSection id="options" title="The options" hint={count(decision.options.length, "option")} origin="decision_recommendation" lazy>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+          <p className="type-note text-muted-foreground">What each option needs, costs and leaves open. Open an option to see its parts.</p>
           <div className="flex flex-wrap items-center gap-2">
             <Button size="sm" variant="ghost" onClick={() => setOpen(allOpen ? new Set() : new Set(decision.options.map((o) => o.id)))}>
               {allOpen ? "Close all" : "Open all"}
@@ -165,27 +223,9 @@ function Content({ decision, provenance }: { decision: Decision; provenance: Ana
               </div>
             )}
           </div>
-        }
-      >
-        <OriginBlock origin="decision_recommendation">{form === "map" ? <DecisionMap decision={decision} state={state} /> : <OptionList {...state} />}</OriginBlock>
-      </Section>
-
-      <div ref={assumptions} tabIndex={-1} role="group" aria-label="Assumptions and preferences" className="outline-none">
-        <Section
-          title="What if something else holds?"
-          lead="Switch what is assumed and what is wanted. The rules are those of the analysis, applied as written; the switches are kept until the bundle is closed and are never stored."
-        >
-          <OriginBlock origin="decision_recommendation">
-            <Assumptions decision={decision} evaluation={evaluation} comparison={comparison} isOn={isOn} set={(id, on) => change({ ...toggles, [id]: on })} reset={reset} names={names} />
-          </OriginBlock>
-        </Section>
-      </div>
-
-      <Section title="What would reverse the decision" lead="Events or facts that should make you reopen the decision, whichever option you chose.">
-        <OriginBlock origin="decision_recommendation">
-          <Reasons items={decision.reversal_conditions} className="measure" />
-        </OriginBlock>
-      </Section>
+        </div>
+        {form === "map" ? <DecisionMap decision={decision} state={state} /> : <OptionList {...state} />}
+      </DisclosureSection>
     </>
   );
 }

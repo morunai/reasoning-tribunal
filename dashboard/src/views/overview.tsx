@@ -7,7 +7,7 @@ import { CaseNote } from "@/components/shared/case-note";
 import { DataTable } from "@/components/shared/data-table";
 import { Facts, Section, ViewHeader } from "@/components/shared/layout";
 import { MetricsTable } from "@/components/shared/metrics-table";
-import { OriginBlock } from "@/components/shared/origin";
+import { LayerObject, OriginBlock } from "@/components/shared/origin";
 import { RefLink, RefList } from "@/components/shared/ref-link";
 import { Empty } from "@/components/ui/knowns/empty";
 import { bytes, NONE, plural, sentTime, utc } from "@/lib/format";
@@ -46,15 +46,17 @@ export function Overview() {
   return (
     <>
       <ViewHeader title="Overview" />
-      <div className="chamfer grid gap-x-12 gap-y-7 border border-border bg-panel p-5 @5xl:grid-cols-[minmax(0,1fr)_21rem]">
+      <LayerObject origin="experiment" as="div">
+        <div className="grid gap-x-12 gap-y-7 @5xl:grid-cols-[minmax(0,1fr)_21rem]">
         <section aria-labelledby="question">
           <h2 id="question" className="label mb-2 text-primary">
             The question
           </h2>
-          <p className="measure text-[19px] leading-[1.6] whitespace-pre-line">{bundle.case.question.trim()}</p>
+          <p className="measure type-lead whitespace-pre-line">{bundle.case.question.trim()}</p>
         </section>
         {roomy && material}
-      </div>
+        </div>
+      </LayerObject>
 
       {run && selected ? (
         <>
@@ -71,6 +73,7 @@ export function Overview() {
               )}
               <div>
               <Facts
+                className="sm:grid-cols-[7.5rem_1fr]"
                 items={[
                   ["Built on", <RefList refs={run.answer.basis} />],
                   [
@@ -102,14 +105,12 @@ export function Overview() {
 
           {!roomy && <div className="mt-10 border-t border-border pt-4">{material}</div>}
 
-          <Section title={`Findings of run ${selected.id}`} lead="Each finding with what it quotes. The stamp repeats the label a model chose. A flag marks a finding that the synthesis calls contested, or a serious challenge beneath it that still stands. Challenges filed as a note are listed in the inspector. A flag does not mean that the challenge is right.">
-            <OriginBlock origin="experiment">
-              <div className="grid grid-cols-[minmax(0,1fr)] gap-3 @3xl:grid-cols-2">
-                {run.findings.map((finding) => (
-                  <CaseNote key={finding.id} finding={finding} arm={selected.id} />
-                ))}
-              </div>
-            </OriginBlock>
+          <Section title={`Findings of run ${selected.id}`} origin="experiment" lead="Each finding with what it quotes. The stamp repeats the label a model chose. A flag marks a finding that the synthesis calls contested, or a serious challenge beneath it that still stands. Challenges filed as a note are listed in the inspector. A flag does not mean that the challenge is right.">
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-3 @3xl:grid-cols-2">
+              {run.findings.map((finding) => (
+                <CaseNote key={finding.id} finding={finding} arm={selected.id} />
+              ))}
+            </div>
           </Section>
 
           <Section

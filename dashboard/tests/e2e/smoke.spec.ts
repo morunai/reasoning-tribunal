@@ -26,10 +26,12 @@ const VIEWS = [
   ["overview", "Overview", "What the runs recorded"],
   ["evidence", "Evidence", "13 passages in all"],
   ["graph", "Argument graph", "No line means that one thing caused another"],
-  ["timeline", "Timeline", "No passage of this case has a date"],
+  ["timeline", "Timeline", "Source order is available. It is not chronological order."],
   ["hypotheses", "Hypotheses", "They are not findings of the experiment"],
+  ["hypotheses", "Hypotheses", "What this does not explain"],
+  ["hypotheses?layout=board&h=H2", "Hypotheses", "Back to H2 in the comparison"],
   ["decision", "Decision", "Verdict, a conditional recommendation"],
-  ["benchmark", "Benchmark lab", "Relative to arm A"],
+  ["benchmark", "Benchmark lab", "What the extra effort changed"],
   ["benchmark?tab=record", "Benchmark lab", "26 still stand, 6 of them after a revision that nobody checked again"],
   ["benchmark?tab=answers", "Benchmark lab", "The neutral copy made for scoring"],
   ["benchmark?tab=study", "Benchmark lab", "Verdicts side by side"],
@@ -38,7 +40,7 @@ const VIEWS = [
 
 /** What the views say when a bundle holds the runs alone. */
 const BARE_VIEWS = [
-  ["timeline", "Timeline", "No passage of this case has a date"],
+  ["timeline", "Timeline", "Source order is available. It is not chronological order."],
   ["hypotheses", "Hypotheses", "No analysis was written for this bundle"],
   ["decision", "Decision", "This bundle has no analysis"],
   ["benchmark?tab=study", "Benchmark lab", "This bundle has no decision study"],
@@ -71,6 +73,9 @@ const fits = async (page: Page, what: string) => {
   expect(overflow[0], `${what} is wider than the screen`).toBeLessThanOrEqual(0);
   expect(overflow[1], `${what} makes the page higher than the screen`).toBeLessThanOrEqual(0);
 };
+
+/** Opens a closed part of a view by its heading. */
+const open = (page: Page, title: string) => page.getByRole("heading", { level: 2, name: title, exact: true }).click();
 
 const choose = async (page: Page, label: string, option: string) => {
   await page.getByRole("combobox", { name: label }).click();
@@ -118,6 +123,7 @@ for (const [width, height] of [[1440, 900], [390, 844]] as const) {
         await page.goto("/#/hypotheses?layout=map");
         await expect(page.getByRole("button", { name: /^Hypothesis H1: / })).toBeVisible();
         await page.goto("/#/decision");
+        await open(page, "The options");
         await expect(page.getByRole("group", { name: /^Map of the options/ }).getByText("Stay in Harrowmere", { exact: true })).toBeVisible();
       });
 
@@ -152,7 +158,10 @@ for (const [width, height] of [[1440, 900], [390, 844]] as const) {
         await expect(page.getByText("Accept the post").first()).toBeVisible();
         await expect(page.getByText("chooses the option marked as status quo")).toBeVisible();
         await page.keyboard.press("Escape");
-        await expect(page.getByRole("contentinfo", { name: "Status" })).toContainText("Recommendation");
+        // The layer of the view: in the status line where there is one, else above the title.
+        const layer = width < 900 ? page.getByRole("main").locator("header").first() : page.getByRole("contentinfo", { name: "Status" });
+        await expect(layer).toContainText("Recommendation");
+        await expect(page.getByRole("contentinfo", { name: "Status" })).toHaveCount(width < 900 ? 0 : 1);
         await page.goto("/#/evidence");
         await choose(page, "Thread", "garden");
         await expect(page.getByRole("status").filter({ hasText: "2 of 16 passages shown" })).toBeVisible();
@@ -234,6 +243,8 @@ test("the outline of the graph by keyboard", async ({ page }) => {
 test("an assumption switched by keyboard changes the favoured option", async ({ page }) => {
   await openFull(page);
   await page.goto("/#/decision");
+  await open(page, "Criteria that are yours");
+  await open(page, "Assumptions and rules");
   const verdict = page.locator("#verdict");
   const rules = page.getByRole("status").filter({ hasText: "The rules favour" });
   await expect(verdict).toHaveText("Ask for more time");
@@ -254,19 +265,16 @@ test("an assumption switched by keyboard changes the favoured option", async ({ 
   expect(await page.evaluate(() => localStorage.length + sessionStorage.length)).toBe(0);
 });
 
-test("only confirmed links: the filter by keyboard changes every count", async ({ page }) => {
+test("only confirmed links: the filter works by keyboard", async ({ page }) => {
   await openFull(page);
   await page.goto("/#/hypotheses?layout=matrix");
   const status = page.getByRole("status").filter({ hasText: "links" });
-  const counts = page.getByRole("row", { name: /^Number of links/ });
   await expect(status).toHaveText("8 links: 2 confirmed, 2 disputed, 2 not reviewed, 2 rejected");
-  await expect(counts).toContainText("In support 2: 1 confirmed, 0 disputed, 1 not reviewed");
-  await expect(counts).toContainText("Against 1: 0 confirmed, 1 disputed");
   await page.getByRole("checkbox", { name: "Links a second model confirmed" }).focus();
   await page.keyboard.press("Space");
   await expect(status).toHaveText("2 of 8 links shown");
-  await expect(counts).toContainText("In support 1: 1 confirmed, 0 disputed");
-  await expect(counts).toContainText("Against 0");
+  await expect(page.getByRole("row", { name: /^Number of links/ })).toHaveCount(0);
+  await expect(page.getByText("A model confirming a link does not verify the event.")).toBeVisible();
 });
 
 test("passages read as conflicting are compared, and typed dates set the period", async ({ page }) => {
@@ -356,6 +364,31 @@ test("narrow: the menu by keyboard", async ({ page }) => {
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { level: 1, name: "Evidence" })).toBeVisible();
   await expect(page.getByRole("dialog", { name: "Views" })).toBeHidden();
+});
+
+test("narrow: a compact header, the runs in a sheet and the settings in the menu", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  expect((await page.getByRole("banner").boundingBox())!.height).toBeLessThanOrEqual(56);
+  const run = page.getByRole("button", { name: /^Run D\./ });
+  await run.focus();
+  await page.keyboard.press("Enter");
+  const sheet = page.getByRole("dialog", { name: "Run" });
+  await expect(sheet.getByRole("button", { name: /^D .*shown now/ })).toBeFocused();
+  await sheet.getByRole("button", { name: /^C / }).focus();
+  await page.keyboard.press("Enter");
+  await expect(sheet).toBeHidden();
+  await expect(page.getByRole("heading", { name: "Answer of run C" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Run C\./ })).toBeFocused();
+
+  await page.getByRole("button", { name: "Open navigation" }).click();
+  const menu = page.getByRole("dialog", { name: "Views" });
+  await expect(menu.getByRole("button", { name: "Open bundle" })).toBeVisible();
+  await menu.getByRole("button", { name: "Dark theme" }).click();
+  await expect(page.locator("html")).toHaveClass(/dark/);
+  await menu.getByRole("button", { name: "Reduce motion" }).click();
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--dur-trace"))).toMatch(/^0m?s$/);
 });
 
 test("a file that does not match the format is explained", async ({ page }) => {
@@ -474,6 +507,7 @@ test("controls that remove themselves do not lose the focus", async ({ page }) =
   await expect(page.getByRole("textbox", { name: "Shown from" })).toBeFocused();
 
   await page.goto("/#/decision");
+  await open(page, "Assumptions and rules");
   await page.getByRole("switch", { name: "The deadline is still open" }).click();
   await press("Reset to the analysis' assumptions");
   await expect(page.locator("#verdict")).toBeFocused();
@@ -482,16 +516,16 @@ test("controls that remove themselves do not lose the focus", async ({ page }) =
 test("the decision says whose verdict it is, and what its rules cannot say", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/#/decision");
-  await expect(page.getByText(/^This is the verdict of S3 .*, one of 3 methods\./)).toBeVisible();
-  await page.getByRole("button", { name: "How it was selected: see the author's note" }).click();
-  const note = page.getByRole("complementary", { name: "About this decision" });
-  await expect(note).toBeFocused();
-  await expect(note.getByText(/The margin is half a point on a scale of twelve/)).toBeInViewport();
+  await page.getByText(/^This is the verdict of S3 .*, one of 3 methods\. How it was selected: see the author's note$/).click();
+  await expect(page.getByText(/The margin is half a point on a scale of twelve/)).toBeInViewport();
+  await open(page, "What each method recommends");
+  await page.getByText("Where they agree and differ, and each verdict in full").click();
   await expect(page.getByText(/S1, S2 list no condition separately/)).toBeVisible();
+  await open(page, "Assumptions and rules");
+  await page.getByRole("switch", { name: /^A9 / }).click();
   const text = await page.getByRole("main").innerText();
   expect(text).not.toMatch(/none stated|All recommend/);
-  await page.getByRole("switch", { name: /^A9 / }).click();
-  await expect(page.getByRole("status").filter({ hasText: "No rule of the analysis uses it" })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "No rule of the analysis uses it" })).toBeAttached();
   await expect(page.getByText("The verdict's conditions still hold")).toBeHidden();
 });
 
@@ -514,7 +548,11 @@ test("the comparison fits seven explanations and names what lies outside", async
   await page.goto("/#/hypotheses?layout=matrix");
   const table = page.getByRole("region", { name: "Comparison of hypotheses" });
   expect(await table.evaluate((box) => box.scrollWidth - box.clientWidth)).toBeLessThanOrEqual(1);
-  await table.evaluate((box) => box.scrollTo(0, box.scrollHeight));
+  // The table stands below the cards. Its column names stay in sight while it scrolls.
+  await table.evaluate((box) => {
+    box.scrollIntoView({ block: "end" });
+    box.scrollTo(0, box.scrollHeight);
+  });
   await expect(table.getByRole("button", { name: "Hypothesis H7" })).toBeInViewport();
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByText(/^Further to the right: .*H7/)).toBeVisible();
@@ -556,8 +594,10 @@ test("small things that change or hide what is recorded", async ({ page }) => {
   );
   expect(shown).toBe(plain);
   expect(joined).toBeLessThan(shown!);
-  // The switch in the status line is not cut off at 200% zoom.
+  // At 200% zoom the switch is in the menu, and not cut off.
   await page.setViewportSize({ width: 720, height: 450 });
+  await page.getByRole("button", { name: "Open navigation" }).click();
+  await page.getByRole("button", { name: "Reduce motion" }).scrollIntoViewIfNeeded();
   await expect(page.getByRole("button", { name: "Reduce motion" })).toBeInViewport({ ratio: 1 });
 });
 
@@ -577,4 +617,160 @@ test("narrow: a link to the present place closes the inspector", async ({ page }
   await inspector.getByRole("button", { name: "Finding F1", exact: true }).first().click();
   await inspector.getByRole("link", { name: /quoted passages in Evidence/ }).click();
   await expect(inspector).toBeHidden();
+});
+
+for (const [width, height] of [[390, 844], [1440, 900]] as const) {
+  test(`the decision brief is above the fold at ${width}x${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto("/#/decision");
+    const main = page.getByRole("main");
+    await expect(page.locator("#verdict")).toHaveText("Time-boxed inquiry with a fixed decision date and her own rule written down beforehand");
+    await expect(page.locator("#verdict")).toBeInViewport({ ratio: 1 });
+    await expect(page.locator("[data-verdict-lead]").filter({ hasText: /^Do not decline now, do not accept now, and do not let the deadline pass\.$/ })).toBeInViewport({ ratio: 1 });
+    await expect(main.getByText(/^Verdict, a conditional recommendation \(model-written, not a finding\)/)).toBeInViewport({ ratio: 1 });
+    await expect(main.getByText(/^This is the verdict of S3 .*, one of 3 methods\. How it was selected/)).toBeInViewport({ ratio: 1 });
+    await expect(main.getByText(/^Holds only while/).first()).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole("region", { name: "Rationale" }).getByRole("listitem").first()).toBeInViewport({ ratio: 1 });
+    if (width > 1000) for (const name of ["Rationale", "Unresolved", "Next actions"]) await expect(page.getByRole("region", { name })).toBeInViewport({ ratio: 1 });
+    expect(await main.evaluate((element) => element.scrollTop)).toBe(0);
+  });
+}
+
+test("the parts of the decision are closed, in a fixed order, and open by keyboard", async ({ page }) => {
+  await page.goto("/#/decision");
+  await expect(page.locator("main details.disclosure-section h2")).toHaveText(["The full statement", "What would reverse the decision", "Criteria that are yours", "Assumptions and rules", "What each method recommends", "The options"]);
+  await expect(page.locator("main details[open]")).toHaveCount(0);
+  await page.locator("#criteria > summary").focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("switch", { name: /^P1 / })).toBeVisible();
+  await expect(page.getByText(/^Yours to set\./)).toBeVisible();
+  const actions = page.getByRole("region", { name: "Next actions" });
+  await actions.getByText("All 8 actions in full; 4 cannot be undone").click();
+  await expect(actions.getByText("Cannot be undone").first()).toBeVisible();
+});
+
+test("the graph traces a finding to its exhibits, and Escape or the empty canvas clears it", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/#/graph");
+  const f2 = page.locator('[data-graph-node="finding:F2"]');
+  const inspector = page.getByRole("complementary", { name: "Inspector" });
+  const words = page.getByText(/^F2 is traced to 3 exhibits through 2 statements and 9 premises\. The answer names it\./);
+  await f2.focus();
+  await page.keyboard.press("Enter");
+  await expect(words).toBeVisible();
+  await expect(page.locator(".trace-edge").first()).toBeAttached();
+  await expect(page.locator('.graph-card[data-dim] [data-graph-node="finding:F1"]')).toBeAttached();
+  await expect(page.locator('.graph-card[data-lit] [data-graph-node="answer:answer"]')).toBeAttached();
+  await expect(inspector.getByRole("heading", { level: 3 })).toHaveText(["Original wording", "Cited passages", "Challenges", "Revisions", "Objections", "What it rests on", "Used by"]);
+  await expect(page.locator('[data-graph-node="challenge:claude.X1"]')).toHaveCount(0);
+  await page.getByRole("checkbox", { name: "Show challenges (4)" }).check();
+  await expect(page.locator('[data-graph-node="challenge:claude.X1"]')).toBeAttached();
+  // The whole path is in sight, from the exhibits to the answer.
+  for (const id of ["answer:answer", "finding:F2", "challenge:claude.X1", "entry:context:7"]) await expect(page.locator(`[data-graph-node="${id}"]`)).toBeInViewport({ ratio: 0.99 });
+  // An exhibit on the path keeps the path.
+  await page.locator('[data-graph-node="entry:context:7"]').click();
+  await expect(inspector.getByRole("heading", { level: 2 })).toHaveText("Input passage context:7");
+  await expect(words).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("[data-dim]")).toHaveCount(0);
+  await expect(inspector).toBeHidden();
+  await f2.click();
+  await expect(words).toBeVisible();
+  // Lets the view settle before the click on the empty corner.
+  await page.waitForTimeout(600);
+  const box = (await page.locator(".graph-canvas").boundingBox())!;
+  await page.mouse.click(box.x + box.width - 12, box.y + 12);
+  await expect(page.locator("[data-dim]")).toHaveCount(0);
+  await expect(inspector).toBeHidden();
+});
+
+test("the dossier shows the wording before and after a revision", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/#/graph");
+  await page.locator('[data-graph-node="finding:F13"]').click();
+  const inspector = page.getByRole("complementary", { name: "Inspector" });
+  await expect(inspector.getByText(/^Before/).first()).toBeVisible();
+  await expect(inspector.getByText(/^The finding's words are new since the audit\./)).toBeVisible();
+  await expect(inspector.getByRole("button", { name: "Audit objection audit1.O3" })).toBeVisible();
+});
+
+test("narrow: a row of the outline opens a sheet from below and gets the focus back", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/#/graph");
+  const row = page.getByRole("treeitem").filter({ hasText: "F2" }).first();
+  await expect(row).toBeVisible();
+  await expect(page.getByRole("button", { name: "Expand all" })).toHaveCount(0);
+  await row.click();
+  const sheet = page.getByRole("dialog", { name: "Inspector" });
+  await expect(sheet).toHaveAttribute("data-side", "bottom");
+  await expect(sheet.getByRole("heading", { level: 2 })).toHaveText("Finding F2 in run D");
+  await sheet.getByRole("button", { name: "Close inspector" }).click();
+  await expect(row).toBeFocused();
+  await expect(page.getByText("Selected: F2")).toBeVisible();
+  await page.getByRole("button", { name: "Expand selected branch" }).click();
+  await expect(row).toHaveAttribute("aria-expanded", "true");
+});
+
+test("hypotheses open on the comparison, and a dossier leads back to its place", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/#/hypotheses");
+  await expect(page.getByRole("tab", { name: "Comparison" })).toHaveAttribute("aria-selected", "true");
+  const first = page.getByRole("article", { name: "One earlier episode used as a template" });
+  await expect(first).toBeVisible();
+  expect((await first.boundingBox())!.y).toBeLessThan(300);
+  for (const text of ["First confirmed item in support, in the analysis' order", "First confirmed item against, in the analysis' order", "Unresolved question, the first it lists", "What this does not explain"])
+    await expect(first.getByRole("heading", { name: text })).toBeVisible();
+  await expect(first.getByText("the same source, cited 4 times")).toBeVisible();
+  await expect(page.getByText(/strongest/i)).toHaveCount(0);
+  await page.getByRole("link", { name: "Open the dossier of H2" }).click();
+  await expect(page.locator("#dossier-H2")).toBeFocused();
+  await page.getByRole("link", { name: "Back to H2 in the comparison" }).click();
+  await expect(page.locator("#open-dossier-H2")).toBeFocused();
+  await page.locator("header summary", { hasText: "written after the run" }).click();
+  await expect(page.getByText(/^Written from: /)).toBeVisible();
+});
+
+test("the timeline as known on a day, and its zoom levels", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openFull(page, dated());
+  await page.goto("/#/timeline");
+  const field = page.getByRole("textbox", { name: "As known on" });
+  await field.fill("2020-05-20");
+  await field.press("Enter");
+  await expect(page.getByRole("status").filter({ hasText: "Everything sent after this day is hidden: 2 passages." })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "3 of 3 dated passages shown" })).toBeVisible();
+  await expect(page.locator('button[data-item="E0004"]')).toHaveCount(0);
+  await expect(page.getByText("Hypotheses that link to a later passage are hidden.")).toBeVisible();
+  await expect(page.getByRole("button", { name: /cited for and against H1/ })).toHaveCount(0);
+  await page.getByRole("button", { name: "Show what came later as well" }).click();
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue("");
+  await expect(page.locator('button[data-item="E0004"]')).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Decisions", exact: true })).toHaveCount(0);
+  const zoom = page.getByRole("group", { name: "Zoom level" });
+  await zoom.getByRole("button", { name: "Months" }).click();
+  await page.getByRole("button", { name: "2 passages sent in 2020-03. Show this month by passage." }).click();
+  await expect(zoom.getByRole("button", { name: "Events" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator('button[data-item="E0001"]')).toBeFocused();
+});
+
+test("a case without dates gets an inventory", async ({ page }) => {
+  await page.goto("/#/timeline");
+  await expect(page.getByRole("heading", { name: "Chronology unavailable" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "See the passages in source order in Evidence" })).toBeVisible();
+});
+
+test("the benchmark lab leads with what changed, and keeps charts behind a disclosure on phones", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/#/benchmark");
+  await expect(page.getByRole("contentinfo", { name: "Status" })).toContainText("Several layers, each marked");
+  await expect(page.getByRole("article", { name: "What run D recorded" })).toContainText("6 of them still stand: nobody checked the new wording");
+  await expect(page.getByRole("article", { name: "What the decision study chose" })).toContainText("S1, S2 and S3 chose the same option. That does not show that it is right.");
+  await expect(page.getByText("Token counts include cached input and are not cost.")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Effort relative to arm A" }).getByRole("row", { name: /^D / })).toContainText("10×");
+  const charts = page.locator("details", { has: page.getByRole("heading", { name: "Charts per measure" }) });
+  await expect(charts).toHaveAttribute("open", "");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload();
+  await expect(charts).not.toHaveAttribute("open", "");
 });

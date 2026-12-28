@@ -2,10 +2,12 @@ import { useState } from "react";
 import { useArms } from "@/app/arm-context";
 import { useBundle } from "@/app/bundle-context";
 import { navigate, useLocation } from "@/app/router";
+import { useMedia } from "@/app/use-media";
 import { ArmsTable } from "@/components/shared/arms-table";
 import { BarPanel } from "@/components/shared/bar-panel";
+import { DisclosureSection } from "@/components/shared/disclosure";
 import { DataTable } from "@/components/shared/data-table";
-import { Section, ViewHeader } from "@/components/shared/layout";
+import { ViewHeader } from "@/components/shared/layout";
 import { Markdown } from "@/components/shared/markdown";
 import { MetricsTable } from "@/components/shared/metrics-table";
 import { OriginBlock } from "@/components/shared/origin";
@@ -13,17 +15,18 @@ import { Select } from "@/components/shared/select";
 import { Empty } from "@/components/ui/knowns/empty";
 import { Tabs, TabsList, TabsContent, TabsTrigger } from "@/components/ui/knowns/tabs";
 import type { Arm, TribunalRun } from "@/lib/bundle-types";
-import { bytes, dollars, duration, integer, plural, ratio } from "@/lib/format";
+import { bytes, dollars, duration, integer, NONE, plural } from "@/lib/format";
 import { OUTCOME, OUTCOMES } from "@/lib/labels";
-import { armAnswer, outcomeCounts, referenceArm, revisedStanding } from "@/lib/selectors";
+import { armAnswer, outcomeCounts, revisedStanding } from "@/lib/selectors";
+import { EffortMultiples, WhatChanged } from "./benchmark/changed";
 import { DecisionStudyTab } from "./decision-study";
 
-const TABS = ["cost", "record", "answers", "study"] as const;
+const TABS = ["changed", "record", "answers", "study"] as const;
 
 export function Benchmark() {
   const { params } = useLocation();
   const asked = params.get("tab");
-  const tab = TABS.find((t) => t === asked) ?? "cost";
+  const tab = TABS.find((t) => t === asked) ?? "changed";
   return (
     <>
       <ViewHeader
@@ -32,13 +35,15 @@ export function Benchmark() {
       />
       <Tabs value={tab} onValueChange={(value) => navigate("benchmark", { tab: value })} draggable={false}>
         <TabsList aria-label="Parts of the benchmark lab" flush>
-          <TabsTrigger value="cost">Effort</TabsTrigger>
+          <TabsTrigger value="changed">What changed</TabsTrigger>
           <TabsTrigger value="record">Findings and challenges</TabsTrigger>
           <TabsTrigger value="answers">Answers side by side</TabsTrigger>
           <TabsTrigger value="study">Decision Study</TabsTrigger>
         </TabsList>
-        <TabsContent value="cost">
-          <Effort />
+        <TabsContent value="changed">
+          <WhatChanged />
+          <EffortMultiples />
+          <Measures />
         </TabsContent>
         <TabsContent value="record">
           <Record />
@@ -54,77 +59,48 @@ export function Benchmark() {
   );
 }
 
-function Effort() {
+/** Every measure by itself. Open where there is room. The charts are drawn only once open, because they need a size. */
+function Measures() {
   const { arms } = useBundle().bundle;
-  const reference = referenceArm(arms);
+  const wide = useMedia("(min-width: 900px)");
   const rows = (value: (arm: Arm) => number | null) => arms.map((arm) => ({ name: arm.id, value: value(arm) }));
-  const seconds = (value: number | null) => (value === null ? "–" : value.toFixed(1));
+  const seconds = (value: number | null) => (value === null ? NONE : value.toFixed(1));
   return (
-    <>
-      <OriginBlock origin="experiment" className="mt-5">
+    <div className="mt-10">
+      <DisclosureSection title="Charts per measure" hint="tokens, time and calls of every arm" origin="experiment" defaultOpen={wide} lazy>
         <div className="grid gap-x-12 gap-y-9 @5xl:grid-cols-2">
           <BarPanel title="Input tokens" unit="tokens" note="Everything sent to the models, cached parts included." rows={rows((a) => a.input_tokens.sum)} format={integer} />
           <BarPanel title="Output tokens" unit="tokens" note="Everything the models wrote, rejected replies included." rows={rows((a) => a.output_tokens.sum)} format={integer} />
           <BarPanel title="Running time" unit="seconds" note="Start to end. Calls of one stage run at the same time. Caching can favour later arms." rows={rows((a) => a.wall_seconds)} format={seconds} />
           <BarPanel title="Calls" unit="calls" note="Requests to a model. Repetitions after a rejected reply are listed below as attempts." rows={rows((a) => a.calls)} format={integer} />
         </div>
-      </OriginBlock>
-
-      <Section title="All arms" lead="A sum covers only the calls for which the provider reported a value. Where that is not all of them, the table says how many.">
-        <OriginBlock origin="experiment">
-          <ArmsTable arms={arms} />
-        </OriginBlock>
-      </Section>
-
-      <Section
-        title="Relative to arm A"
-        lead={
-          reference
-            ? `Arm A is one call to one model (${reference.participants.join(", ")}). A ratio of 2.0× means twice as much as arm A. Arms with another model differ in more than the method. More effort is not a better result.`
-            : undefined
-        }
-      >
-        {reference ? (
-          <OriginBlock origin="experiment">
-            <DataTable
-              label="Effort relative to arm A"
-              rows={arms}
-              rowKey={(arm) => arm.id}
-              columns={[
-                { id: "arm", header: "Arm", cell: (arm) => <span className="font-mono text-[12px]">{arm.id}</span> },
-                { id: "in", header: "Input tokens", numeric: true, cell: (arm) => ratio(arm.input_tokens.sum, reference.input_tokens.sum) },
-                { id: "out", header: "Output tokens", numeric: true, cell: (arm) => ratio(arm.output_tokens.sum, reference.output_tokens.sum) },
-                { id: "time", header: "Time", numeric: true, cell: (arm) => ratio(arm.wall_seconds, reference.wall_seconds) },
-                { id: "calls", header: "Calls", numeric: true, cell: (arm) => ratio(arm.calls, reference.calls) },
-              ]}
-            />
-          </OriginBlock>
-        ) : (
-          <p className="text-muted-foreground">Arm A has no complete result in this bundle, so there is nothing to compare with.</p>
-        )}
-      </Section>
-
-      <Section title="Attempts and cost" lead="An attempt is rejected when the reply breaks a rule; the model is then asked again. A tribunal reply has more rules to break than a single model's reply.">
-        <OriginBlock origin="experiment">
-          <DataTable
-            label="Attempts, rejections and cost"
-            rows={arms}
-            rowKey={(arm) => arm.id}
-            columns={[
-              { id: "arm", header: "Arm", cell: (arm) => <span className="font-mono text-[12px]">{arm.id}</span> },
-              { id: "calls", header: "Calls", numeric: true, cell: (arm) => integer(arm.calls) },
-              { id: "attempts", header: "Attempts", numeric: true, cell: (arm) => integer(arm.attempts) },
-              { id: "rejected", header: "Rejected", numeric: true, cell: (arm) => integer(arm.rejected) },
-              { id: "failed", header: "Failed", numeric: true, cell: (arm) => integer(arm.failed) },
-              { id: "largest", header: "Largest request", numeric: true, cell: (arm) => bytes(arm.largest_request_bytes) },
-              { id: "cost", header: "Cost", numeric: true, cell: (arm) => dollars(arm.cost_usd.sum) },
-              { id: "from", header: "Cost reported for", numeric: true, cell: (arm) => `${arm.cost_usd.reported} of ${arm.cost_usd.of} calls` },
-              { id: "error", header: "Error", cell: (arm) => (arm.error ? `${arm.error.kind}: ${arm.error.message}` : "none"), className: "min-w-40" },
-            ]}
-          />
-        </OriginBlock>
-      </Section>
-    </>
+      </DisclosureSection>
+      <DisclosureSection title="Raw tables" hint={`${plural(arms.length, "arm")}: what was done, attempts, rejections and cost`} origin="experiment" defaultOpen={wide}>
+        <h3 className="font-semibold">All arms</h3>
+        <p className="measure type-note mb-3 text-muted-foreground">A sum covers only the calls for which the provider reported a value. Where that is not all of them, the table says how many.</p>
+        <ArmsTable arms={arms} />
+        <h3 className="mt-8 font-semibold">Attempts and cost</h3>
+        <p className="measure type-note mb-3 text-muted-foreground">
+          An attempt is rejected when the reply breaks a rule; the model is then asked again. A tribunal reply has more rules to break than a single model's reply.
+        </p>
+        <DataTable
+          label="Attempts, rejections and cost"
+          rows={arms}
+          rowKey={(arm) => arm.id}
+          columns={[
+            { id: "arm", header: "Arm", cell: (arm) => <span className="machine">{arm.id}</span> },
+            { id: "calls", header: "Calls", numeric: true, cell: (arm) => integer(arm.calls) },
+            { id: "attempts", header: "Attempts", numeric: true, cell: (arm) => integer(arm.attempts) },
+            { id: "rejected", header: "Rejected", numeric: true, cell: (arm) => integer(arm.rejected) },
+            { id: "failed", header: "Failed", numeric: true, cell: (arm) => integer(arm.failed) },
+            { id: "largest", header: "Largest request", numeric: true, cell: (arm) => bytes(arm.largest_request_bytes) },
+            { id: "cost", header: "Cost", numeric: true, cell: (arm) => dollars(arm.cost_usd.sum) },
+            { id: "from", header: "Cost reported for", numeric: true, cell: (arm) => `${arm.cost_usd.reported} of ${arm.cost_usd.of} calls` },
+            { id: "error", header: "Error", cell: (arm) => (arm.error ? `${arm.error.kind}: ${arm.error.message}` : "none"), className: "min-w-40" },
+          ]}
+        />
+      </DisclosureSection>
+    </div>
   );
 }
 

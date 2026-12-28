@@ -2,13 +2,22 @@
 
 const LONG = 320;
 
+/**
+ * The first full sentence, however long the text is, and the rest. For one-line items: a claim is shortened to a whole
+ * sentence, never cut inside one. `rest` is null when the text is one sentence.
+ */
+export function splitLead(text: string): [lead: string, rest: string | null] {
+  const end = /[.!?]["”’)]?\s+(?=["“‘(]?\p{Lu})/u.exec(text);
+  if (!end) return [text.trim(), null];
+  const at = end.index + end[0].length;
+  return [text.slice(0, at).trim(), text.slice(at)];
+}
+
 /** Splits after the first full sentence. Null when the text is short or has no such place. */
 export function firstSentence(text: string): [first: string, rest: string] | null {
   if (text.length <= LONG) return null;
-  const end = /[.!?]["”’)]?\s+(?=["“‘(]?\p{Lu})/u.exec(text);
-  if (!end) return null;
-  const at = end.index + end[0].length;
-  return [text.slice(0, at).trim(), text.slice(at)];
+  const [lead, rest] = splitLead(text);
+  return rest === null ? null : [lead, rest];
 }
 
 /** Splits after the first paragraph. Null when there is only one. */
@@ -23,7 +32,7 @@ export function LongText({ text, rest, by = "sentence", className }: { text: str
   return (
     <div className={className}>
       <p>{parts[0]}</p>
-      <details className="mt-1">
+      <details className="disclosure mt-1">
         <summary className="w-fit text-primary">{rest}</summary>
         <p className="mt-1 whitespace-pre-line">{parts[1]}</p>
       </details>

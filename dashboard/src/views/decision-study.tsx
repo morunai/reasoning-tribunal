@@ -158,12 +158,13 @@ function Study({ study }: { study: DecisionStudy }) {
     <>
       <div className="mt-5 grid gap-x-12 gap-y-6 @5xl:grid-cols-[minmax(0,1fr)_24rem]">
         <OriginBlock origin="decision_recommendation">
-          <p className="measure text-[15px]">{study.question}</p>
-          <p className="measure mt-2 text-[13px] text-muted-foreground">
+          <p className="measure type-lead">{study.question}</p>
+          <p className="measure type-note mt-2 text-muted-foreground">
             Each way of deciding got the same frozen input. A verdict is a conditional recommendation from a model, not a finding of the run. The columns keep a fixed order and are not ranked.
           </p>
         </OriginBlock>
         <Facts
+          className="sm:grid-cols-[4.5rem_1fr]"
           items={[
             ["Input", study.input.description],
             ["SHA-256", <span className="font-mono text-[11.5px] break-all">{study.input.sha256}</span>],
@@ -237,9 +238,9 @@ function Study({ study }: { study: DecisionStudy }) {
                 </h3>
                 {rows.map(({ name, cell, brief }) =>
                   brief ? (
-                    <details key={name} className="mt-3">
+                    <details key={name} className="disclosure mt-3">
                       <summary className="text-[13px]">
-                        <h4 className="inline text-primary">{name}</h4> <span className="text-muted-foreground">{brief(arm)}</span>
+                        <h4 className="flex-none text-primary">{name}</h4> <span className="text-muted-foreground">{brief(arm)}</span>
                       </summary>
                       <div className="mt-1">{cell(arm)}</div>
                     </details>
@@ -263,7 +264,7 @@ function Study({ study }: { study: DecisionStudy }) {
             rows={study.arms}
             rowKey={(arm) => arm.id}
             columns={[
-              { id: "arm", header: "Arm", cell: (arm) => `${arm.id} ${arm.label}` },
+              { id: "arm", header: "Arm", className: "min-w-32", cell: (arm) => <><span className="machine">{arm.id}</span> {METHOD[arm.method]}</> },
               { id: "calls", header: "Calls", numeric: true, cell: (arm) => integer(arm.calls) },
               { id: "time", header: "Time", numeric: true, cell: (arm) => duration(arm.wall_seconds) },
               { id: "in", header: "Input tokens", numeric: true, cell: (arm) => integer(arm.input_tokens) },
@@ -274,6 +275,9 @@ function Study({ study }: { study: DecisionStudy }) {
               { id: "transcript", header: "Transcript", cell: (arm) => arm.transcript_ref ?? NONE, className: "pl-3" },
             ]}
           />
+          {study.arms.some((arm) => arm.wall_seconds === null || arm.input_tokens === null || arm.output_tokens === null) && (
+            <p className="type-note mt-2 text-muted-foreground">A dash means that the study did not record the number, not that it is zero.</p>
+          )}
         </OriginBlock>
       </Section>
 

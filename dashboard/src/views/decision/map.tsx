@@ -39,7 +39,7 @@ function ItemBox({ item }: { item: MapItem }) {
   const box = "nopan nodrag cursor-auto border text-left text-[13px] leading-normal select-text";
   if (item.kind === "root") {
     return (
-      <div className={cn(box, "chamfer border-border-strong bg-popover p-3.5")}>
+      <div className={cn(box, "border-border-strong bg-popover p-3.5")}>
         <p className="label text-primary">The decision</p>
         <p className="mt-2 text-[15px] leading-snug font-semibold">{state.question}</p>
         <p className="mt-2 text-[12px] text-muted-foreground">The options are in the order of the analysis, not of preference.</p>

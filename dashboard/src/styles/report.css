@@ -1,7 +1,7 @@
 /* Prose written in Markdown: arm outputs, reader reports and the research report. */
 .prose {
-  font-size: 15px;
-  line-height: 1.65;
+  font-size: 16px;
+  line-height: 1.62;
   overflow-wrap: anywhere;
 }
 .prose > * + * {
@@ -97,7 +97,7 @@
 }
 /* The reader report: book-like, inside the same frame. */
 .prose-book {
-  max-width: 64ch;
+  max-width: var(--measure);
   font-size: 17px;
   line-height: 1.75;
 }
@@ -108,8 +108,8 @@
   color: var(--primary);
 }
 .prose-compact {
-  font-size: 14px;
-  line-height: 1.6;
+  font-size: var(--type-body);
+  line-height: var(--leading-body);
 }
 
 @media print {

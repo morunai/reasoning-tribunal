@@ -23,14 +23,14 @@ const note = "mt-1.5 text-[12px] text-muted-foreground";
 export function QuoteBlock({ quote }: { quote: Quote }) {
   const { places } = quote;
   return (
-    <figure className="border border-border bg-panel">
+    <figure data-origin="experiment" className="object p-0">
       {places.map((place, i) => (
         <div key={i} className={i ? "border-t border-border" : undefined}>
-          <figcaption className="label flex flex-wrap items-center gap-x-2.5 gap-y-1 border-b border-border px-2.5 py-1 text-muted-foreground">
-            <span className="normal-case">
+          <figcaption className="label flex flex-wrap items-center gap-x-2.5 gap-y-1 border-b border-border px-2.5 py-1 pr-4 text-muted-foreground">
+            <span>
               <RefList refs={place.entry_ids} none="" />
             </span>
-            <span>{place.source}</span>
+            <span className="machine break-all">{place.source}</span>
             <span>{lines(place)}</span>
           </figcaption>
           <div className="px-2.5 py-2">

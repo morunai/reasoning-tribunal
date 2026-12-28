@@ -67,7 +67,7 @@ export function Contents({ items, lang, children }: { items: Heading[]; lang?: s
   return (
     <div className="@container">
       <div className="@4xl:grid @4xl:grid-cols-[minmax(0,44rem)_13rem] @4xl:gap-x-12 print:block">
-        <details className="no-print mb-6 border-y border-border py-2 @4xl:hidden">
+        <details className="disclosure no-print mb-6 border-y border-border py-2 @4xl:hidden">
           <summary className="text-[13px] font-medium">Contents</summary>
           <nav aria-label="Contents" className="mt-2">
             {list}
@@ -75,7 +75,7 @@ export function Contents({ items, lang, children }: { items: Heading[]; lang?: s
         </details>
         <div className="min-w-0">{children}</div>
         <nav aria-label="Contents" className="no-print sticky top-0 hidden max-h-[80dvh] self-start overflow-y-auto @4xl:block">
-          <p className="mb-2 text-[12px] font-semibold">Contents</p>
+          <p className="mb-2 label">Contents</p>
           {list}
         </nav>
       </div>

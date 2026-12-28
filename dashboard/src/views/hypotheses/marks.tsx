@@ -1,5 +1,5 @@
 /** Words and shapes of this view. A shape never stands without its word. */
-import { ClassTag, FlagTag } from "@/components/shared/origin";
+import { StatusTag } from "@/components/shared/status";
 import type { Hypothesis, ReviewedLink } from "@/lib/bundle-types";
 import { cn } from "@/lib/utils";
 import { ClassGlyph } from "@/components/shared/glyph";
@@ -16,22 +16,17 @@ const EXPLAIN: Record<Hypothesis["epistemic_status"], string> = {
   insufficient_evidence: "The input has too little on it to say more.",
 };
 
-/** The status that the author of the analysis gave, as glyph and word. */
-export function StatusTag({ status }: { status: Hypothesis["epistemic_status"] }) {
+/** The status that the author of the analysis gave, as glyph and word. None is green, and none is the status of a finding. */
+export function StatedStatus({ status }: { status: Hypothesis["epistemic_status"] }) {
   return (
     <span title={EXPLAIN[status]} className="inline-flex">
-      {status === "contested" ? (
-        <FlagTag>Contested</FlagTag>
-      ) : status === "unresolved" ? (
-        <ClassTag value="unresolved" />
-      ) : (
-        <span
-          className="label inline-flex items-center gap-1.5 border border-border-strong px-1.5 py-px"
-          style={{ color: `var(--ep-${status === "supported_as_self_report" ? "self_report" : "hypothesis"})` }}
-        >
-          <ClassGlyph value={status === "supported_as_self_report" ? "self_report" : "hypothesis"} className="size-2.5" />
-          {status === "supported_as_self_report" ? "Self-report only" : "Too little evidence"}
+      {status === "supported_as_self_report" ? (
+        <span className="status-tag label">
+          <ClassGlyph value="self_report" className="size-3" />
+          Self-report only
         </span>
+      ) : (
+        <StatusTag status={status === "contested" ? "contested" : "unresolved"}>{status === "insufficient_evidence" ? "Too little evidence" : undefined}</StatusTag>
       )}
     </span>
   );
