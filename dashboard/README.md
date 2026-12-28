@@ -65,7 +65,7 @@ src/inspector/    the panel that shows one object
 src/views/        one file per view; the larger views keep their parts in a folder of the same name
 src/components/   shared parts; ui/ holds copied components, see THIRD_PARTY.md
 src/styles/       tokens.css holds every colour, font and duration
-src/lib/          pure functions: loading, resolver, selectors, labels, report
+src/lib/          pure functions: loading, resolver, selectors, narrative (what the Reader tells), labels, report
 tests/            unit/ and e2e/; fixtures/bundles.ts has a synthetic bundle with every optional part
 ```
 

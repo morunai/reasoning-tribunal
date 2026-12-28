@@ -10,6 +10,8 @@ export interface Problem {
 export type LoadResult = { ok: true; bundle: Bundle } | { ok: false; summary: string; problems: Problem[]; more: number };
 
 const SHOWN = 40;
+/** 1.1 added the optional digest. A 1.0 bundle is read as it is, so `bundle.digest` can be undefined. */
+const VERSIONS: Bundle["schema_version"][] = ["1.0", "1.1"];
 
 /** `/arms/3/label` becomes `arms[3].label`. */
 export function readablePath(pointer: string): string {
@@ -54,9 +56,9 @@ export async function validateBundle(value: unknown): Promise<LoadResult> {
   return {
     ok: false,
     summary:
-      version === "1.0"
-        ? "This file does not match the bundle format, version 1.0."
-        : `This file says it has format version ${JSON.stringify(version)}. This dashboard reads version 1.0.`,
+      VERSIONS.some((known) => known === version)
+        ? `This file does not match the bundle format, version ${version}.`
+        : `This file says it has format version ${JSON.stringify(version)}. This dashboard reads versions ${VERSIONS.join(" and ")}.`,
     problems: problems.slice(0, SHOWN),
     more: Math.max(0, problems.length - SHOWN),
   };

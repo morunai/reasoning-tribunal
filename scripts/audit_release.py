@@ -23,6 +23,7 @@ LOCAL_ONLY = {
     ".DS_Store",
     ".reasoning-tribunal",
     "private",
+    ".private",
     ".pytest_cache",
     ".ruff_cache",
     "dist",

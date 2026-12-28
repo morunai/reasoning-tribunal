@@ -118,7 +118,7 @@ No test with a screen reader or with people who use one is recorded, and no auto
 - **Options, assumptions and rules cannot be opened in the inspector**, because no reference may name them.
 - **It does not open from `file://`.** Browsers block reading the bundle there, so even the built page needs a local server.
 - **The policy allows inline styles**, which components and charts need. `pnpm dev` also allows inline scripts; the build and `pnpm private` do not.
-- **One version of the format.** It reads bundles of version 1.0 and nothing else.
+- **Two versions of the format.** It reads bundles of version 1.0 and 1.1 and nothing else.
 - **English interface only.** Reports can be in any language.
 - **Tested in Chromium on macOS.** No result is recorded for Firefox or Safari. The browser tests are not part of the hosted workflow, which runs the unit tests and the build.
 

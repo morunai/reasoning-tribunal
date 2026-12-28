@@ -1,12 +1,27 @@
 import { describe, expect, it } from "vitest";
 import { parseBundle, readablePath, validateBundle } from "@/lib/load";
-import { demo, full } from "../fixtures/bundles";
+import { demo, digested, full } from "../fixtures/bundles";
 
 describe("loading", () => {
   it("accepts the demonstration and the extended fixture", async () => {
     expect((await validateBundle(demo())).ok).toBe(true);
     const result = await validateBundle(full());
     expect(result.ok ? [] : result.problems).toEqual([]);
+  });
+
+  it("reads version 1.0 without a digest and version 1.1 with or without one", async () => {
+    const old = { ...demo(), schema_version: "1.0" as const };
+    delete old.digest;
+    for (const bundle of [old, { ...old, digest: null }, { ...old, schema_version: "1.1", digest: null }, digested()]) {
+      const result = await validateBundle(bundle);
+      expect(result.ok ? [] : result.problems).toEqual([]);
+    }
+    const bad = digested();
+    bad.digest.conclusion.refs = [];
+    (bad.digest.support as unknown as Record<string, unknown>).score = 3;
+    const result = await validateBundle(bad);
+    expect(result).toMatchObject({ ok: false, summary: "This file does not match the bundle format, version 1.1." });
+    expect(result.ok ? [] : result.problems.map((p) => p.path)).toEqual(expect.arrayContaining(["digest.conclusion.refs", "digest.support"]));
   });
 
   it("names the place and the reason of a problem", async () => {

@@ -1,6 +1,6 @@
 /** Bundles for tests. All text is invented; the case is the synthetic one of the public demonstration. */
 import { readFileSync } from "node:fs";
-import type { Bundle, DecisionOption, Entry, Hypothesis, Review, StudyArm, Verdict } from "../../src/lib/bundle-types";
+import type { Bundle, DecisionOption, Digest, DigestReview, Entry, Hypothesis, Review, StudyArm, Verdict } from "../../src/lib/bundle-types";
 
 const DEMO = new URL("../../public/demo/demo-bundle.json", import.meta.url);
 
@@ -178,4 +178,59 @@ export function full(): Bundle {
     { lang: "vi", edition: "private", markdown: "# Kết quả\n\n## Tóm tắt\n\nCô ấy kể rằng anh ấy chưa nói gì [[F1]].\n\n## Còn lại\n\nChưa rõ.\n", author: { model: null, written_utc: null } },
   ];
   return bundle;
+}
+
+const fidelity: DigestReview = { status: "confirmed", reviewer_model: "invented-reviewer", note: null };
+const retold = { origin: "post_hoc_analysis" as const, review: fidelity };
+
+/** Version 1.1: `full()` with a small digest that agrees with run D and with the invented decision. */
+export function digested(): Bundle & { digest: Digest } {
+  const digest: Digest = {
+    origin: "post_hoc_analysis",
+    provenance: { author_model: "invented-model", written_utc: "2026-12-28T12:00:00Z", inputs: ["bundle"], note: "Invented for tests." },
+    lang: "en",
+    title: "The clock job",
+    question: "Should she turn the post down because he might leave?",
+    conclusion: { ...retold, headline: "Not on that ground alone.", body: "He has not said that he would leave. That he has not said it settles nothing either.", refs: ["answer", "F1"] },
+    support: { ...retold, statement: "It rests on one person's account and one letter.", refs: ["F1", "F7"] },
+    uncertain: [{ ...retold, text: "What his reply in the car meant.", refs: ["OQ1", "F3"] }],
+    why_it_matters: { ...retold, text: "The letter asks for an answer.", refs: ["offer-letter:3"] },
+    key_findings: [{ ...retold, title: "He has not said it", text: "By her own account he has said neither.", finding_refs: ["F1"], status_word: "user_reported" }],
+    revealed: [{ ...retold, title: "The missing question", text: "Nobody knows what she asked him.", refs: ["claude.S3"] }],
+    changed: [
+      {
+        ...retold,
+        title: "What his reply meant",
+        change_ref: "claude.S3",
+        plain_before: "He put the answer off.",
+        plain_after: "It cannot be told.",
+        why: "The account leaves out what she asked.",
+        refs: ["claude.r1.X4"],
+      },
+    ],
+    disagreements: [
+      {
+        ...retold,
+        topic: "What the tiredness explains",
+        sides: [
+          { who: "One reading", position: "The offer explains the change in him.", refs: ["claude.S5"] },
+          { who: "The other", position: "The winter does.", refs: ["codex.C14"] },
+        ],
+        resolved: "no",
+        how: "Both readings stayed on record.",
+        refs: ["F5"],
+      },
+    ],
+    recommendation: {
+      ...retold,
+      chosen_option: "ask",
+      headline: "Ask for more time first.",
+      why: ["The letter invites it."],
+      conditions: ["The date is still open."],
+      next_steps: ["Write to Port Vellum."],
+      refs: ["F6"],
+    },
+    method: { ...retold, text: "Two models read the same case and challenged each other.", limits: ["One case, run once."], refs: [] },
+  };
+  return { ...full(), schema_version: "1.1", digest };
 }
