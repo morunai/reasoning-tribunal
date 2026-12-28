@@ -1,0 +1,9 @@
+{
+  "files": [
+    {
+      "path": "public/demo/demo-bundle.json",
+      "sha256": "024424b793920c9950a7d2d249965a3af3d4737b5cb49461a93847bef6312a1b",
+      "reviewed": "2026-12-28: exported with --synthetic from the invented case examples/crossroads; frozen input compared byte for byte with that folder; scanned for e-mail addresses, local paths and credentials, none found. Not yet read by a person."
+    }
+  ]
+}

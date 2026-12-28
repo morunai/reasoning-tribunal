@@ -39,4 +39,4 @@ ignore = ["E501"]
 packages = ["src/reasoning_tribunal"]
 
 [tool.hatch.build.targets.sdist]
-include = ["/src", "/tests", "/scripts", "/examples", "/docs", "/.github", "/README.md", "/LICENSE", "/CONTRIBUTING.md", "/.env.example", "/.gitignore", "/pyproject.toml", "/uv.lock"]
+include = ["/src", "/tests", "/scripts", "/examples", "/docs", "/dashboard/schema", "/dashboard/public/demo", "/dashboard/public-allowlist.json", "/dashboard/src/lib/bundle-types.ts", "/.github", "/README.md", "/LICENSE", "/CONTRIBUTING.md", "/.env.example", "/.gitignore", "/pyproject.toml", "/uv.lock"]

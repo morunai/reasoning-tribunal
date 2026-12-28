@@ -16,6 +16,10 @@ private/
 *.pem
 *.key
 .DS_Store
+dashboard/node_modules/
+dashboard/dist/
+dashboard/.private/
+*.bundle.private.json
 
 # Local article drafting copies (published copy lives in docs/blog.md)
 /blog.md

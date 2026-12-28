@@ -1,0 +1,189 @@
+# The result bundle
+
+A bundle is one JSON file that holds the results of one case: the input, every arm of the benchmark, and optionally what a model wrote about them afterwards. The dashboard, the Reader Report and the Research Report all read this file, so they cannot tell different stories.
+
+`scripts/export_bundle.py` builds it from finished benchmark folders. It calls no model, needs only Python 3.12, and gives the same bytes for the same inputs. The exact format is [`dashboard/schema/bundle.schema.json`](../dashboard/schema/bundle.schema.json) (JSON Schema 2020-12). The TypeScript types in `dashboard/src/lib/bundle-types.ts` are generated from it with `python3 scripts/bundle_types.py`; a test fails when they are out of step.
+
+## Making one
+
+```sh
+python3 scripts/export_bundle.py --title "My case" --out ~/results/bundle.json ~/tribunal-result
+```
+
+| Option | Meaning |
+|---|---|
+| `RUN_DIR ...` | One or more output folders of `tribunal benchmark run`. They may hold different arms, but the frozen input must be identical byte for byte |
+| `--synthetic` | The case is invented and the bundle may be public. Without it the bundle is marked private |
+| `--analysis FILE` | An analysis written by a model after the run |
+| `--decision-study FILE` | The results of a decision study |
+| `--reader FILE` | A reader report in Markdown; may be repeated. `--reader-lang`, `--reader-edition`, `--reader-author` and `--reader-written` after it describe that report |
+
+A reader report can name its author itself, in front matter with `author_model`, `written_utc`, `lang` and `edition`. Options win over front matter. Defaults are `en` and `standard`; an author nobody named is `null`.
+
+The exporter writes nothing and exits with 1 if
+
+- a frozen file does not match its recorded hash, two folders have different input, or a benchmark is still running
+- a label of the run is not in the tables below
+- the result does not match the schema
+- a reference leads nowhere; all of them are listed
+- a model-written part states a percentage or a probability that is not in the run
+- the bundle is private and `--out` lies inside a Git work tree
+- `--synthetic` is given and the question and context never say "synthetic", or the bundle contains something shaped like an e-mail address, a home path or a credential
+
+A private bundle is written so that only your account can read it. The last check finds patterns, not people: it cannot see a name. What may be public is decided by the list in `dashboard/public-allowlist.json`, which holds the `path` (relative to `dashboard/`), the `sha256` and a `reviewed` note for each file.
+
+## Shape
+
+```
+schema_version   "1.0"
+bundle           id, title, created_utc, synthetic, primary_arm, generator, sources[]
+case             question, context, documents[], entries[]
+arms[]           one per way of asking; tribunal arms have `tribunal`, the others `output_markdown`
+analysis         null, or hypotheses[] and a decision
+decision_study   null, or a separate experiment on decision methods
+reader_reports[] Markdown
+```
+
+Every key is always there. `null` or `[]` means that there is nothing. No key may be added without a new schema.
+
+- `bundle.id` depends on the case and the arms only. Adding an analysis does not change it.
+- `bundle.created_utc` is when the last run ended, not when the exporter ran.
+
+### Three layers
+
+Every object that can be shown carries an `origin`. The exporter sets it; a file that claims another one is refused.
+
+| `origin` | What it is |
+|---|---|
+| `experiment` | Recorded by the run: input, findings, challenges, objections, quotes |
+| `post_hoc_analysis` | Hypotheses that a model wrote after the run |
+| `decision_recommendation` | `analysis.decision` and its verdicts, and everything in `decision_study` |
+
+Plain lists of sentences, such as `open_questions`, belong to the layer of the object that holds them.
+
+### Entries
+
+The input is cut into `case.entries`, so that a quote can point at something. The question and the context are cut up too, because most quotes come from them; `source_kind` is `question`, `context` or `document`. **Count only the kinds you mean** when you report the size of the evidence.
+
+A file with header lines of this form gives one entry per header:
+
+```
+[E0123] sent 2020-03-01 18:05 | thread garden | edited
+The text, up to the next header.
+```
+
+`sent` is kept as local time without a zone. It says when something was sent, not when anything happened. Fields that are not understood, impossible dates included, are kept as `flags`. Text before the first header becomes ordinary entries.
+
+Any other text gives one entry per paragraph, with an id made of the file name without its ending and the first line: `offer-letter:3`. Two files with the same stem keep their endings. An id in a header that occurs twice, or that could be mistaken for a finding (`F12`), is replaced in the same way; the original stays in `header_id`.
+
+Lines count from 1.
+
+### Arms
+
+`id` is the arm's name in the benchmark. If two folders have the same arm, for example a failed D and a later one, the second becomes `D.2`; `base_id` keeps the original and `source` says which folder. No arm is dropped:
+
+| `status` | Meaning |
+|---|---|
+| `complete` | Finished |
+| `partial` | A self-critique arm that failed after a full revision, which is kept |
+| `failed` | See `error`; `tribunal` is `null` |
+| `not_run` | Planned, but the benchmark was interrupted first |
+
+Tokens and costs have a `sum`, `null` if nobody reported any, and say how many attempts it covers (`reported` of `of`). `calls` counts requests, `attempts` also repetitions. Request sizes are the sizes of the stored request files, which include the reply schema and JSON quoting. Input tokens include cached ones.
+
+`output_markdown` is the neutral copy that was made for scoring, in which model names are replaced (`output_source: "eval"`). Judge scores are not carried over.
+
+### A tribunal run
+
+`arms[].tribunal` holds the answer, participants, findings, statements, ledger, challenges, changes, agreements, objections, open questions, calls and a graph. What the words mean is explained in [the evidence model](evidence-model.md) and [the protocol](protocol.md). Points that are easy to get wrong:
+
+- `answer.text` is `null` when the run reached none; then `inconclusive_reason` is set.
+- A statement appears in its last wording. Earlier ones are in `changes`. A `retracted` statement is still listed.
+- `floor` is the weakest thing beneath a finding. It is a warning, not a score.
+- A quote is `ambiguous` when its words occur in several places. The run does not know which was meant, so `places` and `entry_ids` have all of them. When it is `clipped`, show the whole `sentence` of the place.
+- After a corrected synthesis, `F3` may be another finding than the `F3` an objection was about. `target_ref` is `null` when the words objected to are gone; `target_text` still has them. `earlier_synthesis` is the version before the correction and not a result.
+- `unrepeated_challenges` were lost to a formal correction. Nobody answered them.
+
+What became of a challenge is given in the run's word (`resolution`) and as a group (`outcome`):
+
+| `outcome` | `resolution` | Stands |
+|---|---|---|
+| `answered_by_revision` | `revised` | no |
+| `answered_by_revision` | `revised, not re-examined` | **yes**: nobody checked whether the new wording meets the point |
+| `answered_by_withdrawal` | `retracted`, `target withdrawn` | no |
+| `challenge_withdrawn` | `withdrawn` | no |
+| `defended`, `qualified`, `reinstated` | the same | yes |
+| `unanswered` | `unanswered` | yes: the participant never replied |
+| `not_put_to_a_participant` | `open` | yes: it is aimed at a premise of the input or at the question, so nobody was asked to reply |
+
+That a challenge stands does not mean that it is right.
+
+### Epistemic class
+
+Findings, statements and ledger items get an `epistemic_class` from a fixed table. It repeats the label that a model chose; it is not a judgment by the program.
+
+| Label of a finding or statement | Class |
+|---|---|
+| `documented` | `direct_evidence` |
+| `user_reported` | `self_report` |
+| `inference` | `inference` |
+| `speculation` | `hypothesis` |
+| `value_judgment` | `normative` |
+| `unresolved` | `unresolved` |
+
+| Kind of a ledger item | Class |
+|---|---|
+| `document_statement` | `direct_evidence` |
+| `reported_event` | `self_report` |
+| `constraint` | `self_report` |
+| `stated_belief` | `hypothesis` |
+| `implied_assumption` | `hypothesis` |
+| `stated_value` | `normative` |
+| `open_question` | `unresolved` |
+
+`direct_evidence` means that the quoted words are in a supplied document. It does not mean that they are true, or that the statement follows from them. A `stated_belief` is the person's own interpretation. The engine ranks it below an inference, so it is not shown as an observation.
+
+### Graph
+
+`graph` contains recorded links only. Nothing is read out of the wording, and **no edge means that one thing caused another**.
+
+| `relation` | From | To |
+|---|---|---|
+| `cites` | finding, statement, ledger item, challenge | entry it quotes |
+| `derived_from` | finding | what it names as its source, usually statements |
+| `rests_on` | statement, participant's answer, next step | what it names as its basis |
+| `challenges` | challenge | its target |
+| `answered_by_revision`, `answered_by_withdrawal` | challenge | the statement or answer that was changed in reply |
+| `objects_to` | objection | finding, answer, next step or the synthesis, if the target still reads the same |
+| `in_answer` | finding | the answer |
+| `agrees_with` | participant | what it agreed with outright |
+
+Node ids are the type and the reference, as in `finding:F3`; `ref` is the reference alone. An entry has a node only if something quotes it. Open questions have no edges, because the run records none. `attributes` holds the outcome and standing of a challenge, the state of an agreement, and whether a citation is ambiguous.
+
+## References
+
+| Form | Refers to |
+|---|---|
+| `F3` | finding |
+| `claude.S2`, `claude.C4` | statement, ledger item |
+| `claude.X1`, `claude.r1.X1` | challenge from the first reading, from review round 1 |
+| `claude.answer`, `answer` | a participant's answer, the answer |
+| `audit1.O2` | objection |
+| `OQ1`, `CC1`, `NS1` | first item of `open_questions`, `change_conditions`, `next_steps` |
+| `framing` | the way the question is posed |
+| `E0123`, `offer-letter:3` | entry |
+
+Inside `arms[].tribunal` a reference belongs to that run. In an analysis, a decision study or a reader report, `F3` means the run in `bundle.primary_arm`: D if it has a result, otherwise C. Put the arm in front for another one: `C:F3`. Reader reports write `[[F3]]`, and may also name a hypothesis, `[[H1]]`.
+
+**That a reference resolves proves only that its target exists**, not that the target supports the claim. So every `supporting` and `counter` link of a hypothesis has a `review` with a `status`: `unreviewed` (the default), `confirmed`, `disputed` or `rejected`. Leave rejected links out of counts.
+
+## Written by models
+
+The input files for `--analysis` and `--decision-study` have the shape of `Analysis` and `DecisionStudy` in the schema. These may be left out, and are filled in: every `origin`, every `review` or part of one, `verdicts_by_source`, `all` or `none` of a rule, `decision`, and in a study `options`, `assessment`, `verdict`, `transcript_ref`, `decision_relevant` and the `id` of a preference. Everything else must be there.
+
+- **Hypotheses** are candidate explanations, not findings.
+- **A decision** has options, switchable assumptions and preferences, rules, and a `verdict`: the option to choose under named conditions, why, what would reverse it, and what to do next. A rule fires when everything in `all` is on and nothing in `none` is.
+- **`verdicts_by_source`** holds the verdicts of several methods, if there are several. A source called `S1` to `S9` must be an arm of the study.
+- **A decision study** compares ways of deciding from the same frozen findings: `standalone` (S1), `self_critique` (S2) and `chamber` (S3). It is separate from the benchmark. Its measurements are per arm; the scores of an assessment are per criterion and are never added up. A verdict may name options of the study or, where `options` is `null`, of `analysis.decision`.
+
+There is no field for a probability or a weight, because nothing measured one. The exporter also searches the prose for percentages and probabilities and refuses those that do not occur in the run. That search knows common English and Vietnamese wordings only; a number in words gets past it.

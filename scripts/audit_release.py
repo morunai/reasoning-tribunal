@@ -5,7 +5,7 @@ import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-PUBLIC_DIRS = {"src", "tests", "scripts", "examples", "docs", ".github"}
+PUBLIC_DIRS = {"src", "tests", "scripts", "examples", "docs", ".github", "dashboard"}
 PUBLIC_FILES = {
     "README.md",
     "LICENSE",
@@ -32,6 +32,7 @@ LOCAL_ONLY = {
 }
 IMAGE_SUFFIXES = {".jpg", ".png", ".webp"}
 MAX_IMAGE_BYTES = 400_000
+SKIPPED = (ROOT / "dashboard" / "node_modules", ROOT / "dashboard" / "dist")
 PATTERNS = {
     "absolute home path": re.compile(r"/(?:Users|home)/[A-Za-z0-9_.-]+/"),
     "private key": re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----"),
@@ -48,7 +49,7 @@ def audit():
     paths = []
     for name in PUBLIC_DIRS:
         for path in (ROOT / name).rglob("*"):
-            if "__pycache__" in path.parts:
+            if "__pycache__" in path.parts or any(path.is_relative_to(s) for s in SKIPPED):
                 continue
             if path.is_symlink():
                 errors.append("Public symlink: " + str(path.relative_to(ROOT)))

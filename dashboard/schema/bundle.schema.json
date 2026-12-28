@@ -1,0 +1,3550 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:reasoning-tribunal:bundle:1.0",
+  "title": "Bundle",
+  "description": "Result bundle of Reasoning Tribunal. Every key is always present; null or [] means absent. Described in docs/bundle.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "bundle",
+    "case",
+    "arms",
+    "analysis",
+    "decision_study",
+    "reader_reports"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "1.0"
+    },
+    "bundle": {
+      "$ref": "#/$defs/BundleInfo"
+    },
+    "case": {
+      "$ref": "#/$defs/Case"
+    },
+    "arms": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Arm"
+      },
+      "minItems": 1
+    },
+    "analysis": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Analysis"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "decision_study": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/DecisionStudy"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "reader_reports": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ReaderReport"
+      }
+    }
+  },
+  "$defs": {
+    "Ref": {
+      "description": "A reference to an object of the same bundle. Inside `arms[].tribunal` it is local to that run (F3, claude.S2, claude.r1.X1, audit1.O2, NS1, claude.answer, framing, answer, synthesis). In `analysis`, `decision_study` and reader reports it may start with an arm id (D:F3); without one it means `bundle.primary_arm`. Entry ids are used as they are. See docs/bundle.md.",
+      "type": "string",
+      "minLength": 1
+    },
+    "Origin": {
+      "description": "Which of three layers an object belongs to. Set by the exporter, never by a model. experiment: recorded by the run. post_hoc_analysis: written by a model after the run. decision_recommendation: a downstream recommendation, not a finding.",
+      "type": "string",
+      "enum": [
+        "experiment",
+        "post_hoc_analysis",
+        "decision_recommendation"
+      ]
+    },
+    "EpistemicClass": {
+      "description": "Derived from the run's own label by a fixed table. Findings and statements: documented -> direct_evidence; user_reported -> self_report; inference -> inference; speculation -> hypothesis; value_judgment -> normative; unresolved -> unresolved. Ledger items: document_statement -> direct_evidence; reported_event -> self_report; constraint -> self_report; stated_belief -> hypothesis; implied_assumption -> hypothesis; stated_value -> normative; open_question -> unresolved. direct_evidence means that the quoted words are in a supplied document, not that they are true.",
+      "type": "string",
+      "enum": [
+        "direct_evidence",
+        "self_report",
+        "inference",
+        "hypothesis",
+        "normative",
+        "unresolved"
+      ]
+    },
+    "Status": {
+      "description": "How the model that wrote a statement or finding holds it.",
+      "type": "string",
+      "enum": [
+        "documented",
+        "user_reported",
+        "inference",
+        "speculation",
+        "value_judgment",
+        "unresolved"
+      ]
+    },
+    "LedgerKind": {
+      "description": "What a passage of the input is doing, as classified by the participant that read it.",
+      "type": "string",
+      "enum": [
+        "reported_event",
+        "stated_belief",
+        "implied_assumption",
+        "stated_value",
+        "constraint",
+        "open_question",
+        "document_statement"
+      ]
+    },
+    "Floor": {
+      "description": "The weakest thing a finding or answer rests on, strongest first. A warning, not a score.",
+      "type": "string",
+      "enum": [
+        "documented",
+        "user_reported",
+        "inference",
+        "argument",
+        "value_judgment",
+        "belief",
+        "assumption",
+        "speculation",
+        "unresolved"
+      ]
+    },
+    "IssueType": {
+      "description": "What a challenge is about.",
+      "type": "string",
+      "enum": [
+        "unsupported_premise",
+        "hidden_assumption",
+        "mind_reading",
+        "confirmation_bias",
+        "motivated_reasoning",
+        "alternative_explanation",
+        "counterexample",
+        "causal_error",
+        "contradictory_evidence",
+        "missing_information",
+        "value_as_fact",
+        "scope_or_framing",
+        "status_inflation",
+        "arithmetic",
+        "other"
+      ]
+    },
+    "AuditIssue": {
+      "description": "What an auditor holds against the synthesis.",
+      "type": "string",
+      "enum": [
+        "misrepresents_record",
+        "unsupported_by_cited",
+        "overstates_certainty",
+        "omits_dissent",
+        "omits_material_point",
+        "reintroduces_withdrawn_claim",
+        "invented_content",
+        "other"
+      ]
+    },
+    "Severity": {
+      "description": "As stated by the model that raised the point.",
+      "type": "string",
+      "enum": [
+        "note",
+        "significant",
+        "critical"
+      ]
+    },
+    "Confidence": {
+      "description": "As stated by the participant with its first reading. Not calibrated.",
+      "type": "string",
+      "enum": [
+        "low",
+        "moderate",
+        "high"
+      ]
+    },
+    "Resolution": {
+      "description": "The run's own word for what became of a challenge.",
+      "type": "string",
+      "enum": [
+        "open",
+        "unanswered",
+        "defended",
+        "qualified",
+        "revised",
+        "revised, not re-examined",
+        "retracted",
+        "target withdrawn",
+        "withdrawn",
+        "reinstated"
+      ]
+    },
+    "ChallengeOutcome": {
+      "description": "Grouping of Resolution by a fixed table. answered_by_revision: revised, or 'revised, not re-examined' (then `standing` is true: nobody checked whether the new wording meets the point). answered_by_withdrawal: retracted, target withdrawn. challenge_withdrawn: withdrawn by the challenger. defended, qualified, reinstated: same word. unanswered: put to a participant that never replied. not_put_to_a_participant: 'open'; the target is a premise of the input or the framing, so no participant was asked to reply.",
+      "type": "string",
+      "enum": [
+        "answered_by_revision",
+        "answered_by_withdrawal",
+        "challenge_withdrawn",
+        "defended",
+        "qualified",
+        "reinstated",
+        "unanswered",
+        "not_put_to_a_participant"
+      ]
+    },
+    "ReplyAction": {
+      "description": "What the challenged participant said it did.",
+      "type": "string",
+      "enum": [
+        "defend",
+        "qualify",
+        "revise",
+        "retract"
+      ]
+    },
+    "ObjectionOutcome": {
+      "description": "What became of an auditor's objection. noted: a remark that needed no answer. not re-examined: the synthesis was corrected but no usable reply says whether that settled it. not repeated: made only in a rejected reply. verdict changed: first upheld, then called resolved.",
+      "type": "string",
+      "enum": [
+        "resolved",
+        "stands",
+        "noted",
+        "verdict changed",
+        "not re-examined",
+        "not repeated"
+      ]
+    },
+    "AgreementState": {
+      "description": "Whether an outright agreement still applies to what is said now.",
+      "type": "string",
+      "enum": [
+        "current",
+        "earlier wording",
+        "retracted",
+        "challenged later"
+      ]
+    },
+    "ChangeAction": {
+      "description": "What a rebuttal did.",
+      "type": "string",
+      "enum": [
+        "revised",
+        "retracted",
+        "withdrawn"
+      ]
+    },
+    "Concession": {
+      "description": "What kind of change it was, computed by the run. hedged: from asserted to not asserted. support: same words, other sources cited. challenge: a challenge was taken back. given, reason, withdrawn: about an answer.",
+      "type": "string",
+      "enum": [
+        "revised",
+        "hedged",
+        "support",
+        "retracted",
+        "withdrawn",
+        "given",
+        "reason",
+        "challenge"
+      ]
+    },
+    "SynthesisStatus": {
+      "description": "What the audit found. unaudited: no usable audit.",
+      "type": "string",
+      "enum": [
+        "audited",
+        "contested",
+        "unaudited"
+      ]
+    },
+    "ArmKind": {
+      "description": "How the case was put to the models.",
+      "type": "string",
+      "enum": [
+        "single",
+        "self_critique",
+        "tribunal_no_review",
+        "tribunal"
+      ]
+    },
+    "ArmStatus": {
+      "description": "partial: a self-critique arm that failed after at least one full revision. not_run: planned, but the benchmark was interrupted before it had a result.",
+      "type": "string",
+      "enum": [
+        "complete",
+        "partial",
+        "failed",
+        "not_run"
+      ]
+    },
+    "CallRole": {
+      "description": "Role of a tribunal call.",
+      "type": "string",
+      "enum": [
+        "assessment",
+        "review",
+        "rebuttal",
+        "synthesis",
+        "audit",
+        "repair",
+        "reaudit"
+      ]
+    },
+    "NodeType": {
+      "description": "Kinds of graph node. participant_answer is one participant's own answer; answer is the synthesis answer.",
+      "type": "string",
+      "enum": [
+        "finding",
+        "statement",
+        "ledger_item",
+        "challenge",
+        "objection",
+        "open_question",
+        "entry",
+        "answer",
+        "participant_answer",
+        "participant",
+        "framing",
+        "synthesis",
+        "next_step"
+      ]
+    },
+    "Relation": {
+      "description": "Kinds of graph edge, each copied from a recorded link. None means causality.",
+      "type": "string",
+      "enum": [
+        "cites",
+        "derived_from",
+        "rests_on",
+        "challenges",
+        "answered_by_revision",
+        "answered_by_withdrawal",
+        "objects_to",
+        "in_answer",
+        "agrees_with"
+      ]
+    },
+    "ReviewStatus": {
+      "description": "Whether an independent reviewer judged that the linked item really bears on the claim as stated. A reference that resolves proves only that its target exists.",
+      "type": "string",
+      "enum": [
+        "unreviewed",
+        "confirmed",
+        "disputed",
+        "rejected"
+      ]
+    },
+    "QuotePlace": {
+      "description": "One place where the quoted words occur.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source",
+        "first_line",
+        "last_line",
+        "text",
+        "sentence",
+        "altered",
+        "entry_ids"
+      ],
+      "properties": {
+        "source": {
+          "type": "string",
+          "description": "Document name, or question or context."
+        },
+        "first_line": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "last_line": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "text": {
+          "type": "string",
+          "description": "The source's own words."
+        },
+        "sentence": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The whole sentence, when the quote leaves part of it out."
+        },
+        "altered": {
+          "type": "boolean"
+        },
+        "entry_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "Quote": {
+      "description": "Words of the frozen input. `found` false would mean that the words were not located.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "origin",
+        "text",
+        "model_wrote",
+        "found",
+        "altered",
+        "clipped",
+        "ambiguous",
+        "source",
+        "first_line",
+        "last_line",
+        "entry_ids",
+        "places"
+      ],
+      "properties": {
+        "origin": {
+          "type": "string",
+          "const": "experiment"
+        },
+        "text": {
+          "type": "string"
+        },
+        "model_wrote": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "What the model typed, when it differs from the source."
+        },
+        "found": {
+          "type": "boolean"
+        },
+        "altered": {
+          "type": "boolean"
+        },
+        "clipped": {
+          "type": "boolean",
+          "description": "The quote is only part of a sentence; show `sentence` of its place."
+        },
+        "ambiguous": {
+          "type": "boolean",
+          "description": "The words occur in more than one place; the run does not know which was meant."
+        },
+        "source": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Main place. All places are in `places`."
+        },
+        "first_line": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "last_line": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "entry_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Entries that overlap the quote in any of its places."
+        },
+        "places": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/QuotePlace"
+          }
+        }
+      }
+    },
+    "Entry": {
+      "description": "A stretch of the frozen input: a dated excerpt with a header, or a paragraph.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "origin",
+        "id",
+        "header_id",
+        "source_kind",
+        "document",
+        "first_line",
+        "last_line",
+        "sent",
+        "thread",
+        "flags",
+        "text"
+      ],
+      "properties": {
+        "origin": {
+          "type": "string",
+          "const": "experiment"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "header_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The original identifier in brackets, when the entry has one. Usually equal to `id`."
+        },
+        "source_kind": {
+          "type": "string",
+          "enum": [
+            "question",
+            "context",
+            "document"
+          ]
+        },
+        "document": {
+          "type": "string",
+          "description": "Document name, or question or context."
+        },
+        "first_line": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "last_line": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "sent": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}(T\\d{2}:\\d{2}(:\\d{2})?)?$",
+          "description": "Local time as written, without a time zone. When it was sent, not when something happened."
+        },
+        "thread": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "flags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "text": {
+          "type": "string"
+        }
+      }
+    },
+    "Document": {
+      "description": "One frozen input file.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "source_kind",
+        "bytes",
+        "sha256"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "source_kind": {
+          "type": "string",
+          "enum": [
+            "question",
+            "context",
+            "document"
+          ]
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "Case": {
+      "description": "The frozen input, identical for every arm.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "question",
+        "context",
+        "documents",
+        "entries"
+      ],
+      "properties": {
+        "question": {
+          "type": "string"
+        },
+        "context": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "documents": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Document"
+          },
+          "description": "Supplied documents only."
+        },
+        "entries": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Entry"
+          }
+        }
+      }
+    },
+    "Source": {
+      "description": "One benchmark output folder.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "index",
+        "folder_name",
+        "plan_fingerprint",
+        "status",
+        "engine_version",
+        "mode",
+        "self_critique_rounds",
+        "started_utc",
+        "finished_utc",
+        "arms",
+        "frozen_sha256",
+        "rubric_sha256",
+        "prompt_sha256"
+      ],
+      "properties": {
+        "index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "folder_name": {
+          "type": "string",
+          "description": "Last part of the path only."
+        },
+        "plan_fingerprint": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "status": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "engine_version": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "mode": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "self_critique_rounds": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "started_utc": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "finished_utc": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "arms": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Bundle ids of the arms that came from this folder."
+        },
+        "frozen_sha256": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        },
+        "rubric_sha256": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "prompt_sha256": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        }
+      }
+    },
+    "BundleInfo": {
+      "description": "Where the bundle comes from.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "title",
+        "created_utc",
+        "synthetic",
+        "primary_arm",
+        "generator",
+        "sources"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Hash of the case and the arms. Does not change when an analysis or a reader report is added."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "created_utc": {
+          "type": "string",
+          "description": "When the last included run finished, so that the same inputs give the same file."
+        },
+        "synthetic": {
+          "type": "boolean",
+          "description": "True only when the exporter was told so. False means private."
+        },
+        "primary_arm": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The arm that references without an arm id mean. Null when no tribunal arm has a result."
+        },
+        "generator": {
+          "description": "The exporter.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "version"
+          ],
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "version": {
+              "type": "string"
+            }
+          }
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Source"
+          },
+          "minItems": 1
+        }
+      }
+    },
+    "Total": {
+      "description": "A sum over attempts. The provider may not have reported every attempt.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sum",
+        "from",
+        "reported",
+        "of"
+      ],
+      "properties": {
+        "sum": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "from": {
+          "type": "string",
+          "description": "As in the run, for example '3 of 6 calls'."
+        },
+        "reported": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Attempts that reported a value."
+        },
+        "of": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "All attempts."
+        }
+      }
+    },
+    "Role": {
+      "description": "One model role of an arm.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "provider",
+        "requested_model",
+        "reported_models",
+        "effort",
+        "usage"
+      ],
+      "properties": {
+        "provider": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "requested_model": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reported_models": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "effort": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "usage": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": {
+            "type": "number",
+            "minimum": 0
+          }
+        }
+      }
+    },
+    "RequestFile": {
+      "description": "One stored request.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "bytes"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "ArmError": {
+      "description": "Why an arm failed.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "message"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        }
+      }
+    },
+    "Arm": {
+      "description": "One way of putting the case to the models.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "origin",
+        "id",
+        "base_id",
+        "source",
+        "kind",
+        "label",
+        "status",
+        "error",
+        "calls",
+        "attempts",
+        "rejected",
+        "failed",
+        "wall_seconds",
+        "call_seconds",
+        "input_tokens",
+        "output_tokens",
+        "cost_usd",
+        "participants",
+        "roles",
+        "models_reported",
+        "largest_request_bytes",
+        "requests",
+        "output_markdown",
+        "output_source",
+        "tribunal"
+      ],
+      "properties": {
+        "origin": {
+          "type": "string",
+          "const": "experiment"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^(A|B|C|D|E-[a-z][a-z0-9_]{0,23})(\\.[2-9][0-9]*)?$",
+          "description": "The run's arm id. A second arm of the same id from another folder gets .2, and so on."
+        },
+        "base_id": {
+          "type": "string",
+          "description": "The arm id as the run recorded it."
+        },
+        "source": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Index into bundle.sources."
+        },
+        "kind": {
+          "$ref": "#/$defs/ArmKind"
+        },
+        "label": {
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/ArmStatus"
+        },
+        "error": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ArmError"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "calls": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "attempts": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "rejected": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "failed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "wall_seconds": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "call_seconds": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "input_tokens": {
+          "$ref": "#/$defs/Total"
+        },
+        "output_tokens": {
+          "$ref": "#/$defs/Total"
+        },
+        "cost_usd": {
+          "$ref": "#/$defs/Total"
+        },
+        "participants": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "roles": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/Role"
+          }
+        },
+        "models_reported": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "largest_request_bytes": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "Largest stored request file. Includes the reply schema and JSON quoting."
+        },
+        "requests": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RequestFile"
+          }
+        },
+        "output_markdown": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Final text of a single-model arm."
+        },
+        "output_source": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "eval",
+            "arm",
+            null
+          ],
+          "description": "eval: the neutral copy. arm: the raw output, when there is no neutral copy."
+        },
+        "tribunal": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TribunalRun"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "Answer": {
+      "description": "The synthesis answer. When none was given, `text` is null and `inconclusive_reason` says why.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "origin",
+        "text",
+        "inconclusive_reason",
+        "basis",
+        "floor",
+        "floor_source",
+        "serious_challenges",
+        "numbers_not_in_input"
+      ],
+      "properties": {
+        "origin": {
+          "type": "string",
+          "const": "experiment"
+        },
+        "text": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "inconclusive_reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "basis": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Ref"
+          }
+        },
+        "floor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Floor"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "floor_source": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "serious_challenges": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Ref"
+          },
+          "description": "Standing serious challenges beneath the answer."
+        },
+        "numbers_not_in_input": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Numbers in the text that the run could not find in the input."
+        }
+      }
+    },
+    "AuditSummary": {
+      "description": "Outcome of the audit.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "independent",
+        "repaired",
+        "standing",
+        "faithful_reason"
+      ],
+      "properties": {
+        "independent": {
+          "type": "boolean",
+          "description": "False when the synthesizer's own provider and model checked its text."
+        },
+        "repaired": {
+          "type": "boolean"
+        },
+        "standing": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Ids of objections that stand, notes included."
+        },
+        "faithful_reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "Participant": {
+      "description": "One participant of a tribunal.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "origin",
+        "id",
+        "status",
+        "provider",
+        "requested_model",
+        "reported_models",
+        "confidence",
+        "initial_answer",
+        "final_answer",
+        "answer_basis",
+        "inconclusive_reason",
+        "restated_question",
+        "ambiguities",
+        "alternative_readings",
+        "change_conditions"
+      ],
+      "properties": {
+        "origin": {
+          "type": "string",
+          "const": "experiment"
+        },
+        "id": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "complete",
+            "dropped"
+          ]
+        },
+        "provider": {
+          "type": "string"
+        },
+        "requested_model": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reported_models": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "confidence": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Confidence"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "initial_answer": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "final_answer": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "answer_basis": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Ref"
+          }
+        },
+        "inconclusive_reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "restated_question": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "ambiguities": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "alternative_readings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "change_conditions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "Trace": {
+      "description": "Everything a finding rests on, all the way down, as computed by the run.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "statements",
+        "ledger",
+        "challenges",
+        "serious_challenges",
+        "other"
+      ],
+      "properties": {
+        "statements": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Ref"
+          }
+        },
+        "ledger": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Ref"
+          }
+        },
+        "challenges": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Ref"
+          },
+          "description": "Challenges against anything in the trace."
+        },
+        "serious_challenges": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Ref"
+          },
+          "description": "Those that are serious and stand."
+        },
+        "other": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Ref"
+          }
+        }
+      }
+    },
+    "Finding": {
+      "description": "One finding of the synthesis.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "origin",
+        "id",
+        "status",
+        "epistemic_class",
+        "text",
+        "contested",
+        "dissent",
+        "derived_from",
+        "quotes",
+        "floor",
+        "floor_source",
+        "trace",
+        "numbers_not_in_input"
+      ],
+      "properties": {
+        "origin": {
+          "type": "string",
+          "const": "experiment"
+        },
+        "id": {
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/Status"
+        },
+        "epistemic_class": {
+          "$ref": "#/$defs/EpistemicClass"
+        },
+        "text": {
+          "type": "string"
+        },
+        "contested": {
+          "type": "boolean"
+        },
+        "dissent": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "derived_from": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Ref"
+          }
+        },
+        "quotes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Quote"
+          }
+        },
+        "floor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Floor"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "floor_source": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "trace": {
+          "$ref": "#/$defs/Trace"
+        },
+        "numbers_not_in_input": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Numbers in the text that the run could not find in the input."
+        }
+      }
+    },
+    "Statement": {
+      "description": "One statement of a participant, in its final wording.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "origin",
+        "ref",
+        "participant",
+        "status",
+        "epistemic_class",
+        "retracted",
+        "text",
+        "basis",
+        "quotes",
+        "numbers_not_in_input"
+      ],
+      "properties": {
+        "origin": {
+          "type": "string",
+          "const": "experiment"
+        },
+        "ref": {
+          "$ref": "#/$defs/Ref"
+        },
+        "participant": {
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/Status"
+        },
+        "epistemic_class": {
+          "$ref": "#/$defs/EpistemicClass"
+        },
+        "retracted": {
+          "type": "boolean"
+        },
+        "text": {
+          "type": "string"
+        },
+        "basis": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Ref"
+          }
+        },
+        "quotes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Quote"
+          }
+        },
+        "numbers_not_in_input": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Numbers in the text that the run could not find in the input."
+        }
+      }
+    },
+    "LedgerItem": {
+      "description": "One premise that a participant read in the input.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "origin",
+        "ref",
+        "author",
+        "kind",
+        "epistemic_class",
+        "text",
+        "quotes"
+      ],
+      "properties": {
+        "origin": {
+          "type": "string",
+          "const": "experiment"
+        },
+        "ref": {
+          "$ref": "#/$defs/Ref"
+        },
+        "author": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/LedgerKind"
+        },
+        "epistemic_class": {
+          "$ref": "#/$defs/EpistemicClass"
+        },
+        "text": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "quotes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Quote"
+          }
+        }
+      }
+    },
+    "Challenge": {
+      "description": "One challenge. That it stands does not mean that it is right.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "origin",
+        "ref",
+        "raised_by",
+        "target",
+        "issue",
+        "severity",
+        "round",
+        "text",
+        "quotes",
+        "reply",
+        "reply_action",
+        "resolution",
+        "outcome",
+        "standing",
+        "moved_to"
+      ],
+      "properties": {
+        "origin": {
+          "type": "string",
+          "const": "experiment"
+        },
+        "ref": {
+          "$ref": "#/$defs/Ref"
+        },
+        "raised_by": {
+          "type": "string"
+        },
+        "target": {
+          "$ref": "#/$defs/Ref"
+        },
+        "issue": {
+          "$ref": "#/$defs/IssueType"
+        },
+        "severity": {
+          "$ref": "#/$defs/Severity"
+        },
+        "round": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "0 is the first, blind reading."
+        },
+        "text": {
+          "type": "string"
+        },
+        "quotes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Quote"
+          }
+        },
+        "reply": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reply_action": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ReplyAction"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "resolution": {
+          "$ref": "#/$defs/Resolution"
+        },
+        "outcome": {
+          "$ref": "#/$defs/ChallengeOutcome"
+        },
+        "standing": {
+          "type": "boolean"
+        },
+        "moved_to": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Ref"
+          },
+          "description": "Where the challenged claim lives on after it was conceded."
+        }
+      }
+    },
+    "ChangeValue": {
+      "description": "Wording and label of a statement.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "text",
+        "status"
+      ],
+      "properties": {
+        "text": {
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/Status"
+        }
+      }
+    },
+    "Change": {
+      "description": "What a rebuttal altered. Statements have text and status; answers and withdrawn challenges are plain text.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "origin",
+        "participant",
+        "ref",
+        "what",
+        "action",
+        "concession",
+        "round",
+        "before",
+        "after"
+      ],
+      "properties": {
+        "origin": {
+          "type": "string",
+          "const": "experiment"
+        },
+        "participant": {
+          "type": "string"
+        },
+        "ref": {
+          "$ref": "#/$defs/Ref"
+        },
+        "what": {
+          "type": "string"
+        },
+        "action": {
+          "$ref": "#/$defs/ChangeAction"
+        },
+        "concession": {
+          "$ref": "#/$defs/Concession"
+        },
+        "round": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "before": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ChangeValue"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "after": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ChangeValue"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "Agreement": {
+      "description": "Agreement that a participant stated outright.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "origin",
+        "participant",
+        "round",
+        "target",
+        "state",
+        "text"
+      ],
+      "properties": {
+        "origin": {
+          "type": "string",
+          "const": "experiment"
+        },
+        "participant": {
+          "type": "string"
+        },
+        "round": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "target": {
+          "$ref": "#/$defs/Ref"
+        },
+        "state": {
+          "$ref": "#/$defs/AgreementState"
+        },
+        "text": {
+          "type": "string"
+        }
+      }
+    },
+    "ObjectionResponse": {
+      "description": "The synthesizer's reply.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "action",
+        "text"
+      ],
+      "properties": {
+        "action": {
+          "type": "string",
+          "enum": [
+            "accept",
+            "reject"
+          ]
+        },
+        "text": {
+          "type": "string"
+        }
+      }
+    },
+    "ObjectionVerdict": {
+      "description": "The auditor's second look.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "verdict",
+        "text"
+      ],
+      "properties": {
+        "verdict": {
+          "type": "string",
+          "enum": [
+            "resolved",
+            "stands"
+          ]
+        },
+        "text": {
+          "type": "string"
+        }
+      }
+    },
+    "Objection": {
+      "description": "One objection of the auditor to the synthesis.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "origin",
+        "id",
+        "target",
+        "target_ref",
+        "target_text",
+        "version",
+        "issue",
+        "severity",
+        "text",
+        "evidence",
+        "response",
+        "verdict",
+        "outcome",
+        "standing",
+        "contests_answer"
+      ],
+      "properties": {
+        "origin": {
+          "type": "string",
+          "const": "experiment"
+        },
+        "id": {
+          "type": "string"
+        },
+        "target": {
+          "type": "string",
+          "description": "As recorded: a finding id, answer, step:N or synthesis."
+        },
+        "target_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Ref"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The target in the final synthesis. Null when the objection is about an earlier version in which the target read differently or that no longer has it."
+        },
+        "target_text": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The words objected to."
+        },
+        "version": {
+          "type": "string",
+          "enum": [
+            "first",
+            "repaired"
+          ]
+        },
+        "issue": {
+          "$ref": "#/$defs/AuditIssue"
+        },
+        "severity": {
+          "$ref": "#/$defs/Severity"
+        },
+        "text": {
+          "type": "string"
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Ref"
+          }
+        },
+        "response": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ObjectionResponse"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "verdict": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ObjectionVerdict"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "outcome": {
+          "$ref": "#/$defs/ObjectionOutcome"
+        },
+        "standing": {
+          "type": "boolean"
+        },
+        "contests_answer": {
+          "type": "boolean"
+        }
+      }
+    },
+    "NextStep": {
+      "description": "A suggestion of the synthesis. Referred to as NS1, NS2 and so on.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "origin",
+        "text",
+        "basis"
+      ],
+      "properties": {
+        "origin": {
+          "type": "string",
+          "const": "experiment"
+        },
+        "text": {
+          "type": "string"
+        },
+        "basis": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Ref"
+          }
+        }
+      }
+    },
+    "BlindSpot": {
+      "description": "Something a participant thinks all readings share.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "origin",
+        "participant",
+        "round",
+        "text"
+      ],
+      "properties": {
+        "origin": {
+          "type": "string",
+          "const": "experiment"
+        },
+        "participant": {
+          "type": "string"
+        },
+        "round": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "text": {
+          "type": "string"
+        }
+      }
+    },
+    "EarlierFinding": {
+      "description": "A finding before the correction.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "status",
+        "text",
+        "contested",
+        "dissent"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/Status"
+        },
+        "text": {
+          "type": "string"
+        },
+        "contested": {
+          "type": "boolean"
+        },
+        "dissent": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "EarlierSynthesis": {
+      "description": "The synthesis before it was corrected after the audit. Not a result.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "origin",
+        "answer",
+        "inconclusive_reason",
+        "findings",
+        "next_steps"
+      ],
+      "properties": {
+        "origin": {
+          "type": "string",
+          "const": "experiment"
+        },
+        "answer": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "inconclusive_reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "findings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/EarlierFinding"
+          }
+        },
+        "next_steps": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "UnrepeatedChallenge": {
+      "description": "A serious challenge from a rejected reply that the accepted reply left out. Nobody was asked to answer it.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "origin",
+        "raised_by",
+        "round",
+        "target",
+        "issue",
+        "severity",
+        "text"
+      ],
+      "properties": {
+        "origin": {
+          "type": "string",
+          "const": "experiment"
+        },
+        "raised_by": {
+          "type": "string"
+        },
+        "round": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "target": {
+          "type": "string"
+        },
+        "issue": {
+          "$ref": "#/$defs/IssueType"
+        },
+        "severity": {
+          "$ref": "#/$defs/Severity"
+        },
+        "text": {
+          "type": "string"
+        }
+      }
+    },
+    "ReadingConflict": {
+      "description": "A passage that participants classed differently.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "origin",
+        "passages",
+        "premises"
+      ],
+      "properties": {
+        "origin": {
+          "type": "string",
+          "const": "experiment"
+        },
+        "passages": {
+          "type": "array",
+          "items": {
+            "description": "Shared words.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "source",
+              "line",
+              "text"
+            ],
+            "properties": {
+              "source": {
+                "type": "string"
+              },
+              "line": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "text": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "premises": {
+          "type": "array",
+          "items": {
+            "description": "One reading.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "ref",
+              "kind"
+            ],
+            "properties": {
+              "ref": {
+                "$ref": "#/$defs/Ref"
+              },
+              "kind": {
+                "$ref": "#/$defs/LedgerKind"
+              }
+            }
+          }
+        }
+      }
+    },
+    "RunFailure": {
+      "description": "A call that was lost.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "stage",
+        "round",
+        "participant",
+        "kind",
+        "message",
+        "effect"
+      ],
+      "properties": {
+        "stage": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "round": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "participant": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "kind": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "message": {
+          "type": "string"
+        },
+        "effect": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "Call": {
+      "description": "One tribunal call, all of its attempts together.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "role",
+        "actor",
+        "participant",
+        "provider",
+        "requested_model",
+        "reported_model",
+        "round",
+        "attempts",
+        "outcome",
+        "seconds",
+        "request_bytes"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "role": {
+          "$ref": "#/$defs/CallRole"
+        },
+        "actor": {
+          "type": "string",
+          "description": "A participant id, synthesizer or auditor."
+        },
+        "participant": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Null for the synthesizer and the auditor."
+        },
+        "provider": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "requested_model": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reported_model": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "round": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "attempts": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "outcome": {
+          "type": "string"
+        },
+        "seconds": {
+          "type": "number",
+          "minimum": 0
+        },
+        "request_bytes": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "Largest stored request of the call."
+        }
+      }
+    },
+    "Node": {
+      "description": "A graph node.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "origin",
+        "id",
+        "type",
+        "label",
+        "ref"
+      ],
+      "properties": {
+        "origin": {
+          "type": "string",
+          "const": "experiment"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "type": {
+          "$ref": "#/$defs/NodeType"
+        },
+        "label": {
+          "type": "string",
+          "description": "Shortened text for display."
+        },
+        "ref": {
+          "$ref": "#/$defs/Ref"
+        }
+      }
+    },
+    "EdgeAttributes": {
+      "description": "Null where it does not apply.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "outcome",
+        "standing",
+        "ambiguous",
+        "agreement_state"
+      ],
+      "properties": {
+        "outcome": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ChallengeOutcome"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "standing": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "ambiguous": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "description": "On cites: the quoted words also occur elsewhere."
+        },
+        "agreement_state": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AgreementState"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "Edge": {
+      "description": "A recorded link.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "source",
+        "target",
+        "relation",
+        "attributes"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source": {
+          "type": "string"
+        },
+        "target": {
+          "type": "string"
+        },
+        "relation": {
+          "$ref": "#/$defs/Relation"
+        },
+        "attributes": {
+          "$ref": "#/$defs/EdgeAttributes"
+        }
+      }
+    },
+    "Graph": {
+      "description": "Nodes and recorded links of one run. Entries appear only when something quotes them.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "nodes",
+        "edges"
+      ],
+      "properties": {
+        "nodes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Node"
+          }
+        },
+        "edges": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Edge"
+          }
+        }
+      }
+    },
+    "TribunalRun": {
+      "description": "The result of one tribunal run.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "origin",
+        "run_id",
+        "status",
+        "synthesis_status",
+        "degraded",
+        "rounds",
+        "answer",
+        "answer_contested",
+        "audit",
+        "participants",
+        "findings",
+        "statements",
+        "ledger",
+        "challenges",
+        "changes",
+        "agreements",
+        "objections",
+        "open_questions",
+        "change_conditions",
+        "next_steps",
+        "blind_spots",
+        "earlier_synthesis",
+        "unrepeated_challenges",
+        "reading_conflicts",
+        "failures",
+        "limitations",
+        "calls",
+        "graph"
+      ],
+      "properties": {
+        "origin": {
+          "type": "string",
+          "const": "experiment"
+        },
+        "run_id": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "synthesis_status": {
+          "$ref": "#/$defs/SynthesisStatus"
+        },
+        "degraded": {
+          "type": "boolean",
+          "description": "A call was lost for good."
+        },
+        "rounds": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "answer": {
+          "$ref": "#/$defs/Answer"
+        },
+        "answer_contested": {
+          "type": "boolean"
+        },
+        "audit": {
+          "$ref": "#/$defs/AuditSummary"
+        },
+        "participants": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Participant"
+          }
+        },
+        "findings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Finding"
+          }
+        },
+        "statements": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Statement"
+          }
+        },
+        "ledger": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/LedgerItem"
+          }
+        },
+        "challenges": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Challenge"
+          }
+        },
+        "changes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Change"
+          }
+        },
+        "agreements": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Agreement"
+          }
+        },
+        "objections": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Objection"
+          }
+        },
+        "open_questions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Referred to as OQ1, OQ2 and so on."
+        },
+        "change_conditions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Referred to as CC1, CC2 and so on."
+        },
+        "next_steps": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/NextStep"
+          }
+        },
+        "blind_spots": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/BlindSpot"
+          }
+        },
+        "earlier_synthesis": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EarlierSynthesis"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "unrepeated_challenges": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/UnrepeatedChallenge"
+          }
+        },
+        "reading_conflicts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ReadingConflict"
+          }
+        },
+        "failures": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RunFailure"
+          }
+        },
+        "limitations": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "calls": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Call"
+          }
+        },
+        "graph": {
+          "$ref": "#/$defs/Graph"
+        }
+      }
+    },
+    "Review": {
+      "description": "Judgment of an independent reviewer on one link.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "reviewer_model",
+        "note"
+      ],
+      "properties": {
+        "status": {
+          "$ref": "#/$defs/ReviewStatus"
+        },
+        "reviewer_model": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "ReviewedLink": {
+      "description": "A link from a hypothesis to an item for or against it. Leave rejected links out of counts.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ref",
+        "note",
+        "review"
+      ],
+      "properties": {
+        "ref": {
+          "$ref": "#/$defs/Ref"
+        },
+        "note": {
+          "type": "string"
+        },
+        "review": {
+          "$ref": "#/$defs/Review"
+        }
+      }
+    },
+    "Disagreement": {
+      "description": "Where the models differed.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "refs",
+        "note"
+      ],
+      "properties": {
+        "refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Ref"
+          }
+        },
+        "note": {
+          "type": "string"
+        }
+      }
+    },
+    "Hypothesis": {
+      "description": "A candidate explanation written after the run. Not a finding.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "origin",
+        "id",
+        "title",
+        "statement",
+        "epistemic_status",
+        "supporting",
+        "counter",
+        "alternatives",
+        "model_disagreement",
+        "unknowns"
+      ],
+      "properties": {
+        "origin": {
+          "type": "string",
+          "const": "post_hoc_analysis"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^H[0-9]{1,3}$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "statement": {
+          "type": "string",
+          "minLength": 1
+        },
+        "epistemic_status": {
+          "type": "string",
+          "enum": [
+            "supported_as_self_report",
+            "contested",
+            "unresolved",
+            "insufficient_evidence"
+          ]
+        },
+        "supporting": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ReviewedLink"
+          }
+        },
+        "counter": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ReviewedLink"
+          }
+        },
+        "alternatives": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Ids of competing hypotheses."
+        },
+        "model_disagreement": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Disagreement"
+          }
+        },
+        "unknowns": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "Reversibility": {
+      "description": "How hard an option is to undo.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "level",
+        "basis"
+      ],
+      "properties": {
+        "level": {
+          "type": "string",
+          "enum": [
+            "easily_reversible",
+            "partly_reversible",
+            "hard_to_reverse",
+            "unknown"
+          ]
+        },
+        "basis": {
+          "type": "string"
+        }
+      }
+    },
+    "DecisionOption": {
+      "description": "One option.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "label",
+        "status_quo",
+        "information_gathering",
+        "description",
+        "requires",
+        "constraints",
+        "uncertainties",
+        "opportunity_costs",
+        "reversibility",
+        "failure_scenarios",
+        "refs"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "status_quo": {
+          "type": "boolean"
+        },
+        "information_gathering": {
+          "type": "boolean"
+        },
+        "description": {
+          "type": "string"
+        },
+        "requires": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "constraints": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "uncertainties": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "opportunity_costs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "reversibility": {
+          "$ref": "#/$defs/Reversibility"
+        },
+        "failure_scenarios": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Ref"
+          }
+        }
+      }
+    },
+    "Condition": {
+      "description": "An assumption or preference that the reader can switch.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "label",
+        "default",
+        "refs"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "default": {
+          "type": "boolean"
+        },
+        "refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Ref"
+          }
+        }
+      }
+    },
+    "RuleWhen": {
+      "description": "All of `all` are on and none of `none` is on. At least one list has an item.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "all",
+        "none"
+      ],
+      "properties": {
+        "all": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "none": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "DecisionRule": {
+      "description": "If these conditions hold, these options are favoured.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "when",
+        "favours",
+        "rationale",
+        "refs"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "when": {
+          "$ref": "#/$defs/RuleWhen"
+        },
+        "favours": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        },
+        "rationale": {
+          "type": "string",
+          "minLength": 1
+        },
+        "refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Ref"
+          }
+        }
+      }
+    },
+    "ReasonedText": {
+      "description": "A sentence and what it rests on.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "text",
+        "refs"
+      ],
+      "properties": {
+        "text": {
+          "type": "string",
+          "minLength": 1
+        },
+        "refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Ref"
+          }
+        }
+      }
+    },
+    "NextAction": {
+      "description": "Something to do.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "text",
+        "by_when",
+        "reversible"
+      ],
+      "properties": {
+        "text": {
+          "type": "string",
+          "minLength": 1
+        },
+        "by_when": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reversible": {
+          "type": "boolean"
+        }
+      }
+    },
+    "Verdict": {
+      "description": "A conditional recommendation from a model. Not a finding.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "origin",
+        "chosen_option",
+        "conditional_on",
+        "statement",
+        "because",
+        "would_reverse_if",
+        "next_actions",
+        "confidence_note"
+      ],
+      "properties": {
+        "origin": {
+          "type": "string",
+          "const": "decision_recommendation"
+        },
+        "chosen_option": {
+          "type": "string",
+          "minLength": 1
+        },
+        "conditional_on": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Ids of assumptions and preferences."
+        },
+        "statement": {
+          "type": "string",
+          "minLength": 1
+        },
+        "because": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ReasonedText"
+          },
+          "minItems": 1
+        },
+        "would_reverse_if": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ReasonedText"
+          },
+          "minItems": 1
+        },
+        "next_actions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/NextAction"
+          },
+          "minItems": 1
+        },
+        "confidence_note": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "SourcedVerdict": {
+      "description": "The verdict of one method.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source",
+        "verdict"
+      ],
+      "properties": {
+        "source": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A decision_study arm id or the name of the method."
+        },
+        "verdict": {
+          "$ref": "#/$defs/Verdict"
+        }
+      }
+    },
+    "Decision": {
+      "description": "Qualitative decision logic. No probabilities, weights or scores.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "origin",
+        "question",
+        "kind",
+        "note",
+        "options",
+        "assumptions",
+        "preferences",
+        "rules",
+        "reversal_conditions",
+        "verdict",
+        "verdicts_by_source"
+      ],
+      "properties": {
+        "origin": {
+          "type": "string",
+          "const": "decision_recommendation"
+        },
+        "question": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "type": "string",
+          "const": "qualitative"
+        },
+        "note": {
+          "type": "string"
+        },
+        "options": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DecisionOption"
+          },
+          "minItems": 1
+        },
+        "assumptions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Condition"
+          }
+        },
+        "preferences": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Condition"
+          }
+        },
+        "rules": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DecisionRule"
+          }
+        },
+        "reversal_conditions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ReasonedText"
+          }
+        },
+        "verdict": {
+          "$ref": "#/$defs/Verdict"
+        },
+        "verdicts_by_source": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SourcedVerdict"
+          }
+        }
+      }
+    },
+    "AnalysisProvenance": {
+      "description": "Who wrote the analysis.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "author_model",
+        "written_utc",
+        "inputs",
+        "note"
+      ],
+      "properties": {
+        "author_model": {
+          "type": "string",
+          "minLength": 1
+        },
+        "written_utc": {
+          "type": "string",
+          "minLength": 1
+        },
+        "inputs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "note": {
+          "type": "string"
+        }
+      }
+    },
+    "Analysis": {
+      "description": "Written by a model after the run, from the bundle alone.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "provenance",
+        "hypotheses",
+        "decision"
+      ],
+      "properties": {
+        "provenance": {
+          "$ref": "#/$defs/AnalysisProvenance"
+        },
+        "hypotheses": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Hypothesis"
+          }
+        },
+        "decision": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Decision"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "StudyInput": {
+      "description": "What every method of the study was given.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "description",
+        "sha256"
+      ],
+      "properties": {
+        "description": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "StatedPreference": {
+      "description": "A preference the person stated.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "text",
+        "refs"
+      ],
+      "properties": {
+        "id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Needed only when a verdict names it in conditional_on."
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1
+        },
+        "refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Ref"
+          }
+        }
+      }
+    },
+    "StudyOption": {
+      "description": "An option of the study.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "label"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "StudyObjection": {
+      "description": "An objection a method raised.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "text",
+        "decision_relevant",
+        "refs"
+      ],
+      "properties": {
+        "text": {
+          "type": "string",
+          "minLength": 1
+        },
+        "decision_relevant": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "description": "Null: not judged."
+        },
+        "refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Ref"
+          }
+        }
+      }
+    },
+    "StudyArm": {
+      "description": "One decision method.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "origin",
+        "id",
+        "label",
+        "method",
+        "models",
+        "calls",
+        "wall_seconds",
+        "input_tokens",
+        "output_tokens",
+        "verdict",
+        "objections_raised",
+        "transcript_ref"
+      ],
+      "properties": {
+        "origin": {
+          "type": "string",
+          "const": "decision_recommendation"
+        },
+        "id": {
+          "type": "string",
+          "enum": [
+            "S1",
+            "S2",
+            "S3"
+          ]
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "method": {
+          "type": "string",
+          "enum": [
+            "standalone",
+            "self_critique",
+            "chamber"
+          ]
+        },
+        "models": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "calls": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "wall_seconds": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "input_tokens": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "output_tokens": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "verdict": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Verdict"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Null when the method gave none."
+        },
+        "objections_raised": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/StudyObjection"
+          }
+        },
+        "transcript_ref": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "StudyScore": {
+      "description": "One judgment on one criterion. Never added up.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "arm",
+        "criterion",
+        "score",
+        "note"
+      ],
+      "properties": {
+        "arm": {
+          "type": "string"
+        },
+        "criterion": {
+          "type": "string"
+        },
+        "score": {
+          "type": "number",
+          "minimum": 0
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "StudyAssessment": {
+      "description": "Assessment of the study by a person or a model.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "by",
+        "rubric",
+        "scores",
+        "notes",
+        "negative_result"
+      ],
+      "properties": {
+        "by": {
+          "type": "string",
+          "minLength": 1
+        },
+        "rubric": {
+          "type": "array",
+          "items": {
+            "description": "One criterion.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "criterion",
+              "definition"
+            ],
+            "properties": {
+              "criterion": {
+                "type": "string",
+                "minLength": 1
+              },
+              "definition": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        "scores": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/StudyScore"
+          }
+        },
+        "notes": {
+          "type": "string"
+        },
+        "negative_result": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "description": "True: the extra effort of more agents added nothing material. Null: not judged."
+        }
+      }
+    },
+    "DecisionStudy": {
+      "description": "A separate downstream experiment on decision methods. Not a phase of the benchmark.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "origin",
+        "input",
+        "question",
+        "options",
+        "preferences_stated",
+        "arms",
+        "assessment"
+      ],
+      "properties": {
+        "origin": {
+          "type": "string",
+          "const": "decision_recommendation"
+        },
+        "input": {
+          "$ref": "#/$defs/StudyInput"
+        },
+        "question": {
+          "type": "string",
+          "minLength": 1
+        },
+        "options": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/StudyOption"
+          },
+          "description": "Null: the options of analysis.decision apply."
+        },
+        "preferences_stated": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/StatedPreference"
+          }
+        },
+        "arms": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/StudyArm"
+          },
+          "minItems": 1
+        },
+        "assessment": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StudyAssessment"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "ReaderReport": {
+      "description": "A prose report on this bundle. References are written [[ref]].",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "lang",
+        "edition",
+        "markdown",
+        "author"
+      ],
+      "properties": {
+        "lang": {
+          "type": "string",
+          "minLength": 1
+        },
+        "edition": {
+          "type": "string",
+          "minLength": 1
+        },
+        "markdown": {
+          "type": "string"
+        },
+        "author": {
+          "description": "Null where the author did not say.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "model",
+            "written_utc"
+          ],
+          "properties": {
+            "model": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "written_utc": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        }
+      }
+    }
+  }
+}
