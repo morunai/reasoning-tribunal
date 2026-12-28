@@ -3,7 +3,8 @@
 ## What has not been shown
 
 - **Nobody has measured whether this reasons better than one model asked once.** The [benchmark harness](benchmark.md) exists to compare them. Even its result would describe one case, not the tool in general.
-- It has not been used on a real personal case during development. Live runs used invented material.
+- **Nobody has shown that more scrutiny leads to better decisions.** A [pilot study](decision-study.md) with two cases and one run per method was negative for the multi-agent method. All its models, the assessors included, were of one family, and blinding was imperfect. It establishes nothing general.
+- All published runs used invented material. What was run on private material is not published, so nobody else can check it.
 - The Gemini adapter has never met the real CLI, and the HTTP adapters have never met a real API.
 
 ## What no rule checks
@@ -42,6 +43,14 @@
 - The benchmark checks once, at the start, that its folders are outside a Git work tree. Running `git init` around them later is not noticed.
 - Model CLIs change. An update can remove a flag the adapter needs, and the provider is then reported as unavailable.
 - Tests were run on macOS. File permissions and process handling on Windows are untested.
+
+## Dashboard and result bundle
+
+- **A reference that opens proves only that its target exists**, not that the target supports the claim. The links of a hypothesis carry a review, but the reviewer can be a model too, and links of a decision carry none.
+- Hypotheses, decisions and reader reports are written by models after the run. The [dashboard](dashboard.md) marks them as such; it cannot tell whether they are right.
+- `pnpm check:public` cannot read text in pictures or recognise a name that is not on its list. The hosted workflow runs it without a list.
+- A bundle holds your full input, unencrypted. The page keeps it in memory only, but other software under your account can read the file.
+- The dashboard was tested in Chromium on macOS. No test with a screen reader is recorded.
 
 ## Verification
 

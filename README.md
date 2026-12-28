@@ -179,11 +179,25 @@ Calculations are declared as data and evaluated with decimal arithmetic and unit
 
 `tribunal benchmark run` puts one case to each model alone, to each model criticizing its own draft, and to the tribunal with and without mutual review. It then prepares copies with neutral names for you to score with a fixed rubric. The program never names a winner. Without your approval of the exact plan it prints, it sends nothing. [docs/benchmark.md](docs/benchmark.md) explains the method, its limits and each step.
 
+## Read the results in a dashboard
+
+A local page shows the results of one case: the evidence, how findings and challenges refer to each other, what each arm cost, and, kept apart from the record, what models wrote about it afterwards. It sends nothing. With Node 22 or later and pnpm, this opens an invented case:
+
+```sh
+cd dashboard
+pnpm install --frozen-lockfile
+pnpm dev                     # http://127.0.0.1:5173
+```
+
+<img src="docs/assets/dashboard-graph.png" alt="The argument graph of the synthetic demonstration, with one finding opened down to the passage it quotes" width="100%">
+
+[docs/dashboard.md](docs/dashboard.md) explains the views, how to open your own results and what protects them. A small [decision study](docs/decision-study.md) asked whether several model roles decide better from the same findings than one model does. Its pilot result, on two cases with one run per method, is negative for the multi-agent method and establishes nothing general.
+
 ## Development
 
 ```sh
 uv sync --extra dev --locked
-uv run pytest                              # 1096 passed, 2 skipped (they need real accounts)
+uv run pytest                              # 1149 passed, 2 skipped (they need real accounts)
 uv run ruff check .
 uv run ruff format --check .
 uv run python scripts/check_demo.py        # both offline examples against committed output
@@ -210,6 +224,8 @@ The full list is in [docs/limitations.md](docs/limitations.md).
 - [MCP tools](docs/mcp.md): arguments, results, configuration, troubleshooting
 - [Protocol](docs/protocol.md): stages, rules, failures, stored files, verification
 - [Benchmark](docs/benchmark.md): comparing the tribunal with single models on your own case
+- [Dashboard](docs/dashboard.md) and the [result bundle](docs/bundle.md) it reads
+- [Decision study](docs/decision-study.md): a pilot on deciding from the same findings in three ways, and its negative result
 - [Evidence model](docs/evidence-model.md): premises, statuses, quotes, traces, packets, calculations
 - [Architecture](docs/architecture.md), its [full description](docs/architecture-full.md), a [summary in Vietnamese](docs/architecture-summary.md) and the [threat model](docs/threat-model.md)
 - [Providers](docs/providers.md) and [limitations](docs/limitations.md)

@@ -8,14 +8,19 @@ There are two parts: the current round, in which the shared ledger written by on
 
 ### Automated checks
 
-Run on the final tree, on macOS with Python 3.12. None of these calls a real model.
+Run on macOS with Python 3.12, last on 2026-12-28 after the result bundle and the dashboard were added. None of these calls a real model.
 
 | Check | Result |
 |---|---|
-| `uv run pytest -q -o addopts=""` | 1096 passed, 2 skipped (the two live tests) |
+| `uv run pytest -q -o addopts=""` | 1149 passed, 2 skipped (the two live tests) |
 | `uv run ruff check .` and `uv run ruff format --check .` | clean |
 | `uv run python scripts/check_demo.py` | both examples verified |
 | `uv run python scripts/audit_release.py` | passed |
+| `pnpm test` in `dashboard/` | 172 passed in 13 files |
+| `pnpm build` and `pnpm test:e2e` in `dashboard/` | built; 42 passed, in Chromium |
+| `pnpm check:public` in `dashboard/` | passed, without a list of private terms |
+
+The browser tests open every view of the synthetic demonstration in two sizes and both themes, and fail on any request that leaves the page's origin. They say nothing about whether what a bundle contains is right.
 
 ### Live run before the last fixes
 
@@ -57,13 +62,17 @@ Final smoke test on the final tree, after the last fixes: arm A (1 call, 30 s) a
 
 These runs show that current models satisfy the schemas and rules on one small invented case. They say nothing about quality, and nothing about how the rules behave on long input.
 
+### Decision study
+
+A pilot compared three ways of deciding from the same frozen findings, with 1, 7 and 11 model calls. There was one run per method on each of two cases, one synthetic and one private and unpublished. The result is negative for the multi-agent method: on the synthetic case the chamber was above both simpler methods on 2 of 8 criteria for each of two assessors, where more than half was required. All methods and both assessors were models of one family, and tokens and time were not measured. The scores and the limits are in [the decision study](decision-study.md).
+
 ### Codex acceptance pass
 
 Codex tested the code after the first fix round: partly met, acceptance withheld. The findings and their state are in [release-review.md](release-review.md).
 
 ### No result recorded
 
-For this round no result is recorded here for other Python versions or platforms, hosted CI, building and installing the package, the Gemini and HTTP adapters against the real services, registration in Claude Code or Codex, any real personal case, or the question whether the tribunal adds anything over a single model.
+For this round no result is recorded here for other Python versions or platforms, hosted CI, building and installing the package, the Gemini and HTTP adapters against the real services, registration in Claude Code or Codex, any real personal case, Firefox or Safari for the dashboard, or the question whether the tribunal adds anything over a single model.
 
 ---
 

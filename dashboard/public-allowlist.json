@@ -39,6 +39,26 @@
       "path": "../docs/assets/tamper-verify.jpg",
       "sha256": "4a4117051f4821123a5be3bff9906f8a3098616611fdc2c9b9582e45a1852a70",
       "reviewed": "Published in this repository before the dashboard existed (commit 9c8c14a or earlier). Recorded as it was; not reviewed again for this list."
+    },
+    {
+      "path": "../docs/assets/dashboard-overview.png",
+      "sha256": "9467b5d366fa753b4678203c199712b97b9eb22391a68567d101484426844f06",
+      "reviewed": "screenshot of the synthetic demo, taken by the documentation step, checked to show only invented data"
+    },
+    {
+      "path": "../docs/assets/dashboard-graph.png",
+      "sha256": "2318e429e887c194f40f723ea2079f9d38fe4ea6416f46c5ccd3381fa67301fb",
+      "reviewed": "screenshot of the synthetic demo, taken by the documentation step, checked to show only invented data"
+    },
+    {
+      "path": "../docs/assets/dashboard-hypotheses.png",
+      "sha256": "767483a4b80a05481d4ba68e8f5bc7de2fb496e6201c243471e02c062a01bcbe",
+      "reviewed": "screenshot of the synthetic demo, taken by the documentation step, checked to show only invented data"
+    },
+    {
+      "path": "../docs/assets/dashboard-decision.png",
+      "sha256": "bf8167e79a67afcdc5a6d0f52e5d5a89a2720226ed4ffc488bae8d94ffd6aafd",
+      "reviewed": "screenshot of the synthetic demo, taken by the documentation step, checked to show only invented data"
     }
   ]
 }
