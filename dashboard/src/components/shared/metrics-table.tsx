@@ -1,6 +1,6 @@
 import type { Arm, TribunalRun } from "@/lib/bundle-types";
 import { METRICS } from "@/lib/selectors";
-import { CountUp } from "./count-up";
+import { integer } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 /** Counts per tribunal run. Every number stands next to what it counts and what it does not show. */
@@ -30,7 +30,7 @@ export function MetricsTable({ arms }: { arms: (Arm & { tribunal: TribunalRun })
         {METRICS.map(({ group, metrics }) => (
           <tbody key={group} className="border-b border-border-strong last:border-b-0">
             <tr>
-              <th scope="rowgroup" colSpan={arms.length + 3} className="label pt-4 pb-1 text-left text-primary">
+              <th scope="rowgroup" colSpan={arms.length + 3} className="label pt-5 pb-1.5 text-left text-muted-foreground">
                 {group}
               </th>
             </tr>
@@ -49,7 +49,7 @@ export function MetricsTable({ arms }: { arms: (Arm & { tribunal: TribunalRun })
                   </th>
                   {values.map((value, i) => (
                     <td key={arms[i]!.id} className="num py-1.5 pr-5 align-top font-medium">
-                      <CountUp value={value} />
+                      {integer(value)}
                     </td>
                   ))}
                   <td className="min-w-48 py-1.5 max-sm:hidden pr-5 align-top text-muted-foreground">{metric.counts}</td>

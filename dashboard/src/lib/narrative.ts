@@ -277,7 +277,7 @@ const wording = (value: ChangeValue | string): Wording => (typeof value === "str
 export const challengesAnswered = (run: TribunalRun, change: Change): Challenge[] =>
   run.challenges.filter((c) => c.target === change.ref && c.round === change.round && (c.reply_action === "revise" || c.reply_action === "retract"));
 
-const challengeMotive = (c: Challenge, by: string): Motive => ({
+export const challengeMotive = (c: Challenge, by: string): Motive => ({
   kind: "challenge",
   ref: c.ref,
   raisedBy: c.raised_by,
@@ -687,8 +687,15 @@ export interface ReaderOutline {
   hasReaderReports: boolean;
 }
 
-export function readerOutline(bundle: Bundle): ReaderOutline {
-  const digest = bundle.digest ?? null;
+/** The digest in this language, otherwise the first one. Check its `lang`: it need not be the one asked for. */
+export function digestFor(bundle: Bundle, lang?: string): Digest | null {
+  const digests = bundle.digests ?? [];
+  return digests.find((digest) => digest.lang.toLowerCase() === lang?.toLowerCase()) ?? digests[0] ?? null;
+}
+
+/** `lang` chooses the digest, as in `digestFor`. */
+export function readerOutline(bundle: Bundle, lang?: string): ReaderOutline {
+  const digest = digestFor(bundle, lang);
   const { analysis } = bundle;
   const primary = tribunalArms(bundle)[0] ?? null;
   const run = primary?.tribunal ?? null;
@@ -766,16 +773,22 @@ export function createCitations(resolver: Resolver, { refs = [], arm }: { refs?:
   return { cite, list: () => [...known.values()] };
 }
 
-/** Every reference of a digest in the order of the nine parts, for `createCitations`. */
+/**
+ * Every reference of a digest in the order of the page, for `createCitations`. The first screen has the conclusion, the
+ * pivot, the support, what is uncertain and why it matters.
+ */
 export function digestRefs(digest: Digest): string[] {
   const all = (items: { refs: string[] }[]) => items.flatMap((item) => item.refs);
   return [
-    ...all([digest.conclusion, digest.support, digest.why_it_matters]),
+    ...digest.conclusion.refs,
+    ...(digest.pivot ? [...digest.pivot.sources.map((s) => s.quote_ref), ...digest.pivot.refs] : []),
+    ...digest.support.refs,
+    ...all(digest.uncertain),
+    ...digest.why_it_matters.refs,
     ...digest.key_findings.flatMap((f) => f.finding_refs),
     ...all(digest.revealed),
     ...digest.disagreements.flatMap((d) => [...all(d.sides), ...d.refs]),
     ...digest.changed.flatMap((c) => [c.change_ref, ...c.refs]),
-    ...all(digest.uncertain),
     ...(digest.recommendation?.refs ?? []),
     ...digest.method.refs,
   ];

@@ -11,7 +11,6 @@
   font-weight: 600;
   line-height: 1.3;
   text-wrap: balance;
-  scroll-margin-top: 1rem;
 }
 .prose h1 {
   font-size: 1.6em;
@@ -53,7 +52,7 @@
 }
 .prose blockquote {
   border-left: 1px solid var(--border-strong);
-  padding-left: 0.9em;
+  padding-left: 1em;
   color: var(--muted-foreground);
 }
 .prose code {
@@ -105,7 +104,6 @@
   margin-top: 2.4em;
   padding-top: 0;
   border-top: 0;
-  color: var(--primary);
 }
 .prose-compact {
   font-size: var(--type-body);
@@ -126,10 +124,7 @@
   }
   html,
   body,
-  #root,
-  .app-frame,
-  .app-main {
-    display: block !important;
+  #root {
     height: auto !important;
     overflow: visible !important;
   }

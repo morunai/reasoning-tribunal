@@ -15,7 +15,7 @@ const SHAPE: Record<ReviewStatus, ReactNode> = {
 
 export function ReviewMark({ status, wordHidden = false }: { status: ReviewStatus; wordHidden?: boolean }) {
   return (
-    <span title={REVIEW[status]} className={cn("inline-flex items-center gap-1 whitespace-nowrap", status === "confirmed" ? "text-foreground" : status === "disputed" ? "text-flag" : "text-muted-foreground")}>
+    <span title={REVIEW[status]} className={cn("inline-flex items-center gap-1 whitespace-nowrap", status === "confirmed" || status === "disputed" ? "text-foreground" : "text-muted-foreground")}>
       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden className="size-2.5 flex-none">
         {SHAPE[status]}
       </svg>

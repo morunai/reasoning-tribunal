@@ -10,7 +10,7 @@ export interface Problem {
 export type LoadResult = { ok: true; bundle: Bundle } | { ok: false; summary: string; problems: Problem[]; more: number };
 
 const SHOWN = 40;
-/** 1.1 added the optional digest. A 1.0 bundle is read as it is, so `bundle.digest` can be undefined. */
+/** 1.1 added the digests. A 1.0 bundle is read as it is, so `bundle.digests` can be undefined. */
 const VERSIONS: Bundle["schema_version"][] = ["1.0", "1.1"];
 
 /** `/arms/3/label` becomes `arms[3].label`. */
@@ -30,6 +30,14 @@ function detail(params: Record<string, unknown>): string {
   return "";
 }
 
+/** What the schema cannot say: at most one digest per language. */
+function repeatedLanguages({ digests = [] }: Bundle): Problem[] {
+  const langs = digests.map((digest) => digest.lang.toLowerCase());
+  return digests.flatMap(({ lang }, i) =>
+    langs.indexOf(langs[i]!) < i ? [{ path: `digests[${i}].lang`, message: `there is already a digest in this language: ${JSON.stringify(lang)}` }] : [],
+  );
+}
+
 export async function validateBundle(value: unknown): Promise<LoadResult> {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
     return { ok: false, summary: "This file is JSON, but not a result bundle.", problems: [], more: 0 };
@@ -44,9 +52,10 @@ export async function validateBundle(value: unknown): Promise<LoadResult> {
     };
   }
   const { default: validate } = await import("virtual:bundle-validator");
-  if (validate(value)) return { ok: true, bundle: value as Bundle };
+  const valid = validate(value);
+  const problems: Problem[] = valid ? repeatedLanguages(value as Bundle) : [];
+  if (valid && !problems.length) return { ok: true, bundle: value as Bundle };
   const seen = new Set<string>();
-  const problems: Problem[] = [];
   for (const error of validate.errors ?? []) {
     const problem = { path: readablePath(error.instancePath), message: (error.message ?? "is not valid") + detail(error.params) };
     const key = `${problem.path} ${problem.message}`;

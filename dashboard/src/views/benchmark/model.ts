@@ -3,8 +3,9 @@
  * added up or compared as better or worse, and what an arm does not record is absent, not zero.
  */
 import type { Arm, ChallengeOutcome, DecisionStudy, Ref, StudyArm, Total, TribunalRun } from "@/lib/bundle-types";
+import { participantName } from "@/components/shared/participant";
 import { OUTCOMES } from "@/lib/labels";
-import { outcomeCounts, revisedStanding } from "@/lib/selectors";
+import { outcomeCounts, revisedStanding, scoresOf } from "@/lib/selectors";
 
 /** Shown even when none ended this way, because readers look for them. */
 const ALWAYS: readonly ChallengeOutcome[] = ["answered_by_revision", "answered_by_withdrawal", "not_put_to_a_participant", "unanswered"];
@@ -22,6 +23,9 @@ export interface Changed {
   statements: number;
   /** The same for the participants' answers. */
   answers: number;
+  /** Of statements and answers together: those that ended as taken back, and those that got a new wording or basis. */
+  withdrawn: number;
+  rewritten: number;
   objections: number;
   objectionsStanding: number;
   /** Of those: remarks, which needed no answer and always remain. */
@@ -34,7 +38,10 @@ export function changedBy(run: TribunalRun): Changed {
   const counts = outcomeCounts(run.challenges);
   const statements = new Set(run.statements.map((s) => s.ref));
   const answers = new Set(run.participants.map((p) => `${p.id}.answer`));
-  const changed = new Set(run.changes.filter((c) => c.concession !== "challenge").map((c) => c.ref));
+  /** What became of each in the end: a later round replaces an earlier one. */
+  const last = new Map(run.changes.filter((c) => c.concession !== "challenge").map((c) => [c.ref, c.action]));
+  const changed = new Set(last.keys());
+  const withdrawn = [...last.values()].filter((action) => action !== "revised").length;
   const standing = run.objections.filter((o) => o.standing);
   return {
     findings: run.findings.length,
@@ -45,11 +52,27 @@ export function changedBy(run: TribunalRun): Changed {
     revisedStanding: revisedStanding(run),
     statements: [...changed].filter((ref) => statements.has(ref)).length,
     answers: [...changed].filter((ref) => answers.has(ref)).length,
+    withdrawn,
+    rewritten: changed.size - withdrawn,
     objections: run.objections.length,
     objectionsStanding: standing.length,
     remarks: standing.filter((o) => o.outcome === "noted").length,
     unrepeated: run.unrepeated_challenges.length,
   };
+}
+
+const COUNT = ["No", "One", "Two", "Three", "Four", "Five", "Six"];
+
+/** What was done, in words that need no table: "Claude, one call", "Two models, with review". The id stands beside it. */
+export function armName({ kind, participants }: Pick<Arm, "kind" | "participants">): string {
+  const [first = "one"] = participants;
+  const who = participantName(first.split(":")[0]!);
+  if (kind === "single") return `${who}, one call`;
+  if (kind === "self_critique") return `${who}, checking itself`;
+  const count = COUNT[participants.length] ?? String(participants.length);
+  // The same model can take part twice.
+  const noun = new Set(participants).size === participants.length ? "model" : "participant";
+  return `${count} ${noun}${participants.length === 1 ? "" : "s"}, ${kind === "tribunal" ? "with review" : "no review"}`;
 }
 
 export interface ArmGroups {
@@ -137,6 +160,37 @@ export function studySummary({ arms }: Pick<DecisionStudy, "arms">): StudySummar
       unjudged: objections_raised.filter((o) => o.decision_relevant === null).length,
     })),
   };
+}
+
+/** `evidence_fidelity` becomes `Evidence fidelity`. */
+export const criterionName = (id: string) => {
+  const words = id.replaceAll("_", " ").trim();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+};
+
+export interface Ahead {
+  /** The arm that is compared with all the others. */
+  arm: string;
+  others: string[];
+  /** Per criterion, for each assessor in the order of the bundle: whether the arm's score is above every other one. */
+  rows: { criterion: string; above: boolean[] }[];
+  /** For each assessor, on how many criteria. */
+  counts: number[];
+}
+
+/**
+ * Where the method with the most machinery scored above every other one, assessor by assessor. A count of recorded
+ * scores and not the rule of the study. Null unless every assessor scored every method on every criterion.
+ */
+export function aheadOf({ arms, assessment }: Pick<DecisionStudy, "arms" | "assessment">): Ahead | null {
+  const arm = arms.find((a) => a.method === "chamber");
+  const others = arms.filter((a) => a !== arm);
+  if (!arm || !others.length || !assessment?.scores?.length || !assessment.rubric.length) return null;
+  const table = assessment.rubric.map(({ criterion }) => ({ criterion, own: scoresOf(assessment, arm.id, criterion), other: others.map((o) => scoresOf(assessment, o.id, criterion)) }));
+  const assessors = table[0]!.own.length;
+  if (!assessors || table.some(({ own, other }) => [own, ...other].some((scores) => scores.length !== assessors))) return null;
+  const rows = table.map(({ criterion, own, other }) => ({ criterion, above: own.map(({ score }, i) => other.every((scores) => score > scores[i]!.score)) }));
+  return { arm: arm.id, others: others.map((o) => o.id), rows, counts: Array.from({ length: assessors }, (_, i) => rows.filter((r) => r.above[i]).length) };
 }
 
 /** `S1`, `S1 and S2`, `S1, S2 and S3`. */

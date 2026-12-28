@@ -2,8 +2,7 @@ import { describe, expect, it } from "vitest";
 import { citedBy, filterEntries, NO_FILTERS } from "@/lib/evidence";
 import { createResolver, tribunalArms } from "@/lib/resolver";
 import { armAnswer, conditionLabels, evidenceSize, METRICS, outcomeCounts, referenceArm, revisedStanding, scoresDiffer, scoresOf, statusQuoText, studyOptions } from "@/lib/selectors";
-import { findObjects } from "@/app/search";
-import { roundTicks } from "@/components/shared/bar-panel";
+import { findObjects } from "@/lib/find";
 import { ratio } from "@/lib/format";
 import { demo, full } from "../fixtures/bundles";
 
@@ -129,14 +128,4 @@ describe("search", () => {
     expect(new Set(cut.shown.map((o) => o.kind))).toEqual(new Set(every.shown.map((o) => o.kind)));
     expect(findObjects(objects, "claude.r1.X2").shown[0]!.ref).toBe("claude.r1.X2");
   });
-});
-
-it("gives charts that are compared the same round steps", () => {
-  expect(roundTicks(22)).toEqual([0, 10, 20]);
-  expect(roundTicks(3)).toEqual([0, 1, 2, 3]);
-  expect(roundTicks(1)).toEqual([0, 1]);
-  for (const max of [1, 7, 22, 35, 99, 100, 450, 12345]) {
-    expect(roundTicks(max).length).toBeLessThanOrEqual(5);
-    expect(roundTicks(max).at(-1)!).toBeLessThanOrEqual(max);
-  }
 });

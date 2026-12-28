@@ -1,95 +1,113 @@
 /*
- * Every colour, font and duration of the app. Nothing else in src/ may name a colour.
+ * Every colour, font, size and duration of the app. Nothing else in src/ may name a colour.
  *
- * Structure uses one hue, --primary. The --ep-* and --rel-* colours carry meaning only and always stand next to a glyph
- * or a word. --flag (amber) means "standing" or "contested" and nothing else. tests/unit/contrast.test.ts computes the
- * contrast of every pair of text and surface in both themes.
+ * Black, white and greys carry everything. There is one hue, violet, and it means "this is where you are", "this opens"
+ * or "this line was added". Layers and statuses are told by edge, shape and word, never by colour.
+ * tests/unit/contrast.test.ts computes the contrast of every pair of text and surface in both themes.
  */
 :root {
   color-scheme: light;
 
-  /* Surfaces, from back to front: canvas, surface, active object. In both themes nearer is lighter, in clear steps. */
-  --background: #e6ecf1;
-  --panel: #f4f7fa;
+  /* Surfaces. Panels stand on the ground by their hairline, not by their colour. */
+  --background: #ffffff;
+  --panel: #ffffff;
+  --raise: #fafafa;
   --popover: #ffffff;
-  --muted: #d9e2e9;
-  --accent: #c9e6ef;
+  --muted: #f4f4f4;
+  --accent: #ebebeb;
 
-  /* Text */
-  --foreground: #0e1a25;
-  --muted-foreground: #425566;
-  --accent-foreground: #0b4b60;
+  /* Text, from loudest to quietest. */
+  --strong: #000000;
+  --foreground: #171717;
+  --muted-foreground: #525252;
+  --faint: #666666;
+  --accent-foreground: #000000;
+
+  /* The main button: the opposite of the ground. */
+  --button: #171717;
+  --button-foreground: #ffffff;
+
+  /* Lines. --control is the outline of a field or a checkbox, which has to be seen (3 to 1). */
+  --border: rgb(0 0 0 / 0.1);
+  --border-strong: rgb(0 0 0 / 0.2);
+  --dash: rgb(0 0 0 / 0.32);
+  --control: #858585;
+
+  /* The one hue. --primary is for text, links and the focus ring; --primary-fill for a bar, a dot, an active rule. */
+  --primary: #4a45cc;
   --primary-foreground: #ffffff;
+  --primary-fill: #5f5ae6;
+  --primary-soft: rgb(95 90 230 / 0.1);
+  --primary-line: rgb(95 90 230 / 0.38);
 
-  /* Lines and structure */
-  --primary: #005f79;
-  --border: #bccad5;
-  --border-strong: #6b8193;
-  --grid-line: #d3dde5;
+  /* Charts: every bar is neutral, at most one is --primary-fill. */
+  --chart: #858585;
+  --chart-soft: #d6d6d6;
+  --highlight: #e9e8fb;
 
-  /* What a claim rests on (epistemic class) */
-  --ep-direct_evidence: #0a6a4a;
-  --ep-self_report: #1b5aa8;
-  --ep-inference: #3d4f5e;
-  --ep-hypothesis: #6a46b0;
-  --ep-normative: #97316c;
-  --ep-unresolved: #545c64;
+  /* Only for a file that could not be opened, a field that is wrong, words that were not found. */
+  --critical: #b42318;
 
-  /* Recorded links */
-  --rel-cites: #005f79;
-  --rel-challenges: #a03519;
-  --rel-objects: #97316c;
-  --rel-revises: #0a6a4a;
+  --glow: rgb(95 90 230 / 0.2);
+  --veil: rgb(255 255 255 / 0.66);
+  --bar: rgb(255 255 255 / 0.78);
+  --backdrop: rgb(0 0 0 / 0.28);
+  --sheen: 0 1px 2px rgb(0 0 0 / 0.04);
+  --float: 0 0 0 1px rgb(0 0 0 / 0.1), 0 24px 64px rgb(0 0 0 / 0.16), 0 6px 16px rgb(0 0 0 / 0.08);
 
-  /* Layers. The line style differs too: solid, dashed, double. */
-  --origin-experiment: var(--primary);
-  --origin-post_hoc_analysis: var(--ep-hypothesis);
-  --origin-decision_recommendation: var(--ep-normative);
+  /* Geometry */
+  --radius: 8px;
+  --corner-panel: 12px;
+  --corner-float: 16px;
+  --bar-height: 60px;
+  --page: 1240px;
+  --gutter: 20px;
+  --panel-width: 456px;
 
-  --flag: #7a4a00;
-  --critical: #a5281b;
-  --mark: #f7e3a3;
-  --chart: #2b85a0;
+  /* Space between things: inside a panel, between panels, between a heading and its content, between sections. */
+  --space-panel: 20px;
+  --space-gap: 12px;
+  --space-head: 28px;
+  --space-section: 88px;
 
-  /* Same in both themes */
-  --backdrop: rgb(0 0 0 / 0.4);
-  --radius: 2px;
-  --chamfer: 10px;
-  /* The surface of the one selected or inspected object. The same value as --popover. */
-  --active: var(--popover);
-
-  /* Sizes of type. The classes type-* in index.css use them. */
-  --type-verdict: 24px;
-  --type-title: 22px;
-  --type-section: 17px;
-  --type-lead: 17px;
-  --type-body: 15px;
-  --type-note: 13px;
-  --type-label: 12px;
-  --type-caps: 11.5px;
+  /* Type. The classes type-* in index.css use these. */
+  --type-hero: clamp(2.25rem, 1.15rem + 3.1vw, 5.5rem);
+  --type-hero-long: clamp(1.875rem, 1.32rem + 1.7vw, 3.5rem);
+  --type-display: clamp(1.9375rem, 1.6rem + 1.1vw, 2.75rem);
+  --type-title: clamp(1.625rem, 1.5rem + 0.45vw, 1.9375rem);
+  --type-verdict: clamp(1.625rem, 1.35rem + 0.9vw, 2.25rem);
+  --type-section: 1.1875rem;
+  --type-lead: 1.0625rem;
+  --type-body: 1rem;
+  --type-small: 0.875rem;
+  --type-note: 0.8125rem;
   --leading-body: 1.6;
-  /* About 70 characters of Manrope; its zero is wider than its average letter. */
-  --measure: 58ch;
+  /* About 68 characters of Geist; its zero is wider than its average letter. */
+  --measure: 60ch;
 
   /* Motion. Every movement has one of these names, and all of them are 0 when the reader wants less motion (below). */
-  --dur-state: 120ms;
-  --dur-reveal: 220ms;
-  --dur-dim: 150ms;
+  --dur-state: 140ms;
+  --dur-reveal: 200ms;
   --dur-trace: 320ms;
   --dur-expand: 180ms;
-  --dur-inspector: 180ms;
+  --dur-panel: 220ms;
   --dur-crossfade: 180ms;
-  --shift-inspector: 10px;
-  --dim: 0.35;
+  --shift-panel: 20px;
   --ease-reveal: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 @media (min-width: 640px) {
   :root {
-    --type-verdict: 32px;
-    --type-title: 26px;
-    --type-section: 18px;
-    --type-lead: 19px;
+    --gutter: 24px;
+    --space-panel: 24px;
+    --space-section: 128px;
+    --type-section: 1.25rem;
+    --type-lead: 1.125rem;
+  }
+}
+@media (min-width: 1800px) {
+  :root {
+    --page: 1480px;
   }
 }
 
@@ -97,18 +115,15 @@
 html[data-motion="reduced"] {
   --dur-state: 0ms;
   --dur-reveal: 0ms;
-  --dur-dim: 0ms;
   --dur-trace: 0ms;
   --dur-expand: 0ms;
-  --dur-inspector: 0ms;
+  --dur-panel: 0ms;
   --dur-crossfade: 0ms;
-  --shift-inspector: 0px;
+  --shift-panel: 0px;
 }
 
 @media print {
   :root {
-    --background: #ffffff;
-    --panel: #ffffff;
     --foreground: #000000;
   }
 }
@@ -118,65 +133,80 @@ html[data-motion="reduced"] {
   .dark {
     color-scheme: dark;
 
-    --background: #090e14;
-    --panel: #121b25;
-    --popover: #1e2936;
-    --muted: #223140;
-    --accent: #124054;
+    --background: #000000;
+    --panel: #0a0a0a;
+    --raise: #111111;
+    --popover: #0c0c0c;
+    --muted: #161616;
+    --accent: #1f1f1f;
 
-    --foreground: #dde8f0;
-    --muted-foreground: #9db1c2;
-    --accent-foreground: #a9e6f7;
-    --primary-foreground: #04202a;
+    --strong: #ffffff;
+    --foreground: #ededed;
+    --muted-foreground: #a1a1a1;
+    --faint: #8c8c8c;
+    --accent-foreground: #ffffff;
 
-    --primary: #5ccfee;
-    --border: #2b3d4e;
-    --border-strong: #5f7f99;
-    --grid-line: #182430;
+    --button: #ededed;
+    --button-foreground: #0a0a0a;
 
-    --ep-direct_evidence: #6fdcae;
-    --ep-self_report: #8fbcff;
-    --ep-inference: #bccbd8;
-    --ep-hypothesis: #c4adff;
-    --ep-normative: #f0a3cd;
-    --ep-unresolved: #a4b1bd;
+    --border: rgb(255 255 255 / 0.1);
+    --border-strong: rgb(255 255 255 / 0.19);
+    --dash: rgb(255 255 255 / 0.3);
+    --control: #6e6e6e;
 
-    --rel-cites: #5ccfee;
-    --rel-challenges: #ff9d85;
-    --rel-objects: #f0a3cd;
-    --rel-revises: #6fdcae;
+    --primary: #aaa8ff;
+    --primary-foreground: #0a0a0a;
+    --primary-fill: #7f7bff;
+    --primary-soft: rgb(127 123 255 / 0.16);
+    --primary-line: rgb(127 123 255 / 0.45);
 
-    --flag: #f2b84b;
-    --critical: #ff9a8f;
-    --mark: #57461a;
-    --chart: #3da5c4;
+    --chart: #6e6e6e;
+    --chart-soft: #333333;
+    --highlight: #26244d;
+
+    --critical: #ff8a80;
+
+    --glow: rgb(127 123 255 / 0.3);
+    --veil: rgb(0 0 0 / 0.6);
+    --bar: rgb(0 0 0 / 0.72);
+    --backdrop: rgb(0 0 0 / 0.62);
+    --sheen: inset 0 1px 0 rgb(255 255 255 / 0.045);
+    --float: 0 0 0 1px rgb(255 255 255 / 0.12), 0 24px 80px rgb(0 0 0 / 0.8), 0 8px 24px rgb(0 0 0 / 0.6);
   }
 }
 
 @theme inline {
-  --font-sans: "Manrope Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
+  --font-sans: "Geist Variable", "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, Menlo, monospace;
   --color-background: var(--background);
-  --color-foreground: var(--foreground);
   --color-panel: var(--panel);
+  --color-raise: var(--raise);
   --color-popover: var(--popover);
-  --color-canvas: var(--background);
-  --color-surface: var(--panel);
-  --color-active: var(--active);
-  --color-popover-foreground: var(--foreground);
-  --color-card: var(--background);
-  --color-card-foreground: var(--foreground);
   --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
+  --color-strong: var(--strong);
+  --color-foreground: var(--foreground);
+  --color-popover-foreground: var(--foreground);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-faint: var(--faint);
   --color-accent-foreground: var(--accent-foreground);
+  --color-button: var(--button);
+  --color-button-foreground: var(--button-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-primary-fill: var(--primary-fill);
+  --color-primary-soft: var(--primary-soft);
+  --color-primary-line: var(--primary-line);
   --color-border: var(--border);
   --color-border-strong: var(--border-strong);
-  --color-input: var(--border-strong);
+  --color-dash: var(--dash);
+  --color-control: var(--control);
   --color-ring: var(--primary);
-  --color-flag: var(--flag);
+  --color-chart: var(--chart);
+  --color-chart-soft: var(--chart-soft);
+  --color-highlight: var(--highlight);
   --color-critical: var(--critical);
-  --color-mark: var(--mark);
+  --radius-control: var(--radius);
+  --radius-panel: var(--corner-panel);
+  --radius-float: var(--corner-float);
 }

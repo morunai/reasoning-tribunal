@@ -1,4 +1,4 @@
-/** Theme and motion. These two preferences are the only things this app stores in the browser. */
+/** Theme, motion and single-key shortcuts. These three preferences are the only things this app stores in the browser. */
 import { useSyncExternalStore } from "react";
 
 export type Theme = "system" | "light" | "dark";
@@ -37,6 +37,8 @@ function setting<T extends string>(key: string, values: readonly T[], fallback: 
 
 const theme = setting<Theme>("tribunal-dashboard:theme", ["system", "light", "dark"], "system");
 const motion = setting<Motion>("tribunal-dashboard:motion", ["system", "reduced", "full"], "system");
+/** Shortcuts of one letter. They can be switched off, because speech input and unsteady hands press keys by accident. */
+const keys = setting<"on" | "off">("tribunal-dashboard:keys", ["on", "off"], "on");
 const systemDark = window.matchMedia("(prefers-color-scheme: dark)");
 const systemStill = window.matchMedia("(prefers-reduced-motion: reduce)");
 
@@ -58,6 +60,7 @@ for (const query of [systemDark, systemStill]) {
 }
 
 export const useTheme = () => [useSyncExternalStore(subscribe, theme.get), theme.set] as const;
+export const useKeys = () => [useSyncExternalStore(subscribe, keys.get) === "on", (on: boolean) => keys.set(on ? "on" : "off")] as const;
 
 export function useStill() {
   const still = useSyncExternalStore(subscribe, isStill);

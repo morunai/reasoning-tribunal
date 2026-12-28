@@ -5,9 +5,9 @@ import { useMedia } from "@/app/use-media";
 import { BriefBlock, BriefGrid } from "@/components/shared/brief-block";
 import { DisclosureLine } from "@/components/shared/disclosure";
 import { splitLead } from "@/components/shared/long-text";
-import { LayerObject, OriginTag } from "@/components/shared/origin";
+import { LayerObject, LayerMark } from "@/components/shared/layer-mark";
 import { RefList } from "@/components/shared/ref-link";
-import { Button } from "@/components/ui/knowns/button";
+import { Button } from "@/components/ui/button";
 import type { Decision, NextAction } from "@/lib/bundle-types";
 import { NO_LISTED_CONDITIONS } from "@/lib/labels";
 import { cn } from "@/lib/utils";
@@ -78,7 +78,7 @@ function Blocks({ decision }: { decision: Decision }) {
   const reasons = leadReasons(because);
   const steps = leadActions(actions);
   const open = openPoints(decision, (ref) => resolver.resolveRef(ref));
-  const point = ({ text, refs, from }: (typeof open)[number]) => ({ text, refs, aside: from === "run" && <OriginTag origin="experiment" className="text-[length:inherit]" /> });
+  const point = ({ text, refs, from }: (typeof open)[number]) => ({ text, refs, aside: from === "run" && <LayerMark origin="experiment" className="text-[length:inherit]" /> });
   const final = actions.filter((a) => !a.reversible).length;
   return (
     <BriefGrid>
@@ -240,10 +240,10 @@ export function VerdictPanel({
     </>
   );
   return (
-    <LayerObject as="section" origin="decision_recommendation" aria-labelledby="verdict" className="@3xl:p-5">
+    <LayerObject as="section" label={false} origin="decision_recommendation" aria-labelledby="verdict" className="@3xl:p-5">
       {reader ? (
-        <div key="reader" className="resolve">
-          <p className="label mb-3 text-primary">{evaluation.favoured.length === 1 ? "Under your assumptions the rules favour" : "Under your assumptions"}</p>
+        <div key="reader" className="appear">
+          <p className="label mb-3 text-muted-foreground">{evaluation.favoured.length === 1 ? "Under your assumptions the rules favour" : "Under your assumptions"}</p>
           <h2 id="verdict" tabIndex={-1} className="type-verdict outline-none">
             {headline(evaluation, names)}
           </h2>
@@ -267,7 +267,7 @@ export function VerdictPanel({
                     ? "The rules still favour the option of the verdict, although a condition of the verdict no longer holds."
                     : "This is what the rules of the analysis say. No model has written a verdict for these assumptions."}
           </p>
-          {unused.length > 0 && <p className="measure mt-3 border-l border-border-strong pl-3 text-[13px]">{unusedText(unused, names)}</p>}
+          {unused.length > 0 && <p className="measure mt-3 border-l border-border-strong pl-3 type-small">{unusedText(unused, names)}</p>}
           <div className="mt-6 grid gap-x-12 gap-y-7 @4xl:grid-cols-2">
             <Part title="Why this changed">
               {unmet.length ? (
@@ -313,7 +313,7 @@ export function VerdictPanel({
         <div key="recorded">
           <div className="grid gap-x-8 gap-y-3 @4xl:grid-cols-3">
             <div className="min-w-0 @4xl:col-span-2">
-              <p className="label mb-1.5 text-(--origin-decision_recommendation)">
+              <p className="label mb-1.5 text-muted-foreground">
                 Verdict, a conditional recommendation (model-written, not a finding): option <span className="machine">{verdict.chosen_option}</span>
               </p>
               <h2 id="verdict" tabIndex={-1} className="type-verdict outline-none">

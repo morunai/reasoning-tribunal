@@ -40,16 +40,18 @@ export const OBJECT_STATUS: Record<ObjectStatus, { label: string; explain: strin
   rejected: { label: "Rejected", explain: "It was taken back, or a reviewer rejected it. That does not show that it is false." },
 };
 
-export const EPISTEMIC: Record<EpistemicClass, { label: string; explain: string }> = {
+/** `plain` is for the Reader, which speaks to someone who has never seen the data model. */
+export const EPISTEMIC: Record<EpistemicClass, { label: string; plain: string; explain: string }> = {
   direct_evidence: {
     label: "Quoted document",
+    plain: "Quoted from a document",
     explain: "The quoted words are in a supplied document. That does not make them true.",
   },
-  self_report: { label: "Self-report", explain: "The person says so in the question or the context." },
-  inference: { label: "Inference", explain: "Reasoned from something that is cited." },
-  hypothesis: { label: "Hypothesis", explain: "Possible, but without adequate support, or an assumption or a belief." },
-  normative: { label: "Value judgment", explain: "Depends on what someone wants." },
-  unresolved: { label: "Unresolved", explain: "Cannot be settled from the input." },
+  self_report: { label: "Self-report", plain: "The person's own account", explain: "The person says so in the question or the context." },
+  inference: { label: "Inference", plain: "Reasoned by the models", explain: "Reasoned from something that is cited." },
+  hypothesis: { label: "Hypothesis", plain: "Possible, without adequate support", explain: "Possible, but without adequate support, or an assumption or a belief." },
+  normative: { label: "Value judgment", plain: "A judgment about values", explain: "Depends on what someone wants." },
+  unresolved: { label: "Unresolved", plain: "Not settled by the record", explain: "Cannot be settled from the input." },
 };
 
 export const STATUS: Record<Status, string> = {

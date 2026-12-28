@@ -1,11 +1,17 @@
 @import "tailwindcss";
-@import "@fontsource-variable/manrope/wght.css";
-@import "@fontsource-variable/jetbrains-mono/wght.css";
+@import "@fontsource-variable/geist/wght.css";
+@import "@fontsource-variable/geist-mono/wght.css";
 @import "./tokens.css";
-@import "./knowns.css";
+@import "./reader.css";
 @import "./report.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
+
+/* The copied sheet (src/components/ui/knowns) reads these names. */
+:root {
+  --kn-ease-out: var(--ease-reveal);
+  --kn-dur-slow: var(--dur-panel);
+}
 
 @layer base {
   * {
@@ -13,6 +19,8 @@
   }
   html {
     font-size: 16px;
+    scroll-padding-top: calc(var(--bar-height) + 32px);
+    scrollbar-color: var(--border-strong) transparent;
   }
   body {
     background: var(--background);
@@ -20,8 +28,10 @@
     font-family: var(--font-sans);
     font-size: var(--type-body);
     line-height: var(--leading-body);
+    letter-spacing: -0.006em;
+    -webkit-font-smoothing: antialiased;
     -webkit-text-size-adjust: 100%;
-    /* The fonts would draw (c) as a copyright sign, -- as one dash and != as one sign. Recorded words are shown as they are. */
+    /* The fonts would join some signs, such as (c) or -- or !=. Recorded words are shown as they are. */
     font-variant-ligatures: none;
   }
   button,
@@ -29,299 +39,415 @@
   summary {
     cursor: pointer;
   }
+  h1,
+  h2,
+  h3,
+  h4 {
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
   ::selection {
-    background: var(--accent);
-    color: var(--accent-foreground);
+    background: var(--highlight);
+    color: var(--strong);
   }
   :focus-visible {
     outline: 2px solid var(--primary);
     outline-offset: 2px;
   }
-  main:focus-visible {
+  :is(main, h1, h2, h3, section):focus-visible {
     outline: none;
-  }
-  /* The shell scrolls inside itself; the page behind it never does. Paper has to flow. */
-  @media screen {
-    html:has(.app-frame),
-    html:has(.app-frame) body {
-      overflow: hidden;
-    }
   }
 }
 
 @layer components {
-  /*
-   * Type. `label` names a thing and is language, so it is set in the sans face. `caps` is for the few words that head a
-   * block. `machine` is for what a machine wrote or reads: ids, timestamps, names of runs and models, counts.
-   */
-  .label {
-    font-family: var(--font-sans);
-    font-size: var(--type-label);
-    font-weight: 600;
-    line-height: 1.45;
-    letter-spacing: 0.005em;
-  }
-  .caps {
-    font-family: var(--font-sans);
-    font-size: var(--type-caps);
-    font-weight: 700;
-    line-height: 1.45;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-  }
-  .machine {
-    font-family: var(--font-mono);
-    font-size: 0.92em;
-    font-weight: 450;
-    font-variant-numeric: tabular-nums;
-    letter-spacing: 0;
-    text-transform: none;
-  }
+  /* ---------------------------------------------------------------- Type
+   * `label` names a thing. `machine` is for what a machine wrote or reads: ids, timestamps, names of runs and models,
+   * counts. Large type is tight; Vietnamese needs more room for its marks, so `lang` loosens it. */
+  .type-hero,
+  .type-hero-long,
+  .type-display,
+  .type-title,
   .type-verdict {
-    font-size: var(--type-verdict);
-    font-weight: 650;
-    line-height: 1.18;
-    letter-spacing: -0.022em;
+    font-weight: 600;
+    color: var(--strong);
     text-wrap: balance;
+    overflow-wrap: break-word;
+  }
+  .type-hero {
+    font-size: var(--type-hero);
+    line-height: 1.04;
+    letter-spacing: -0.05em;
+  }
+  .type-hero-long {
+    font-size: var(--type-hero-long);
+    line-height: 1.12;
+    letter-spacing: -0.042em;
+  }
+  .type-display {
+    font-size: var(--type-display);
+    line-height: 1.14;
+    letter-spacing: -0.044em;
   }
   .type-title {
     font-size: var(--type-title);
-    font-weight: 600;
-    line-height: 1.22;
-    letter-spacing: -0.02em;
-    text-wrap: balance;
+    line-height: 1.2;
+    letter-spacing: -0.038em;
+  }
+  .type-verdict {
+    font-size: var(--type-verdict);
+    line-height: 1.16;
+    letter-spacing: -0.038em;
   }
   .type-section {
     font-size: var(--type-section);
     font-weight: 600;
-    line-height: 1.3;
-    letter-spacing: -0.01em;
+    line-height: 1.35;
+    letter-spacing: -0.024em;
+  }
+  /* A statement that is too long to be set as a heading. */
+  .type-statement {
+    font-size: 1rem;
+    font-weight: 500;
+    line-height: 1.5;
+    letter-spacing: -0.014em;
   }
   .type-lead {
     font-size: var(--type-lead);
-    line-height: 1.5;
+    line-height: 1.6;
+    letter-spacing: -0.01em;
   }
   .type-body {
     font-size: var(--type-body);
     line-height: var(--leading-body);
   }
+  .type-small {
+    font-size: var(--type-small);
+    line-height: 1.55;
+  }
   .type-note {
     font-size: var(--type-note);
     line-height: 1.5;
   }
-  .measure {
-    max-width: var(--measure);
+  :is(.type-hero, .type-hero-long, .type-display, .type-title, .type-verdict):lang(vi) {
+    line-height: 1.24;
+    letter-spacing: -0.03em;
+  }
+  /* A headline in two tones: what is said first is dimmed, what follows is bright. In section titles the other way round. */
+  .dimmed {
+    color: var(--faint);
+  }
+  .label {
+    font-family: var(--font-sans);
+    font-size: var(--type-note);
+    font-weight: 500;
+    line-height: 1.45;
+    letter-spacing: -0.003em;
+  }
+  .machine {
+    font-family: var(--font-mono);
+    font-size: 0.92em;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
   }
   .num {
     /* Also in header cells, which utilities align to the left. */
     text-align: right !important;
     font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
     white-space: nowrap;
   }
   /* The name of a column of numbers is language. */
   th.num {
     font-family: var(--font-sans);
+    letter-spacing: inherit;
+  }
+  .measure {
+    max-width: var(--measure);
+  }
+  .link {
+    color: var(--primary);
+    text-decoration: underline;
+    text-decoration-color: var(--primary-line);
+    text-underline-offset: 4px;
+  }
+  .link:hover {
+    text-decoration-color: currentColor;
   }
 
-  /* One cut corner: this object was recorded by the run. Never decoration; `object` sets it by itself. Browsers without corner-shape show a square one. */
-  .chamfer {
-    border-radius: 0;
+  /* ---------------------------------------------------------------- Page */
+  .page {
+    width: min(var(--page), 100% - 2 * var(--gutter));
+    margin-inline: auto;
   }
-  @supports (corner-shape: bevel) {
-    .chamfer {
-      border-top-right-radius: var(--chamfer);
-      corner-shape: bevel;
+  /* Research is denser than the Reader. */
+  .workspace {
+    --type-body: 0.9375rem;
+    font-size: var(--type-body);
+  }
+  .bento {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: var(--space-gap);
+  }
+  /* A cell takes --span of twelve columns, on tablets --span-md, on phones all of them. Set by `Panel span`. */
+  .panel {
+    position: relative;
+    min-width: 0;
+    border: 1px solid var(--border);
+    border-radius: var(--corner-panel);
+    background: var(--panel);
+    box-shadow: var(--sheen);
+    padding: var(--space-panel);
+  }
+  .bento > .panel {
+    grid-column: span 12;
+  }
+  @media (min-width: 700px) {
+    .bento > .panel {
+      grid-column: span var(--span-md, 6);
     }
   }
-
-  /* Corner brackets: only around the one object that is selected or inspected. */
-  .brackets {
-    position: relative;
+  @media (min-width: 1100px) {
+    .bento > .panel {
+      grid-column: span var(--span, 12);
+    }
   }
-  .brackets::after {
+  a.panel,
+  button.panel {
+    display: block;
+    text-align: left;
+    transition:
+      border-color var(--dur-state),
+      background-color var(--dur-state);
+  }
+  :is(a, button).panel:hover {
+    border-color: var(--border-strong);
+    background: var(--raise);
+  }
+  .panel-go {
+    transition: transform var(--dur-state) var(--ease-reveal);
+  }
+  .panel:hover .panel-go {
+    color: var(--primary);
+    transform: translateX(2px);
+  }
+  /* What floats above the page: menus, the palette, the evidence panel. */
+  .float {
+    border-radius: var(--corner-float);
+    background: var(--popover);
+    box-shadow: var(--float);
+  }
+
+  /* ---------------------------------------------------------------- Layers
+   * Where a thing comes from, told by its edge so that it reads in greyscale: solid for what the run recorded, dashed for
+   * what was written after it, a double edge for a recommendation. `layer-mark` is the same as a small square before the
+   * word. `object` is one object, `layer-block` a passage of text, `panel` with `data-origin` a cell. */
+  .layer-mark {
+    display: inline-flex;
+    align-items: flex-start;
+    color: var(--muted-foreground);
+  }
+  .layer-mark::before {
     content: "";
-    position: absolute;
-    inset: -1px;
-    pointer-events: none;
-    --b: var(--primary);
-    background:
-      linear-gradient(var(--b), var(--b)) 0 0 / 14px 2px,
-      linear-gradient(var(--b), var(--b)) 0 0 / 2px 14px,
-      linear-gradient(var(--b), var(--b)) 100% 0 / 14px 2px,
-      linear-gradient(var(--b), var(--b)) 100% 0 / 2px 14px,
-      linear-gradient(var(--b), var(--b)) 0 100% / 14px 2px,
-      linear-gradient(var(--b), var(--b)) 0 100% / 2px 14px,
-      linear-gradient(var(--b), var(--b)) 100% 100% / 14px 2px,
-      linear-gradient(var(--b), var(--b)) 100% 100% / 2px 14px;
-    background-repeat: no-repeat;
-    animation: brackets-close var(--dur-reveal) var(--ease-reveal) backwards;
+    flex: none;
+    margin-top: calc((1lh - 10px) / 2);
+    box-sizing: border-box;
+    width: 10px;
+    height: 10px;
+    margin-right: 0.6em;
+    border-radius: 3px;
+    background: var(--faint);
   }
-
-  /* A line with small terminals from a claim to each of its exhibits. Children are the exhibits. */
-  .wire {
-    position: relative;
-    padding-left: 20px;
+  .layer-mark[data-origin="post_hoc_analysis"]::before {
+    border: 1.5px dashed var(--muted-foreground);
+    background: none;
   }
-  .wire > * {
-    position: relative;
-  }
-  .wire > *::before {
-    content: "";
-    position: absolute;
-    top: 9px;
-    left: -20px;
-    width: 14px;
-    height: 1px;
-    background: var(--rel-cites);
-    transform-origin: left;
-  }
-  .wire > *::after {
-    content: "";
-    position: absolute;
-    top: 7px;
-    left: -7px;
-    width: 5px;
-    height: 5px;
-    background: var(--rel-cites);
-  }
-  .wire-trunk {
-    position: absolute;
-    left: -20px;
-    top: -12px;
-    width: 1px;
-    height: calc(100% + 12px);
-    background: var(--rel-cites);
-    transform-origin: top;
-  }
-  /* The trunk ends at the last exhibit. */
-  .wire > *:last-child > .wire-trunk {
-    height: 22px;
-  }
-  /* Drawn when the claim is selected. */
-  .wire[data-live] > *::before {
-    animation: wire-across var(--dur-reveal) var(--ease-reveal) 80ms backwards;
-  }
-  .wire[data-live] > * > .wire-trunk {
-    animation: wire-down var(--dur-reveal) var(--ease-reveal) backwards;
-  }
-
-  /* The content of a newly inspected object. */
-  .resolve {
-    animation: resolve var(--dur-reveal) var(--ease-reveal) backwards;
-  }
-  /* Once, on what a search has found. */
-  .pulse-once {
-    animation: pulse-once 600ms ease-out 1;
-  }
-
-  /* Backdrop of canvases (graph, timeline). Very low contrast; never behind long text. */
-  .dot-grid {
-    background-image: radial-gradient(var(--border) 1px, transparent 1px);
-    background-size: 20px 20px;
-  }
-
-  /*
-   * First axis, the layer: where a thing comes from. Told by line, so that it reads in greyscale: solid for what the run
-   * recorded, dashed for what was written after it, double for a recommendation. `origin` marks a whole block, `object`
-   * one object, `origin-tag` puts a short piece of the same line in front of the word.
-   */
-  .origin {
-    border-left: 2px solid var(--origin-experiment);
-    padding-left: 0.875rem;
-  }
-  .origin[data-origin="post_hoc_analysis"] {
-    border-left-style: dashed;
-    border-left-color: var(--origin-post_hoc_analysis);
-  }
-  .origin[data-origin="decision_recommendation"] {
-    border-left-style: double;
-    border-left-width: 5px;
-    border-left-color: var(--origin-decision_recommendation);
+  .layer-mark[data-origin="decision_recommendation"]::before {
+    border: 1.5px solid var(--muted-foreground);
+    background: var(--muted-foreground) content-box;
+    padding: 1.5px;
   }
   .object {
     position: relative;
     min-width: 0;
     border: 1px solid var(--border);
+    border-radius: var(--corner-panel);
     background: var(--panel);
-    padding: 1rem;
+    padding: var(--space-panel);
   }
-  .object[data-origin="experiment"] {
-    border-left: 3px solid var(--origin-experiment);
+  :is(.object, .panel)[data-origin="post_hoc_analysis"] {
+    border: 1px dashed var(--dash);
+    box-shadow: none;
   }
-  @supports (corner-shape: bevel) {
-    .object[data-origin="experiment"] {
-      border-top-right-radius: var(--chamfer);
-      corner-shape: bevel;
-    }
-  }
-  .object[data-origin="post_hoc_analysis"] {
-    border: 1px dashed var(--origin-post_hoc_analysis);
-  }
-  .object[data-origin="decision_recommendation"] {
-    border-left: 6px double var(--origin-decision_recommendation);
+  :is(.object, .panel)[data-origin="decision_recommendation"] {
+    border-color: var(--border-strong);
+    box-shadow:
+      0 0 0 4px var(--background),
+      0 0 0 5px var(--border-strong);
   }
   .object[data-selected] {
-    background: var(--active);
+    border-color: var(--primary-fill);
+    background: var(--raise);
   }
-  /* The brackets stand on the outer edge, so they start at the far side of the rule. */
-  .object[data-origin="experiment"].brackets::after {
-    left: -3px;
+  .layer-block {
+    border-left: 1px solid var(--border-strong);
+    padding-left: 1rem;
   }
-  .object[data-origin="decision_recommendation"].brackets::after {
-    left: -6px;
+  .layer-block[data-origin="post_hoc_analysis"] {
+    border-left-style: dashed;
+    border-left-color: var(--dash);
   }
-  .origin-tag {
-    color: var(--origin-experiment);
-  }
-  .origin-tag::before {
-    content: "";
-    display: inline-block;
-    flex: none;
-    box-sizing: border-box;
-    width: 9px;
-    height: 9px;
-    margin-right: 0.5em;
-    border-left: 3px solid currentColor;
-  }
-  .origin-tag[data-origin="experiment"]::before {
-    width: 3px;
-  }
-  .origin-tag[data-origin="post_hoc_analysis"] {
-    color: var(--origin-post_hoc_analysis);
-  }
-  .origin-tag[data-origin="post_hoc_analysis"]::before {
-    border: 1px dashed currentColor;
-  }
-  .origin-tag[data-origin="decision_recommendation"] {
-    color: var(--origin-decision_recommendation);
-  }
-  .origin-tag[data-origin="decision_recommendation"]::before {
-    border-left: 6px double currentColor;
+  .layer-block[data-origin="decision_recommendation"] {
+    border-left: 4px double var(--border-strong);
   }
 
-  /*
-   * Second axis, the status: what became of a thing. Glyph and word (`StatusTag`). Nothing here is green, because no
-   * status says that something is true.
-   */
-  .status-tag {
+  /* What became of a thing, or what it rests on: a shape and a word. */
+  .status-word {
     display: inline-flex;
     align-items: center;
-    gap: 0.375rem;
-    white-space: nowrap;
-    color: var(--foreground);
-  }
-  .status-tag[data-status="contested"] {
-    color: var(--flag);
-  }
-  .status-tag[data-status="unresolved"] {
-    color: var(--ep-unresolved);
-  }
-  .status-tag[data-status="rejected"] {
+    gap: 0.5em;
     color: var(--muted-foreground);
   }
+  .status-word svg {
+    flex: none;
+    color: var(--foreground);
+  }
 
-  /* A small titled block with items of one line each. Several stand side by side where there is room. */
+  /* ---------------------------------------------------------------- Citations and quotations */
+  .cite-phrase {
+    display: inline;
+    text-align: inherit;
+    text-decoration: underline;
+    text-decoration-color: var(--border-strong);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 4px;
+    transition: color var(--dur-state);
+  }
+  .cite-number {
+    display: inline-block;
+    padding: 0 2px;
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    font-weight: 500;
+    line-height: 1;
+    letter-spacing: 0;
+    vertical-align: 0.5em;
+    color: var(--primary);
+    text-decoration: none;
+  }
+  .cite-list {
+    margin-left: 2px;
+    white-space: nowrap;
+  }
+  .cite-list[data-all] {
+    white-space: normal;
+  }
+  .cite-list > button {
+    position: relative;
+    border-radius: 3px;
+  }
+  /* A target of 24 pixels around a small number. */
+  .cite-list > button::after {
+    content: "";
+    position: absolute;
+    inset: -7px -3px;
+    min-width: 100%;
+  }
+  .cite-phrase:hover,
+  .cite-phrase[aria-pressed="true"] {
+    color: var(--strong);
+    text-decoration-color: var(--primary);
+  }
+  :is(.cite-phrase, .cite-list > button)[aria-pressed="true"] {
+    border-radius: 3px;
+    background: var(--primary-soft);
+    box-shadow: 0 0 0 2px var(--primary-soft);
+  }
+  .quoted {
+    padding: 1px 3px;
+    margin: 0 -1px;
+    border-radius: 3px;
+    background: var(--accent);
+    color: var(--strong);
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+  }
+
+  /* ---------------------------------------------------------------- Before and after: struck words went, tinted words are new. */
+  .diff-removed {
+    color: var(--faint);
+    text-decoration: line-through;
+    text-decoration-thickness: 1px;
+  }
+  .diff-added {
+    padding: 1px 3px;
+    margin: 0 -1px;
+    border-radius: 3px;
+    background: var(--highlight);
+    color: var(--strong);
+    text-decoration: none;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+  }
+  .diff-line {
+    display: grid;
+    grid-template-columns: 2.25rem minmax(0, 1fr);
+    padding: 0.75rem 1rem 0.75rem 0;
+  }
+  .diff-line > :first-child {
+    font-family: var(--font-mono);
+    text-align: center;
+    color: var(--faint);
+  }
+  .diff-line[data-side="after"] {
+    background: var(--primary-soft);
+  }
+  .diff-line[data-side="after"] > :first-child {
+    color: var(--primary);
+  }
+
+  /* ---------------------------------------------------------------- Charts: a strip of units and a set of bars. */
+  .unit {
+    flex: 1 1 0;
+    min-width: 3px;
+    max-width: 40px;
+    height: 100%;
+    border-radius: 3px;
+    background: var(--chart-soft);
+  }
+  .unit[data-fill="solid"] {
+    background: var(--strong);
+  }
+  .unit[data-fill="half"] {
+    background: linear-gradient(var(--strong) 50%, var(--chart-soft) 50%);
+  }
+  .unit[data-fill="open"] {
+    background: none;
+    box-shadow: inset 0 0 0 1px var(--dash);
+  }
+  .unit[data-fill="dashed"] {
+    border: 1px dashed var(--control);
+    background: none;
+  }
+  .unit[data-fill="marked"] {
+    background: var(--primary-fill);
+  }
+  .bar-fill {
+    display: block;
+    height: 100%;
+    min-width: 2px;
+    border-radius: 0 3px 3px 0;
+    background: var(--chart);
+    transition: width var(--dur-trace) var(--ease-reveal);
+  }
+  [data-marked] > * > .bar-fill {
+    background: var(--primary-fill);
+  }
+
+  /* ---------------------------------------------------------------- Small titled blocks side by side */
   .brief-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
@@ -329,27 +455,25 @@
   }
   .brief {
     min-width: 0;
-    border-top: 2px solid var(--border-strong);
-    padding-top: 0.625rem;
   }
   .brief-items > li {
     display: flex;
     gap: 0.625rem;
-    padding: 0.4rem 0;
+    padding: 0.5rem 0;
   }
   .brief-items > li + li {
     border-top: 1px solid var(--border);
   }
   .brief-mark {
     flex: none;
-    color: var(--muted-foreground);
+    color: var(--faint);
   }
 
-  /* What opens on demand. The marker turns, the content unfolds. */
+  /* ---------------------------------------------------------------- What opens on demand. The marker turns, the content unfolds. */
   .disclosure > summary {
     display: flex;
     align-items: baseline;
-    gap: 0.5rem;
+    gap: 0.625rem;
     list-style: none;
   }
   .disclosure > summary::-webkit-details-marker {
@@ -360,10 +484,13 @@
     flex: none;
     width: 6px;
     height: 6px;
-    border: solid var(--primary);
+    border: solid var(--faint);
     border-width: 0 1.5px 1.5px 0;
     transform: translateY(-1px) rotate(-45deg);
     transition: transform var(--dur-expand) var(--ease-reveal);
+  }
+  .disclosure > summary:hover::before {
+    border-color: var(--foreground);
   }
   .disclosure[open] > summary::before {
     transform: translateY(-2px) rotate(45deg);
@@ -372,10 +499,7 @@
     border-top: 1px solid var(--border);
   }
   .disclosure-section > summary {
-    padding: 0.75rem 0.25rem 0.75rem 0;
-  }
-  .disclosure-section > summary:hover {
-    background: var(--panel);
+    padding: 0.875rem 0.25rem;
   }
   @media not print {
     .disclosure {
@@ -384,7 +508,7 @@
     .disclosure::details-content {
       block-size: 0;
       overflow: clip;
-      /* Room for brackets and focus rings. */
+      /* Room for focus rings. */
       overflow-clip-margin: 8px;
       opacity: 0;
       transition:
@@ -398,86 +522,68 @@
     }
   }
 
-  /* Motion with a job. See README.md, "Design round 2". */
-  .dimmable {
-    transition: opacity var(--dur-dim) linear;
-  }
-  .dimmable[data-dim] {
-    opacity: var(--dim);
-  }
-  /* One stretch of a path. Needs pathLength="1"; --i is its place in the order, --n the number of stretches. */
-  .trace-edge {
-    stroke-dasharray: 1;
-    animation: trace-draw calc(var(--dur-trace) / var(--n, 1)) linear calc(var(--dur-trace) * var(--i, 0) / var(--n, 1)) backwards;
-  }
-  .expand {
-    animation: expand var(--dur-expand) var(--ease-reveal) backwards;
-  }
-  .slide-in {
-    animation: slide-in var(--dur-inspector) var(--ease-reveal) backwards;
-  }
-
+  /* ---------------------------------------------------------------- Controls */
   .field {
-    height: 2rem;
-    border: 1px solid var(--border-strong);
+    height: 2.125rem;
+    border: 1px solid var(--control);
     border-radius: var(--radius);
     background: var(--background);
     padding: 0 0.625rem;
     font-size: var(--type-note);
   }
   .field:hover {
-    border-color: var(--primary);
+    border-color: var(--foreground);
   }
-  /* A checkbox that is a small square, filled when it is on. */
   .check {
     appearance: none;
     flex: none;
-    width: 14px;
-    height: 14px;
-    border: 1px solid var(--border-strong);
+    width: 16px;
+    height: 16px;
+    border: 1px solid var(--control);
+    border-radius: 4px;
     background: var(--background);
   }
   .check:checked {
-    border-color: var(--primary);
-    background: linear-gradient(var(--primary), var(--primary)) center / 8px 8px no-repeat;
+    border-color: var(--primary-fill);
+    background: linear-gradient(var(--primary-fill), var(--primary-fill)) center / 8px 8px no-repeat;
   }
   @media (pointer: coarse) {
     .field {
-      height: 2.5rem;
+      height: 2.75rem;
       font-size: 16px;
     }
     .check {
-      width: 18px;
-      height: 18px;
+      width: 20px;
+      height: 20px;
     }
+  }
+
+  /* ---------------------------------------------------------------- Movement with a job */
+  .appear {
+    animation: appear var(--dur-reveal) var(--ease-reveal) backwards;
+  }
+  .expand {
+    animation: expand var(--dur-expand) var(--ease-reveal) backwards;
+  }
+  .slide-in {
+    animation: slide-in var(--dur-panel) var(--ease-reveal) backwards;
+  }
+  .pop-in {
+    animation: pop-in var(--dur-reveal) var(--ease-reveal) backwards;
+  }
+  /* The one row or card that has been found or is being read. */
+  .found-once {
+    animation: found-once 900ms ease-out 1;
+  }
+  .is-chosen {
+    box-shadow: inset 2px 0 0 var(--primary-fill);
   }
 }
 
-@keyframes brackets-close {
-  from {
-    inset: -10px;
-    opacity: 0;
-  }
-}
-@keyframes wire-across {
-  from {
-    transform: scaleX(0);
-  }
-}
-@keyframes wire-down {
-  from {
-    transform: scaleY(0);
-  }
-}
-@keyframes resolve {
+@keyframes appear {
   from {
     opacity: 0;
     transform: translateY(4px);
-  }
-}
-@keyframes trace-draw {
-  from {
-    stroke-dashoffset: 1;
   }
 }
 @keyframes expand {
@@ -489,13 +595,24 @@
 @keyframes slide-in {
   from {
     opacity: 0;
-    transform: translateX(var(--shift-inspector));
+    transform: translateX(var(--shift-panel));
   }
 }
-@keyframes pulse-once {
-  40% {
-    outline: 3px solid var(--primary);
-    outline-offset: 5px;
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    scale: 0.98;
+  }
+}
+@keyframes found-once {
+  30% {
+    outline: 2px solid var(--primary);
+    outline-offset: 4px;
+  }
+}
+@keyframes wire-down {
+  from {
+    transform: scaleY(0);
   }
 }
 

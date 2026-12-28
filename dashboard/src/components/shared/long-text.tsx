@@ -13,6 +13,28 @@ export function splitLead(text: string): [lead: string, rest: string | null] {
   return [text.slice(0, at).trim(), text.slice(at)];
 }
 
+/** The two halves of a headline: its first sentence and the rest, or what stands before and after a colon or semicolon. */
+export function splitHeadline(text: string): [first: string, rest: string | null] {
+  const [lead, rest] = splitLead(text);
+  if (rest !== null) return [lead, rest];
+  const turn = /[;:]\s+/.exec(text);
+  return turn ? [text.slice(0, turn.index + 1).trim(), text.slice(turn.index + turn[0].length).trim()] : [lead, null];
+}
+
+/**
+ * Whole sentences up to about `limit` characters, at least one, and the rest. A rest of a few words is not worth a
+ * step of its own, so it stays with the lead.
+ */
+export function splitWithin(text: string, limit: number): [lead: string, rest: string | null] {
+  let [lead, rest] = splitLead(text);
+  while (rest !== null) {
+    const [next, more] = splitLead(rest);
+    if (lead.length + next.length > limit && rest.length > 60) break;
+    [lead, rest] = [`${lead} ${next}`, more];
+  }
+  return [lead, rest];
+}
+
 /** Splits after the first full sentence. Null when the text is short or has no such place. */
 export function firstSentence(text: string): [first: string, rest: string] | null {
   if (text.length <= LONG) return null;

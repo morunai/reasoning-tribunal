@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { TribunalRun } from "../../src/lib/bundle-types";
-import { changedBy, choiceText, groupArms, listed, multiple, multipleText, studySummary, tokenMultiple } from "../../src/views/benchmark/model";
+import { aheadOf, armName, changedBy, choiceText, criterionName, groupArms, listed, multiple, multipleText, studySummary, tokenMultiple } from "../../src/views/benchmark/model";
 import { demo, full } from "../fixtures/bundles";
 
 const run = (id: string, bundle = demo()): TribunalRun => bundle.arms.find((a) => a.id === id)!.tribunal!;
@@ -73,5 +73,39 @@ describe("the decision study", () => {
   });
   it("lists names", () => {
     expect([[], ["A"], ["A", "B"], ["A", "B", "C"]].map(listed)).toEqual(["", "A", "A and B", "A, B and C"]);
+  });
+});
+
+describe("names", () => {
+  it("says what was done without the letter of the arm", () => {
+    expect(demo().arms.map(armName)).toEqual(["Claude, one call", "Codex, one call", "Claude, checking itself", "Codex, checking itself", "Two models, no review", "Two models, with review"]);
+    expect(armName({ kind: "tribunal", participants: ["claude:x", "claude:x", "codex:y"] })).toBe("Three participants, with review");
+  });
+  it("makes a criterion readable", () => {
+    expect(criterionName("evidence_fidelity")).toBe("Evidence fidelity");
+  });
+});
+
+describe("rewrites and withdrawals", () => {
+  it("counts what each statement and answer ended as", () => {
+    expect(changedBy(run("D"))).toMatchObject({ rewritten: 11, withdrawn: 0 });
+    const d = run("D");
+    d.changes.push({ ...d.changes[0]!, round: 2, action: "retracted", concession: "retracted" });
+    expect(changedBy(d)).toMatchObject({ rewritten: 10, withdrawn: 1, statements: 9, answers: 2 });
+  });
+});
+
+describe("where the chamber scored above the others", () => {
+  it("counts per assessor and agrees with the notes of the demonstration", () => {
+    const ahead = aheadOf(demo().decision_study!)!;
+    expect(ahead).toMatchObject({ arm: "S3", others: ["S1", "S2"], counts: [2, 2] });
+    expect(ahead.rows.filter((r) => r.above[0]).map((r) => r.criterion)).toEqual(["preference_fidelity", "status_quo_handling"]);
+    expect(ahead.rows.filter((r) => r.above[1]).map((r) => r.criterion)).toEqual(["evidence_fidelity", "preference_fidelity"]);
+  });
+  it("says nothing when a score is missing", () => {
+    expect(aheadOf(full().decision_study!)).toBeNull();
+    const study = demo().decision_study!;
+    study.assessment!.scores!.pop();
+    expect(aheadOf(study)).toBeNull();
   });
 });

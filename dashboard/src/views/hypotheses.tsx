@@ -5,8 +5,8 @@ import { useBundle } from "@/app/bundle-context";
 import { href, navigate, useLocation } from "@/app/router";
 import { DisclosureLine } from "@/components/shared/disclosure";
 import { ViewHeader } from "@/components/shared/layout";
-import { Empty } from "@/components/ui/knowns/empty";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/knowns/tabs";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { Analysis } from "@/lib/bundle-types";
 import { plural, utc } from "@/lib/format";
 import { Board } from "./hypotheses/board";
@@ -28,8 +28,7 @@ export function HypothesesView() {
   return (
     <>
       <ViewHeader title="Hypotheses" />
-      <Empty
-        bordered
+      <EmptyState
         icon={<Lightbulb />}
         title={analysis ? "The analysis in this bundle has no hypotheses" : "No analysis was written for this bundle"}
         description={
@@ -38,13 +37,13 @@ export function HypothesesView() {
             {!analysis && (
               <>
                 {" "}
-                An analysis file is added with the option <code className="font-mono text-[12.5px] whitespace-nowrap">--analysis</code> of scripts/export_bundle.py; docs/bundle.md describes its format.
+                An analysis file is added with the option <code className="machine whitespace-nowrap">--analysis</code> of scripts/export_bundle.py; docs/bundle.md describes its format.
               </>
             )}
           </>
         }
         actions={
-          <a className="text-primary underline underline-offset-2" href={href("research")}>
+          <a className="link" href={href("research/reports", { report: "research" })}>
             See what the run recorded
           </a>
         }
@@ -63,7 +62,7 @@ function Written({ analysis: { hypotheses, provenance } }: { analysis: Analysis 
   const layout = LAYOUTS.find(([id]) => id === asked)?.[0] ?? "comparison";
   const chosen = params.get("h");
   const confirmedOnly = params.get("links") === "confirmed";
-  const go = (next: string, confirmed: boolean, h: string | null = null) => navigate("hypotheses", { layout: next, ...(h ? { h } : {}), ...(confirmed ? { links: "confirmed" } : {}) });
+  const go = (next: string, confirmed: boolean, h: string | null = null) => navigate("research/hypotheses", { layout: next, ...(h ? { h } : {}), ...(confirmed ? { links: "confirmed" } : {}) });
 
   const matrix = useMemo(() => buildMatrix(hypotheses, (ref) => lookup(ref)?.id ?? null, confirmedOnly), [hypotheses, lookup, confirmedOnly]);
   const { total, byStatus, doubtfulReviewer } = useMemo(() => reviewSummary(hypotheses, provenance.author_model), [hypotheses, provenance]);
@@ -73,26 +72,26 @@ function Written({ analysis: { hypotheses, provenance } }: { analysis: Analysis 
   return (
     <ArmScope arm={bundle.bundle.primary_arm}>
       <ViewHeader title="Hypotheses">
-        <p role="note" className="mt-1">
+        <p role="note" className="mt-2 text-muted-foreground">
           Candidate explanations written by a model. They are not findings of the experiment.
         </p>
-        <DisclosureLine className="mt-1" line={`${provenance.author_model}, ${utc(provenance.written_utc)}, written after the run`}>
-          <p className="whitespace-pre-line">{provenance.note || "The author left no note."}</p>
+        <DisclosureLine className="mt-1" line={<>How to read this <span className="text-faint">· by {provenance.author_model}, {utc(provenance.written_utc)}, written after the run</span></>}>
+          <p>Links are not votes: their number says nothing about which explanation holds. The order is not a ranking, and no weights or probabilities are shown because none were measured.</p>
+          <p className="mt-2 whitespace-pre-line">{provenance.note || "The author left no note."}</p>
           <p className="mt-2">Written from: {provenance.inputs.join(", ") || "not stated"}.</p>
           <p className="mt-2">{reviewers.length ? `The links were judged by ${reviewers.join(" and ")}, also a model, not a person.` : "No reviewer of the links is named."}</p>
-          <p className="mt-2">No weights or probabilities are shown because none were measured.</p>
         </DisclosureLine>
       </ViewHeader>
-      <Tabs value={layout} onValueChange={(value) => go(value, confirmedOnly)} draggable={false} className="-mt-2">
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
-          <TabsList aria-label="Ways to look at the hypotheses" flush>
-            {LAYOUTS.map(([id, label]) => (
-              <TabsTrigger key={id} value={id}>
-                {label}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-          <label className="flex items-center gap-2 text-[13px] font-medium">
+      <Tabs value={layout} onValueChange={(value) => go(value, confirmedOnly)}>
+        <TabsList aria-label="Ways to look at the hypotheses">
+          {LAYOUTS.map(([id, label]) => (
+            <TabsTrigger key={id} value={id}>
+              {label}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+        <div className="mt-4 mb-5 flex flex-wrap items-center gap-x-5 gap-y-1.5">
+          <label className="type-small flex items-center gap-2.5 font-medium pointer-coarse:py-2">
             <input type="checkbox" className="check" checked={confirmedOnly} onChange={(event) => go(table ? "matrix" : layout, event.target.checked, chosen)} />
             Links a second model confirmed
           </label>
@@ -101,18 +100,18 @@ function Written({ analysis: { hypotheses, provenance } }: { analysis: Analysis 
               ? `${byStatus.confirmed} of ${plural(total, "link")} shown`
               : `${plural(total, "link")}: ${byStatus.confirmed} confirmed, ${byStatus.disputed} disputed, ${byStatus.unreviewed} not reviewed, ${byStatus.rejected} rejected`}
           </p>
-          <p className="type-note basis-full text-muted-foreground">
-            A model confirming a link does not verify the event. Links are not votes: their number says nothing about which explanation holds. The order is not a ranking.
+          <p className="type-note text-muted-foreground">
+            <span>A model confirming a link does not verify the event.</span>
             {doubtfulReviewer > 0 && ` For ${plural(doubtfulReviewer, "confirmed link")} the reviewer is not named or is the model that wrote the analysis, so a second model is not shown.`}
           </p>
         </div>
-        <TabsContent value="comparison" className="pt-1">
+        <TabsContent value="comparison" className="pt-0">
           <Comparison {...shared} author={provenance.author_model} chosen={chosen} table={table} />
         </TabsContent>
-        <TabsContent value="board" className="pt-1">
+        <TabsContent value="board" className="pt-0">
           <Board {...shared} only={chosen} />
         </TabsContent>
-        <TabsContent value="map" className="pt-1">
+        <TabsContent value="map" className="pt-0">
           <Suspense fallback={<p className="text-muted-foreground">Loading</p>}>
             <RelationMap {...shared} />
           </Suspense>

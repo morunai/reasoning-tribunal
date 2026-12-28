@@ -4,7 +4,7 @@ import "@xyflow/react/dist/base.css";
 import { Maximize, Minus, Plus } from "lucide-react";
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { isStill } from "@/app/settings";
-import { Button } from "@/components/ui/knowns/button";
+import { Button } from "@/components/ui/button";
 import type { Decision } from "@/lib/bundle-types";
 import { cn } from "@/lib/utils";
 import "./decision.css";
@@ -36,20 +36,20 @@ function ItemNode({ data: { item } }: NodeProps<MapNode>) {
 function ItemBox({ item }: { item: MapItem }) {
   const state = useContext(State)!;
   // `nopan` leaves the pointer to the text, so that it can be selected and its references clicked.
-  const box = "nopan nodrag cursor-auto border text-left text-[13px] leading-normal select-text";
+  const box = "nopan nodrag cursor-auto rounded-[10px] border text-left text-[13px] leading-normal select-text";
   if (item.kind === "root") {
     return (
       <div className={cn(box, "border-border-strong bg-popover p-3.5")}>
-        <p className="label text-primary">The decision</p>
+        <p className="label text-muted-foreground">The decision</p>
         <p className="mt-2 text-[15px] leading-snug font-semibold">{state.question}</p>
-        <p className="mt-2 text-[12px] text-muted-foreground">The options are in the order of the analysis, not of preference.</p>
+        <p className="mt-2 type-note text-muted-foreground">The options are in the order of the analysis, not of preference.</p>
       </div>
     );
   }
   const { option } = item;
   if (item.kind === "facet") {
     return (
-      <div className={cn(box, "resolve border-border bg-background px-3 py-2.5")}>
+      <div className={cn(box, "appear border-border bg-background px-3 py-2.5")}>
         <p className="label mb-1 text-muted-foreground">{item.facet.title}</p>
         <FacetBody facet={item.facet} />
       </div>
@@ -59,15 +59,15 @@ function ItemBox({ item }: { item: MapItem }) {
   const rules = state.rulesFor(option.id);
   const { unstated } = facetsOf(option);
   return (
-    <div className={cn(box, "bg-panel p-3.5", rules.length ? "border-primary outline outline-primary" : "border-border-strong")}>
+    <div className={cn(box, "bg-panel p-3.5", rules.length ? "border-primary-fill outline outline-primary-fill" : "border-border-strong")}>
       <p className="label mb-1.5 text-muted-foreground">
         Option <Id>{option.id}</Id>
       </p>
       <p className="mb-2 text-[15px] leading-snug font-semibold">{option.label}</p>
       <OptionStamps option={option} chosen={option.id === state.chosen} rules={rules} />
       {option.description && <p className="mt-2">{option.description}</p>}
-      <p className="mt-1.5 text-[12px] text-muted-foreground">{REVERSIBILITY[option.reversibility.level]}</p>
-      {open && unstated.length > 0 && <p className="mt-1.5 text-[12px] text-muted-foreground">{unstatedText(unstated)}</p>}
+      <p className="mt-1.5 type-note text-muted-foreground">{REVERSIBILITY[option.reversibility.level]}</p>
+      {open && unstated.length > 0 && <p className="mt-1.5 type-note text-muted-foreground">{unstatedText(unstated)}</p>}
       <Button
         variant="secondary"
         size="xs"
@@ -87,7 +87,7 @@ function ItemBox({ item }: { item: MapItem }) {
 function LineEdge({ sourceX, sourceY, targetX, targetY, data }: EdgeProps<MapEdge>) {
   const favoured = data?.favoured ?? false;
   return (
-    <g className={favoured ? "text-primary" : "text-border-strong"}>
+    <g className={favoured ? "text-(--primary-fill)" : "text-border-strong"}>
       <path d={elbow(sourceX, sourceY, targetX, targetY)} pathLength={1} fill="none" stroke="currentColor" strokeWidth={favoured ? 2 : 1} className={cn(data?.draw && "decision-line")} />
       <rect x={targetX - 5} y={targetY - 2.5} width={5} height={5} fill="currentColor" />
     </g>
@@ -195,10 +195,10 @@ function Canvas({ decision, state }: { decision: Decision; state: OptionsState }
   const measured = items.every((item) => heights.has(item.id));
 
   return (
-    <div className="border border-border">
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-border bg-panel px-3 py-1.5 text-[12px] text-muted-foreground">
+    <div className="overflow-hidden rounded-panel border border-border">
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-border bg-panel px-3 py-1.5 type-note text-muted-foreground">
         <span className="flex items-center gap-2">
-          <span aria-hidden className="h-0.5 w-6 bg-primary" />
+          <span aria-hidden className="h-0.5 w-6 bg-primary-fill" />
           favoured by a rule that applies now
           <span aria-hidden className="ml-3 h-px w-6 bg-border-strong" />
           part of the decision, no order and no cause
@@ -214,7 +214,7 @@ function Canvas({ decision, state }: { decision: Decision; state: OptionsState }
         role="group"
         aria-label="Map of the options. The list has the same content."
         onFocus={(event) => follow(event.target)}
-        className="decision-map dot-grid overflow-hidden bg-background"
+        className="decision-map overflow-hidden bg-background"
         // As high as its content: the page scrolls, the map does not trap the wheel.
         style={{ height: Math.ceil(height * zoom + 2 * PAD), visibility: measured ? undefined : "hidden" }}
       >
@@ -242,7 +242,7 @@ function Canvas({ decision, state }: { decision: Decision; state: OptionsState }
           />
         )}
       </div>
-      <p className="border-t border-border px-3 py-1.5 text-[12px] text-muted-foreground">Drag to move the map. The list has the same content. Drawn with React Flow.</p>
+      <p className="border-t border-border px-3 py-1.5 type-note text-muted-foreground">Drag to move the map. The list has the same content. Drawn with React Flow.</p>
     </div>
   );
 }

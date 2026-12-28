@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Button } from "@/components/ui/knowns/button";
+import { Button } from "@/components/ui/button";
 import { useBundleState } from "./bundle-context";
 
 /** Lets the reader choose a bundle file. The browser reads it; it is not uploaded, copied or remembered. */
@@ -66,8 +66,8 @@ export function DropTarget() {
   }, [openFile]);
   if (!over) return null;
   return (
-    <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center border-4 border-primary bg-background/90">
-      <p className="text-[17px] font-semibold">Drop the bundle to open it. It stays on this device.</p>
+    <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-(--veil) backdrop-blur-md">
+      <p className="float border border-dashed border-primary-fill px-8 py-6 text-[17px] font-medium">Drop the bundle to open it. It stays on this device.</p>
     </div>
   );
 }
@@ -77,11 +77,11 @@ export function LoadFailure() {
   if (!failure) return null;
   return (
     <div role="alert">
-      <h1 className="text-[22px] font-semibold">The bundle could not be opened</h1>
+      <h1 className="type-title">The bundle could not be opened</h1>
       <p className="measure mt-2">{failure.summary}</p>
       {failure.problems.length > 0 && (
         <>
-          <h2 className="mt-7 border-t border-border-strong pt-3 text-[14px] font-semibold">What does not match the format</h2>
+          <h2 className="mt-7 type-section border-t border-border pt-5">What does not match the format</h2>
           <ul className="mt-2 divide-y divide-border">
             {failure.problems.map((problem) => (
               <li key={`${problem.path} ${problem.message}`} className="grid gap-x-6 py-2 text-[13px] sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">

@@ -41,7 +41,7 @@ export function BriefBlock({
   const List = numbered ? "ol" : "ul";
   return (
     <section aria-labelledby={id} className={cn("brief", className)}>
-      <Heading id={id} className="caps">
+      <Heading id={id} className="label text-muted-foreground">
         {title}
       </Heading>
       {note && <p className="type-note mt-0.5 text-muted-foreground">{note}</p>}

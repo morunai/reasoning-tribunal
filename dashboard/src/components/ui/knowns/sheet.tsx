@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useLayoutEffect, useRef, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { cn } from "@/lib/knowns/utils";
-import { Button } from "./button";
+import { Button } from "@/components/ui/button";
 
 const useIsoLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 

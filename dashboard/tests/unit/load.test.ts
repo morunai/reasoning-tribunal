@@ -9,19 +9,25 @@ describe("loading", () => {
     expect(result.ok ? [] : result.problems).toEqual([]);
   });
 
-  it("reads version 1.0 without a digest and version 1.1 with or without one", async () => {
+  it("reads version 1.0 without digests and version 1.1 with or without them", async () => {
     const old = { ...demo(), schema_version: "1.0" as const };
-    delete old.digest;
-    for (const bundle of [old, { ...old, digest: null }, { ...old, schema_version: "1.1", digest: null }, digested()]) {
+    delete old.digests;
+    for (const bundle of [old, { ...old, digests: [] }, { ...old, schema_version: "1.1", digests: [] }, digested()]) {
       const result = await validateBundle(bundle);
       expect(result.ok ? [] : result.problems).toEqual([]);
     }
     const bad = digested();
-    bad.digest.conclusion.refs = [];
-    (bad.digest.support as unknown as Record<string, unknown>).score = 3;
+    bad.digests[1].conclusion.refs = [];
+    (bad.digests[1].support as unknown as Record<string, unknown>).score = 3;
     const result = await validateBundle(bad);
     expect(result).toMatchObject({ ok: false, summary: "This file does not match the bundle format, version 1.1." });
-    expect(result.ok ? [] : result.problems.map((p) => p.path)).toEqual(expect.arrayContaining(["digest.conclusion.refs", "digest.support"]));
+    expect(result.ok ? [] : result.problems.map((p) => p.path)).toEqual(expect.arrayContaining(["digests[1].conclusion.refs", "digests[1].support"]));
+  });
+
+  it("refuses two digests in one language", async () => {
+    const bad = digested();
+    bad.digests[1].lang = "EN";
+    expect(await validateBundle(bad)).toMatchObject({ ok: false, problems: [{ path: "digests[1].lang", message: expect.stringContaining('"EN"') }], more: 0 });
   });
 
   it("names the place and the reason of a problem", async () => {

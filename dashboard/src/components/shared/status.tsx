@@ -1,5 +1,5 @@
 /**
- * The second axis of an object: its status, as glyph and word. The first axis, the layer, is told by line (origin.tsx).
+ * The second axis of an object: its status, as glyph and word. The first axis, the layer, is told by its edge (layer-mark.tsx).
  * No status says that something is true, so none is green.
  */
 import type { ReactNode } from "react";
@@ -26,7 +26,7 @@ const SHAPE: Record<ObjectStatus, ReactNode> = {
   rejected: <path d="M3.5 3.5l9 9M12.5 3.5l-9 9" />,
 };
 
-/** The glyph only, for a canvas with a legend. Elsewhere use `StatusTag`. */
+/** The glyph only, for a canvas with a legend. Elsewhere use `StatusWord`. */
 export function StatusGlyph({ status, className }: { status: ObjectStatus; className?: string }) {
   return (
     <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden className={cn("size-3 flex-none", className)}>
@@ -36,9 +36,9 @@ export function StatusGlyph({ status, className }: { status: ObjectStatus; class
 }
 
 /** `children` replaces the word, for example "Still stands" with the flag of `contested`. */
-export function StatusTag({ status, children, className }: { status: ObjectStatus; children?: ReactNode; className?: string }) {
+export function StatusWord({ status, children, className }: { status: ObjectStatus; children?: ReactNode; className?: string }) {
   return (
-    <span data-status={status} title={OBJECT_STATUS[status].explain} className={cn("status-tag label", className)}>
+    <span data-status={status} title={OBJECT_STATUS[status].explain} className={cn("status-word label", className)}>
       <StatusGlyph status={status} />
       {children ?? OBJECT_STATUS[status].label}
     </span>

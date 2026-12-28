@@ -231,7 +231,7 @@ export const tallyText = ({ total, confirmed, disputed, unreviewed }: LinkTally)
 
 /**
  * The status of a finding, read from what the run recorded and nothing else. Null when none of the words fits, for
- * example for an inference that nobody contested: say nothing then, and let `ClassTag` say what the finding rests on.
+ * example for an inference that nobody contested: say nothing then, and let `ClassWord` say what the finding rests on.
  */
 export function findingStatus(finding: Pick<Finding, "contested" | "epistemic_class" | "trace">): ObjectStatus | null {
   if (finding.contested) return "contested";

@@ -19,49 +19,38 @@ const contrast = (a: string, b: string) => {
   return (high! + 0.05) / (low! + 0.05);
 };
 
-const text = [
-  "foreground",
-  "muted-foreground",
-  "primary",
-  "critical",
-  "flag",
-  ...["direct_evidence", "self_report", "inference", "hypothesis", "normative", "unresolved"].map((c) => `ep-${c}`),
-  ...["cites", "challenges", "objects", "revises"].map((r) => `rel-${r}`),
-];
-// Canvas, surface, active object; then the strip behind headers and rows, and the fill of what is chosen in a list.
-const surfaces = ["background", "panel", "popover", "muted", "accent"];
-const objects = ["background", "panel", "popover"];
-
-/** Lightness as the eye sees it (CIE L*), 0 to 100. */
-const lightness = (hex: string) => {
-  const y = luminance(hex);
-  return y > 0.008856 ? 116 * Math.cbrt(y) - 16 : 903.3 * y;
-};
-/** Distance between the strongest and the weakest channel: how coloured a surface is. */
-const chroma = (hex: string) => {
-  const channels = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
-  return Math.max(...channels) - Math.min(...channels);
-};
+const text = ["strong", "foreground", "muted-foreground", "faint", "primary", "critical"];
+// Ground, panel, raised, floating; then the strip behind headers and controls, and the fill of what is chosen.
+const surfaces = ["background", "panel", "raise", "popover", "muted", "accent"];
 
 it.each([":root", ".dark"])("%s", (selector) => {
   const c = block(selector);
   const pairs = [
     ...text.flatMap((t) => surfaces.map((s) => [t, s, 4.5] as const)),
     ["accent-foreground", "accent", 4.5],
+    ["button-foreground", "button", 4.5],
     ["primary-foreground", "primary", 4.5],
-    ["foreground", "mark", 4.5],
-    // Parts of controls and charts.
-    ...objects.flatMap((s) => [["border-strong", s, 3], ["chart", s, 3]] as const),
+    ["strong", "highlight", 4.5],
+    // Outlines of controls, bars, and the one fill that marks something.
+    ...["background", "panel", "raise", "popover"].flatMap((s) => [["control", s, 3], ["chart", s, 3], ["primary-fill", s, 3]] as const),
   ] as const;
   for (const [a, b, least] of pairs) expect(contrast(c[a]!, c[b]!), `${a} on ${b}`).toBeGreaterThanOrEqual(least);
 });
 
-it.each([[":root", 2.5], [".dark", 5]] as const)("surfaces of %s are told apart by lightness, not by colour", (selector, step) => {
-  const c = block(selector);
-  const [canvas, surface, active] = objects.map((name) => lightness(c[name]!));
-  expect(surface! - canvas!).toBeGreaterThanOrEqual(step);
-  expect(active! - surface!).toBeGreaterThanOrEqual(step);
-  for (const name of objects) expect(chroma(c[name]!), name).toBeLessThanOrEqual(25);
+/** Distance between the strongest and the weakest channel: how coloured something is. */
+const chroma = (hex: string) => {
+  const channels = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  return Math.max(...channels) - Math.min(...channels);
+};
+
+it.each([":root", ".dark"])("%s has one hue; everything else is grey", (selector) => {
+  const coloured = Object.entries(block(selector)).filter(([, hex]) => chroma(hex) > 0).map(([name]) => name);
+  expect(coloured.sort()).toEqual(["critical", "highlight", "primary", "primary-fill"]);
+});
+
+it("the ground is pure white and pure black", () => {
+  expect(block(":root").background).toBe("#ffffff");
+  expect(block(".dark").background).toBe("#000000");
 });
 
 it("less motion sets every duration and shift to zero", () => {

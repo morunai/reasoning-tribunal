@@ -33,7 +33,7 @@ export function Methods({ decision, names }: { decision: Decision; names: Names 
         <span className="block font-semibold">
           {source === null ? "The analysis" : <span className="machine">{source}</span>} {arm?.label}
         </span>
-        <span className="block text-[12px] font-normal text-muted-foreground">
+        <span className="block type-note font-normal text-muted-foreground">
           {source === null ? "the verdict above" : [arm && METHOD[arm.method], adopted && "shown above as the headline; how it was selected is in the author's note"].filter(Boolean).join("; ")}
         </span>
       </>
@@ -81,7 +81,7 @@ export function Methods({ decision, names }: { decision: Decision; names: Names 
             {v.next_actions.map((action, i) => (
               <li key={i}>
                 {action.text}
-                <span className="block text-[12px] text-muted-foreground">
+                <span className="block type-note text-muted-foreground">
                   {action.by_when ?? "no date given"} <UndoMark reversible={action.reversible} className="ml-2" />
                 </span>
               </li>
@@ -98,7 +98,7 @@ export function Methods({ decision, names }: { decision: Decision; names: Names 
   const side = (label: string, parts: Row[]) =>
     wide ? (
       <div role="region" aria-label={label} tabIndex={0} className="mt-5 overflow-x-auto">
-        <table className="w-full table-fixed border-collapse text-[13px]" style={{ minWidth: `${8 + columns.length * 16}rem` }}>
+        <table className="w-full table-fixed border-collapse type-small" style={{ minWidth: `${8 + columns.length * 16}rem` }}>
           <thead>
             <tr className="border-b border-border-strong">
               <th scope="col" className="w-32 py-2">
@@ -146,7 +146,7 @@ export function Methods({ decision, names }: { decision: Decision; names: Names 
       <p className="measure type-note text-muted-foreground">
         The order is fixed and is not a ranking. Methods that agree can share the same mistake, so agreement is not confirmation.{" "}
         {bundle.decision_study && (
-          <a className="text-primary underline underline-offset-2" href={href("benchmark", { tab: "study" })}>
+          <a className="link" href={href("research/decision-study", { tab: "study" })}>
             See the decision study
           </a>
         )}
@@ -154,9 +154,9 @@ export function Methods({ decision, names }: { decision: Decision; names: Names 
       {side("Verdicts by method", brief)}
       <details className="disclosure mt-4">
         <summary className="w-fit text-primary">Where they agree and differ, and each verdict in full</summary>
-        <div className="mt-3 grid border border-border bg-panel @3xl:grid-cols-2">
-          <div className="p-4">
-            <h3 className="label mb-2 text-primary">Where they agree</h3>
+        <div className="panel mt-3 grid p-0! @3xl:grid-cols-2">
+          <div className="p-5">
+            <h3 className="mb-2.5 text-[15px] font-medium">Where they agree</h3>
             <ul className="space-y-2">
               {same && <li>All are recorded under the same option: {names.option(choices[0]!.option)}</li>}
               {conditions.all.map((id) => (
@@ -172,8 +172,8 @@ export function Methods({ decision, names }: { decision: Decision; names: Names 
               {!same && !conditions.all.length && !refs.all.length && <li>On no option, condition or reference.</li>}
             </ul>
           </div>
-          <div className="border-border p-4 @max-3xl:border-t @3xl:border-l">
-            <h3 className="label mb-2 text-primary">Where they differ</h3>
+          <div className="border-border p-5 @max-3xl:border-t @3xl:border-l">
+            <h3 className="mb-2.5 text-[15px] font-medium">Where they differ</h3>
             <ul className="space-y-2">
               {!same &&
                 choices.map(({ option, columns: by }) => (

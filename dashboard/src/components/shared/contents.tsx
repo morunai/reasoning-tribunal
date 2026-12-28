@@ -1,41 +1,14 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
+import { useCurrent } from "@/app/use-current";
 import type { Heading } from "@/lib/headings";
 import { cn } from "@/lib/utils";
-
-/** The last heading that has passed the top of the view. */
-function useCurrent(items: Heading[]): string | null {
-  const [current, setCurrent] = useState<string | null>(null);
-  useEffect(() => {
-    let frame = 0;
-    const look = () => {
-      frame = 0;
-      let last: string | null = null;
-      for (const { id } of items) {
-        const top = document.getElementById(id)?.getBoundingClientRect().top;
-        if (top === undefined) continue;
-        if (top > 140) break;
-        last = id;
-      }
-      setCurrent(last);
-    };
-    const onScroll = () => (frame ||= requestAnimationFrame(look));
-    look();
-    // The view scrolls, not the page; scrolling does not bubble.
-    document.addEventListener("scroll", onScroll, { capture: true, passive: true });
-    return () => {
-      document.removeEventListener("scroll", onScroll, { capture: true });
-      cancelAnimationFrame(frame);
-    };
-  }, [items]);
-  return current;
-}
 
 /**
  * A long text with its table of contents: beside it on wide screens, folded above it on narrow ones. Parts of a section
  * are listed while the reader is in it. `lang` is the language of the headings.
  */
 export function Contents({ items, lang, children }: { items: Heading[]; lang?: string; children: ReactNode }) {
-  const current = useCurrent(items);
+  const current = useCurrent(items.map((item) => item.id), 0.2);
   const shown = useMemo(() => {
     const top = Math.min(...items.map((item) => item.level));
     let section: string | null = null;
@@ -51,7 +24,7 @@ export function Contents({ items, lang, children }: { items: Heading[]; lang?: s
           <button
             type="button"
             aria-current={item.id === current ? "location" : undefined}
-            className="text-left text-muted-foreground hover:text-foreground aria-[current=location]:font-medium aria-[current=location]:text-primary"
+            className="text-left text-muted-foreground hover:text-foreground aria-[current=location]:font-medium aria-[current=location]:text-strong"
             onClick={() => {
               const target = document.getElementById(item.id);
               target?.scrollIntoView();
@@ -74,8 +47,8 @@ export function Contents({ items, lang, children }: { items: Heading[]; lang?: s
           </nav>
         </details>
         <div className="min-w-0">{children}</div>
-        <nav aria-label="Contents" className="no-print sticky top-0 hidden max-h-[80dvh] self-start overflow-y-auto @4xl:block">
-          <p className="mb-2 label">Contents</p>
+        <nav aria-label="Contents" className="no-print sticky top-[calc(var(--bar-height)+32px)] hidden max-h-[80dvh] self-start overflow-y-auto @4xl:block">
+          <p className="label mb-2 text-muted-foreground">Contents</p>
           {list}
         </nav>
       </div>

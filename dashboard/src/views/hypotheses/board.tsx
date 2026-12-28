@@ -3,10 +3,10 @@ import { useEffect, useState } from "react";
 import { focusAfter } from "@/app/focus";
 import { href } from "@/app/router";
 import { LongText } from "@/components/shared/long-text";
-import { Button } from "@/components/ui/knowns/button";
-import { LayerObject } from "@/components/shared/origin";
-import { ReviewedLinkItem } from "@/inspector/details";
-import { useInspector } from "@/inspector/inspector-context";
+import { Button } from "@/components/ui/button";
+import { LayerObject } from "@/components/shared/layer-mark";
+import { ReviewedLinkItem } from "@/evidence/details";
+import { useEvidence } from "@/evidence/evidence-context";
 import { RefLink, RefList } from "@/components/shared/ref-link";
 import type { Hypothesis, ReviewedLink } from "@/lib/bundle-types";
 import { plural } from "@/lib/format";
@@ -32,13 +32,13 @@ function Links({ side, links, confirmedOnly }: { side: Side; links: ReviewedLink
         {rejected > 0 && <span> and {rejected} rejected, not counted</span>}
       </h3>
       {shown.length > 0 ? (
-        <ul className="space-y-3 text-[13px]">
+        <ul className="space-y-3 type-small">
           {groups.map(({ sources, cited, links: members }, i) => {
             const items = members.map((link, n) => <ReviewedLinkItem key={n} link={link} />);
             if (!sources.length) return items;
             const elsewhere = cited - members.length;
             return (
-              <li key={i} className="border border-border p-2.5">
+              <li key={i} className="rounded-[10px] border border-border bg-raise p-3.5">
                 <p className="mb-2">
                   <RefList refs={sources} /> <span className="font-medium">{sameSource(sources.length, cited)}</span>
                   {elsewhere > 0 && <span className="text-muted-foreground"> ({elsewhere} of them listed under another source)</span>}
@@ -49,15 +49,15 @@ function Links({ side, links, confirmedOnly }: { side: Side; links: ReviewedLink
           })}
         </ul>
       ) : (
-        <p className="text-[13px] text-muted-foreground">{links.length ? "No link here was confirmed by a second model." : "The author names nothing."}</p>
+        <p className="type-small text-muted-foreground">{links.length ? "No link here was confirmed by a second model." : "The author names nothing."}</p>
       )}
-      {hidden > 0 && <p className="mt-2 text-[12px] text-muted-foreground">{plural(hidden, "link")} left out by the filter</p>}
+      {hidden > 0 && <p className="mt-2 type-note text-muted-foreground">{plural(hidden, "link")} left out by the filter</p>}
     </section>
   );
 }
 
 function Dossier({ hypothesis: h, matrix, confirmedOnly, open, toggle }: { hypothesis: Hypothesis; matrix: Matrix; confirmedOnly: boolean; open: boolean; toggle: () => void }) {
-  const { current } = useInspector();
+  const { current } = useEvidence();
   const selected = current?.id === h.id;
   const elsewhere = sharedWith(h.id, matrix);
   return (
@@ -67,12 +67,12 @@ function Dossier({ hypothesis: h, matrix, confirmedOnly, open, toggle }: { hypot
           <RefLink to={h.id} />
           <StatedStatus status={h.epistemic_status} />
         </div>
-        <h2 id={`dossier-${h.id}`} tabIndex={-1} className="mt-3 outline-none text-[18px] leading-snug font-semibold tracking-[-0.01em] text-balance">
+        <h2 id={`dossier-${h.id}`} tabIndex={-1} className="type-section mt-3 outline-none">
           {h.title}
         </h2>
-        <LongText className="measure mt-1.5 text-[15px] leading-relaxed" text={h.statement} rest="The rest of the statement" />
-        <p className="mt-2 text-[12px] text-muted-foreground">Status as given by the author. {statusText(h.epistemic_status)}</p>
-        <button type="button" aria-expanded={open} aria-controls={`parts-${h.id}`} onClick={toggle} className="mt-3 inline-flex items-center gap-1.5 text-[13px] text-primary pointer-coarse:py-2">
+        <LongText className="measure mt-1.5 type-small text-muted-foreground" text={h.statement} rest="The rest of the statement" />
+        <p className="mt-2 type-note text-muted-foreground">Status as given by the author. {statusText(h.epistemic_status)}</p>
+        <button type="button" aria-expanded={open} aria-controls={`parts-${h.id}`} onClick={toggle} className="mt-3 inline-flex items-center gap-1.5 type-small text-primary pointer-coarse:py-2">
           <ChevronDown aria-hidden className={cn("size-3.5", !open && "-rotate-90")} />
           {open ? "Close" : "Open"} the links, alternatives and unknowns<span className="sr-only"> of {h.id}</span>
         </button>
@@ -90,7 +90,7 @@ function Dossier({ hypothesis: h, matrix, confirmedOnly, open, toggle }: { hypot
           <section>
             <h3 className={heading}>Items other explanations use too</h3>
             {elsewhere.length ? (
-              <ul className="space-y-1.5 text-[13px]">
+              <ul className="space-y-1.5 type-small">
                 {elsewhere.map(({ row, others }) => (
                   <li key={row.key}>
                     <RefLink to={row.ref} />{" "}
@@ -104,13 +104,13 @@ function Dossier({ hypothesis: h, matrix, confirmedOnly, open, toggle }: { hypot
                 ))}
               </ul>
             ) : (
-              <p className="text-[13px] text-muted-foreground">None among the links shown.</p>
+              <p className="type-small text-muted-foreground">None among the links shown.</p>
             )}
           </section>
           <section>
             <h3 className={heading}>Where the models disagreed</h3>
             {h.model_disagreement.length ? (
-              <ul className="space-y-2.5 text-[13px]">
+              <ul className="space-y-2.5 type-small">
                 {h.model_disagreement.map((d, i) => (
                   <li key={i}>
                     <p>{d.note}</p>
@@ -123,19 +123,19 @@ function Dossier({ hypothesis: h, matrix, confirmedOnly, open, toggle }: { hypot
                 ))}
               </ul>
             ) : (
-              <p className="text-[13px] text-muted-foreground">The author names no disagreement.</p>
+              <p className="type-small text-muted-foreground">The author names no disagreement.</p>
             )}
           </section>
           <section>
             <h3 className={heading}>What remains unknown</h3>
             {h.unknowns.length ? (
-              <ul className="list-[square] space-y-1 pl-4 text-[13px] marker:text-muted-foreground">
+              <ul className="list-[square] space-y-1 pl-4 type-small marker:text-muted-foreground">
                 {h.unknowns.map((text, i) => (
                   <li key={i}>{text}</li>
                 ))}
               </ul>
             ) : (
-              <p className="text-[13px] text-muted-foreground">The author names nothing. That does not mean that everything is known.</p>
+              <p className="type-small text-muted-foreground">The author names nothing. That does not mean that everything is known.</p>
             )}
           </section>
         </div>
@@ -160,13 +160,13 @@ export function Board({ hypotheses, matrix, confirmedOnly, only }: { hypotheses:
   const links = confirmedOnly ? { links: "confirmed" } : undefined;
   return (
     <>
-      <div className="mb-2 flex min-h-7 flex-wrap items-center gap-x-5 gap-y-1 text-[13px]">
+      <div className="mb-2 flex min-h-7 flex-wrap items-center gap-x-5 gap-y-1 type-small">
         {id ? (
           <>
-            <a className="text-primary underline underline-offset-2" href={href("hypotheses", { layout: "comparison", h: id, ...links })}>
+            <a className="link" href={href("research/hypotheses", { layout: "comparison", h: id, ...links })}>
               Back to {id} in the comparison
             </a>
-            <a className="text-primary underline underline-offset-2" href={href("hypotheses", { layout: "board", ...links })}>
+            <a className="link" href={href("research/hypotheses", { layout: "board", ...links })}>
               All dossiers
             </a>
           </>

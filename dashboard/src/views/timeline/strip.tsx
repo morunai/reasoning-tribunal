@@ -55,7 +55,7 @@ export function Strip({ weeks, most, gaps, period, bounds, onChange }: { weeks: 
     <div>
       <div
         ref={box}
-        className="dot-grid relative touch-pan-y border border-border bg-panel select-none"
+        className="relative touch-pan-y overflow-hidden rounded-panel border border-border bg-panel select-none"
         style={{ height: HEIGHT + 24 }}
         onPointerDown={down}
         onPointerMove={move}
@@ -91,8 +91,8 @@ export function Strip({ weeks, most, gaps, period, bounds, onChange }: { weeks: 
               {/* What lies outside the period steps back. */}
               <div className="pointer-events-none absolute top-0 left-0 bg-background/70" style={{ width: x(shown.from), height: HEIGHT }} />
               <div className="pointer-events-none absolute top-0 right-0 bg-background/70" style={{ left: x(shown.to + 1), height: HEIGHT }} />
-              <div className="pointer-events-none absolute top-0 border-y-2 border-primary" style={{ left: x(shown.from), width: x(shown.to + 1) - x(shown.from), height: HEIGHT }} />
-              <span className="absolute top-[3px] left-4 bg-panel px-1 text-[12px] leading-[14px] text-muted-foreground">full height: {plural(most, "excerpt")} in one week</span>
+              <div className="pointer-events-none absolute top-0 border-y-2 border-primary-fill" style={{ left: x(shown.from), width: x(shown.to + 1) - x(shown.from), height: HEIGHT }} />
+              <span className="absolute top-[3px] left-4 bg-panel px-1 text-[12.5px] leading-[14px] text-muted-foreground">full height: {plural(most, "excerpt")} in one week</span>
             </div>
             {(["from", "to"] as const).map((edge) => (
               <div
@@ -117,7 +117,7 @@ export function Strip({ weeks, most, gaps, period, bounds, onChange }: { weeks: 
                 className={cn("absolute top-0 flex w-6 cursor-ew-resize touch-none items-center", edge === "from" ? "justify-end" : "justify-start")}
                 style={{ left: edge === "from" ? x(shown.from) - 22 : x(shown.to + 1) - 2, height: HEIGHT }}
               >
-                <span className={cn("h-7 w-2 border border-primary bg-background", edge === "from" ? "border-r-2" : "border-l-2")} />
+                <span className={cn("h-7 w-2 rounded-[3px] border border-primary-fill bg-background", edge === "from" ? "border-r-2" : "border-l-2")} />
               </div>
             ))}
           </>

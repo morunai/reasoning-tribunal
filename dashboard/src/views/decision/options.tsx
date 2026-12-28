@@ -21,7 +21,7 @@ export function FacetBody({ facet }: { facet: Facet }) {
   if (facet.id === "refs") return <RefList refs={facet.refs} />;
   return (
     <>
-      {facet.id === "failure_scenarios" && <p className="mb-1 text-[12px] text-muted-foreground">Possibilities the analysis names, not predictions.</p>}
+      {facet.id === "failure_scenarios" && <p className="mb-1 type-note text-muted-foreground">Possibilities the analysis names, not predictions.</p>}
       <ul className="space-y-1">
         {facet.items.map((text, i) => (
           <li key={i} className={cn(facet.items.length > 1 && "grid grid-cols-[0.75rem_minmax(0,1fr)]")}>
@@ -40,11 +40,11 @@ function OptionItem({ option, chosen, rules, open, toggle }: { option: DecisionO
   const id = useId();
   const { facets, unstated } = facetsOf(option);
   return (
-    <li className={cn("border bg-panel", rules.length ? "border-primary" : "border-border")}>
+    <li className={cn("overflow-hidden rounded-panel border bg-panel", rules.length ? "border-primary-fill" : "border-border")}>
       <h3>
         <button type="button" aria-expanded={open} aria-controls={id} onClick={toggle} className="flex w-full items-start gap-3 p-4 text-left hover:bg-muted">
           <span className="min-w-0 flex-1 space-y-2">
-            <span className="block text-[16px] leading-snug font-semibold">
+            <span className="block text-[17px] leading-snug tracking-[-0.018em] text-strong font-semibold">
               <Id>{option.id}</Id> {option.label}
             </span>
             <OptionStamps option={option} chosen={chosen} rules={rules} />
@@ -54,7 +54,7 @@ function OptionItem({ option, chosen, rules, open, toggle }: { option: DecisionO
       </h3>
       <div className="px-4 pb-4">
         {option.description && <p className="measure">{option.description}</p>}
-        <p className="mt-1 text-[13px] text-muted-foreground">{REVERSIBILITY[option.reversibility.level]}</p>
+        <p className="mt-1 type-note text-muted-foreground">{REVERSIBILITY[option.reversibility.level]}</p>
       </div>
       <div id={id} hidden={!open} className="border-t border-border p-4">
         <dl className="grid gap-x-10 gap-y-4 @3xl:grid-cols-2">
@@ -67,7 +67,7 @@ function OptionItem({ option, chosen, rules, open, toggle }: { option: DecisionO
             </div>
           ))}
         </dl>
-        {unstated.length > 0 && <p className="mt-4 text-[12px] text-muted-foreground">{unstatedText(unstated)}</p>}
+        {unstated.length > 0 && <p className="mt-4 type-note text-muted-foreground">{unstatedText(unstated)}</p>}
       </div>
     </li>
   );

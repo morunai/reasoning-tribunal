@@ -1,0 +1,96 @@
+/* The Reader. Section agents add their own rules here under a comment with the name of the section. */
+@layer components {
+  .reader-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .reader-rail {
+    display: none;
+  }
+  .reader-section {
+    padding-top: var(--space-section);
+    /* The space above a section belongs to it; a jump lands on its heading. */
+    scroll-margin-top: calc(-1 * var(--space-section) + 24px);
+  }
+  @media (min-width: 1100px) {
+    .reader-body {
+      grid-template-columns: 11rem minmax(0, 1fr);
+      column-gap: 3.5rem;
+    }
+    .reader-rail {
+      display: block;
+      position: sticky;
+      top: calc(var(--bar-height) + 40px);
+      align-self: start;
+      margin-top: var(--space-section);
+    }
+  }
+
+  /* Cells of the first screen that lead on: in the grid like the others, on phones a row to swipe through. */
+  .swipe {
+    display: contents;
+  }
+  .swipe > .panel {
+    grid-column: span var(--span-md, 6);
+  }
+  @media (min-width: 1100px) {
+    .swipe > .panel {
+      grid-column: span var(--span, 12);
+    }
+  }
+  @media (max-width: 699px) {
+    .swipe {
+      display: flex;
+      grid-column: 1 / -1;
+      gap: var(--space-gap);
+      margin-inline: calc(-1 * var(--gutter));
+      padding-inline: var(--gutter);
+      scroll-padding-inline: var(--gutter);
+      overflow-x: auto;
+      scroll-snap-type: x mandatory;
+      scrollbar-width: none;
+    }
+    .swipe > .panel {
+      flex: 0 0 min(86%, 24rem);
+      scroll-snap-align: start;
+    }
+    .swipe > .panel:only-child {
+      flex-basis: 100%;
+    }
+  }
+
+  /* The first screen: words at the left, the figure at the right. The glow stands behind the figure and nowhere else. */
+  .hero {
+    position: relative;
+    display: grid;
+    gap: 2.5rem;
+    align-items: center;
+    padding-block: 2.25rem 2rem;
+  }
+  /* The words stand in front of the glow. */
+  .hero > :first-child {
+    position: relative;
+    z-index: 1;
+  }
+  .hero-figure {
+    position: relative;
+    isolation: isolate;
+    min-width: 0;
+  }
+  .hero-figure::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: -25% -20%;
+    background: radial-gradient(closest-side, var(--glow), transparent);
+    pointer-events: none;
+  }
+  @media (min-width: 1100px) {
+    .hero {
+      padding-block: 2rem 1.75rem;
+    }
+    .hero[data-figure] {
+      grid-template-columns: minmax(0, 1.22fr) minmax(0, 1fr);
+    }
+  }
+}

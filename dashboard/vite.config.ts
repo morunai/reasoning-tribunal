@@ -84,8 +84,8 @@ function copiedNotices(): Plugin {
       const parts = [
         ["Knowns UI Free", "./src/components/ui/knowns/LICENSE"],
         ["shadcn/ui", "./src/components/ui/LICENSE"],
-        ["Manrope", "./node_modules/@fontsource-variable/manrope/LICENSE"],
-        ["JetBrains Mono", "./node_modules/@fontsource-variable/jetbrains-mono/LICENSE"],
+        ["Geist", "./node_modules/@fontsource-variable/geist/LICENSE"],
+        ["Geist Mono", "./node_modules/@fontsource-variable/geist-mono/LICENSE"],
       ] as const;
       const source = parts.map(([name, path]) => `${name}\n${"=".repeat(name.length)}\n\n${read(path)}\n`).join("\n\n");
       this.emitFile({ type: "asset", fileName: "licenses/copied.txt", source });

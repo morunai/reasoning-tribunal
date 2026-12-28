@@ -9,12 +9,12 @@ import { useMedia } from "@/app/use-media";
 import { DisclosureLine, DisclosureSection, openDisclosure } from "@/components/shared/disclosure";
 import { ViewHeader } from "@/components/shared/layout";
 import { splitLead } from "@/components/shared/long-text";
-import { Button } from "@/components/ui/knowns/button";
-import { Empty } from "@/components/ui/knowns/empty";
+import { Button } from "@/components/ui/button";
+import { SegmentedControl } from "@/components/ui/segmented-control";
+import { EmptyState } from "@/components/ui/empty-state";
 import type { AnalysisProvenance, Decision } from "@/lib/bundle-types";
 import { utc } from "@/lib/format";
 import { METHOD } from "@/lib/labels";
-import { cn } from "@/lib/utils";
 import { Assumptions, Criteria } from "./decision/assumptions";
 import { reversals } from "./decision/brief";
 import { DecisionMap } from "./decision/map";
@@ -36,14 +36,13 @@ export function DecisionView() {
     return (
       <>
         <ViewHeader title="Decision" />
-        <Empty
-          bordered
+        <EmptyState
           icon={<Scale />}
           title={bundle.analysis ? "The analysis of this bundle has no decision" : "This bundle has no analysis"}
           description="The run itself recommends nothing in this form. Options, conditions and a verdict are written by a model after the run and added with the option --analysis of scripts/export_bundle.py."
           actions={
-            <a className="text-primary underline underline-offset-2" href={bundle.decision_study ? href("benchmark", { tab: "study" }) : href("overview")}>
-              {bundle.decision_study ? "See the decision study in the benchmark lab" : "See the answer of the run in the overview"}
+            <a className="link" href={bundle.decision_study ? href("research/decision-study", { tab: "study" }) : href("reader")}>
+              {bundle.decision_study ? "See the decision study under How it was reached" : "See the answer of the run in the Reader"}
             </a>
           }
         />
@@ -208,19 +207,7 @@ function Content({ decision, provenance }: { decision: Decision; provenance: Ana
               {allOpen ? "Close all" : "Open all"}
             </Button>
             {canMap && (
-              <div role="group" aria-label="Show the options as" className="flex border border-border">
-                {(["map", "list"] as const).map((value) => (
-                  <button
-                    key={value}
-                    type="button"
-                    aria-pressed={form === value}
-                    onClick={() => setForm(value)}
-                    className={cn("label h-7 px-3 text-muted-foreground not-first:border-l not-first:border-border hover:text-foreground pointer-coarse:h-10", "aria-pressed:bg-accent aria-pressed:text-accent-foreground")}
-                  >
-                    {value}
-                  </button>
-                ))}
-              </div>
+              <SegmentedControl size="sm" label="Show the options as" value={form} onChange={setForm} segments={[{ value: "map", label: "Map" }, { value: "list", label: "List" }]} />
             )}
           </div>
         </div>

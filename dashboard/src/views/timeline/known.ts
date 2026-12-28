@@ -48,6 +48,6 @@ export function heldBackText({ hidden }: Known, { actions, undated }: { actions:
     ...(later.length ? [`Also hidden, because they quote or link to a later passage: ${later.join(" and ")}.`] : []),
     ...(actions ? ["The recommended next actions are hidden too, because they were written with every passage in view."] : []),
     ...(undated ? [`${plural(undated, "passage")} without a send time cannot be placed before or after it.`] : []),
-    "Only the passages were there on that day. The findings and hypotheses that are left were written later, with every passage in view. The inspector and the other views still show everything.",
+    "Only the passages were there on that day. The findings and hypotheses that are left were written later, with every passage in view. The evidence panel and the other views still show everything.",
   ];
 }

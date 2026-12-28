@@ -4,7 +4,14 @@ import type { Bundle, DecisionOption, Digest, DigestReview, Entry, Hypothesis, R
 
 const DEMO = new URL("../../public/demo/demo-bundle.json", import.meta.url);
 
-export const demo = (): Bundle => JSON.parse(readFileSync(DEMO, "utf8")) as Bundle;
+/** The published file as it is, with its digest. */
+export const published = (): Bundle => JSON.parse(readFileSync(DEMO, "utf8")) as Bundle;
+
+/** The same without the digest, in the older version of the format: what the Reader has to tell from the record alone. */
+export function demo(): Bundle {
+  const { digests: _, ...bundle } = published();
+  return { ...bundle, schema_version: "1.0" };
+}
 
 /** The demonstration with the runs alone: no analysis, no decision study, no reader report. */
 export function bare(): Bundle {
@@ -183,9 +190,9 @@ export function full(): Bundle {
 const fidelity: DigestReview = { status: "confirmed", reviewer_model: "invented-reviewer", note: null };
 const retold = { origin: "post_hoc_analysis" as const, review: fidelity };
 
-/** Version 1.1: `full()` with a small digest that agrees with run D and with the invented decision. */
-export function digested(): Bundle & { digest: Digest } {
-  const digest: Digest = {
+/** Version 1.1: `full()` with a small digest in two languages that agrees with run D and with the invented decision. */
+export function digested(): Bundle & { digests: [Digest, Digest] } {
+  const en: Digest = {
     origin: "post_hoc_analysis",
     provenance: { author_model: "invented-model", written_utc: "2026-12-28T12:00:00Z", inputs: ["bundle"], note: "Invented for tests." },
     lang: "en",
@@ -193,7 +200,21 @@ export function digested(): Bundle & { digest: Digest } {
     question: "Should she turn the post down because he might leave?",
     conclusion: { ...retold, headline: "Not on that ground alone.", body: "He has not said that he would leave. That he has not said it settles nothing either.", refs: ["answer", "F1"] },
     support: { ...retold, statement: "It rests on one person's account and one letter.", refs: ["F1", "F7"] },
-    uncertain: [{ ...retold, text: "What his reply in the car meant.", refs: ["OQ1", "F3"] }],
+    pivot: {
+      ...retold,
+      claim: "He will leave her if she goes.",
+      claim_kind: "prediction",
+      sources: [
+        { label: "Her question", quote_ref: "question:3", quote: "I already know Bramwell will leave me if I go" },
+        { label: "The car ride", quote_ref: "context:7", quote: "let's see what they put in writing first." },
+      ],
+      missing: { label: "His own words", note: "He is only heard through her account." },
+      refs: ["F1", "F3"],
+    },
+    uncertain: [
+      { ...retold, text: "What his reply in the car meant.", who_could_answer: "Bramwell himself.", refs: ["OQ1", "F3"] },
+      { ...retold, text: "What the strain since the winter comes from.", who_could_answer: null, refs: ["OQ8"] },
+    ],
     why_it_matters: { ...retold, text: "The letter asks for an answer.", refs: ["offer-letter:3"] },
     key_findings: [{ ...retold, title: "He has not said it", text: "By her own account he has said neither.", finding_refs: ["F1"], status_word: "user_reported" }],
     revealed: [{ ...retold, title: "The missing question", text: "Nobody knows what she asked him.", refs: ["claude.S3"] }],
@@ -232,5 +253,50 @@ export function digested(): Bundle & { digest: Digest } {
     },
     method: { ...retold, text: "Two models read the same case and challenged each other.", limits: ["One case, run once."], refs: [] },
   };
-  return { ...full(), schema_version: "1.1", digest };
+  const same = structuredClone(en);
+  const vi: Digest = {
+    ...same,
+    lang: "vi",
+    title: "Công việc sửa đồng hồ",
+    question: "Cô ấy có nên từ chối công việc vì sợ anh ấy bỏ đi không?",
+    conclusion: { ...same.conclusion, headline: "Không nên chỉ vì lý do đó.", body: "Anh ấy chưa nói rằng mình sẽ rời đi. Việc anh ấy chưa nói cũng không chứng tỏ điều gì." },
+    support: { ...same.support, statement: "Kết luận dựa vào lời kể của một người và một lá thư." },
+    // The labels are translated. The quotations stay in the language of the record.
+    pivot: {
+      ...same.pivot!,
+      claim: "Anh ấy sẽ bỏ cô ấy nếu cô ấy đi.",
+      sources: same.pivot!.sources.map((source, i) => ({ ...source, label: ["Câu hỏi của cô", "Lúc trên xe"][i]! })),
+      missing: { label: "Lời của anh ấy", note: "Ta chỉ biết về anh ấy qua lời kể của cô." },
+    },
+    uncertain: [
+      { ...same.uncertain[0]!, text: "Câu trả lời của anh ấy trên xe có nghĩa gì.", who_could_answer: "Chính Bramwell." },
+      { ...same.uncertain[1]!, text: "Sự căng thẳng từ mùa đông đến từ đâu." },
+    ],
+    why_it_matters: { ...same.why_it_matters, text: "Lá thư đang chờ câu trả lời." },
+    key_findings: [{ ...same.key_findings[0]!, title: "Anh ấy chưa nói vậy", text: "Theo lời cô kể, anh ấy chưa nói sẽ đi hay ở." }],
+    revealed: [{ ...same.revealed[0]!, title: "Câu hỏi còn thiếu", text: "Không ai biết cô đã hỏi anh ấy điều gì." }],
+    changed: [
+      { ...same.changed[0]!, title: "Ý nghĩa câu trả lời của anh", plain_before: "Anh ấy trì hoãn câu trả lời.", plain_after: "Không thể biết được.", why: "Lời kể bỏ qua điều cô đã hỏi." },
+    ],
+    disagreements: [
+      {
+        ...same.disagreements[0]!,
+        topic: "Sự mệt mỏi nói lên điều gì",
+        sides: [
+          { ...same.disagreements[0]!.sides[0]!, who: "Một cách hiểu", position: "Lời mời làm việc khiến anh ấy thay đổi." },
+          { ...same.disagreements[0]!.sides[1]!, who: "Cách hiểu kia", position: "Do mùa đông vừa qua." },
+        ],
+        how: "Cả hai cách hiểu đều được giữ lại.",
+      },
+    ],
+    recommendation: {
+      ...same.recommendation!,
+      headline: "Trước hết hãy xin thêm thời gian.",
+      why: ["Lá thư cho phép điều đó."],
+      conditions: ["Thời hạn vẫn chưa qua."],
+      next_steps: ["Viết thư cho Port Vellum."],
+    },
+    method: { ...same.method, text: "Hai mô hình đọc cùng một câu chuyện và phản biện lẫn nhau.", limits: ["Một câu chuyện, chạy một lần."] },
+  };
+  return { ...full(), schema_version: "1.1", digests: [en, vi] };
 }

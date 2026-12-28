@@ -4,7 +4,8 @@ import { ArmProvider } from "@/app/arm-context";
 import { BundleProvider, useBundleState } from "@/app/bundle-context";
 import { DropTarget, LoadFailure } from "@/app/open-bundle";
 import { Frame, Shell } from "@/app/shell";
-import { InspectorProvider } from "@/inspector/inspector-context";
+import { EvidenceProvider } from "@/evidence/evidence-context";
+import { ReaderProvider } from "@/reader/reader-context";
 import "@/app/settings";
 import "@/styles/index.css";
 
@@ -19,9 +20,11 @@ function App() {
       ) : bundle ? (
         // A new key for each opened file: nothing of the previous bundle stays on screen or in memory.
         <ArmProvider key={opened}>
-          <InspectorProvider>
-            <Shell />
-          </InspectorProvider>
+          <EvidenceProvider>
+            <ReaderProvider>
+              <Shell />
+            </ReaderProvider>
+          </EvidenceProvider>
         </ArmProvider>
       ) : (
         <Frame>

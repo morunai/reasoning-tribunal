@@ -8,8 +8,8 @@ import { useMedia } from "@/app/use-media";
 import { Section } from "@/components/shared/layout";
 import { ReviewMark } from "@/components/shared/review-mark";
 import { KindGlyph, RefLink } from "@/components/shared/ref-link";
-import { Button } from "@/components/ui/knowns/button";
-import { useInspector } from "@/inspector/inspector-context";
+import { Button } from "@/components/ui/button";
+import { useEvidence } from "@/evidence/evidence-context";
 import type { Hypothesis } from "@/lib/bundle-types";
 import { KIND, REVIEW } from "@/lib/labels";
 import { plural } from "@/lib/format";
@@ -41,7 +41,7 @@ const Ends = () => (
 
 /** An object of the map. A real button, so that Tab, Enter and a screen reader work as everywhere else. */
 function MapButton({ id, to, label, className, children }: { id: string; to: string; label: string; className: string; children: ReactNode }) {
-  const { open, current } = useInspector();
+  const { open, current } = useEvidence();
   const { fitView, getZoom } = useReactFlow();
   const selected = current?.id === id;
   // Brings what the keyboard reaches into the picture.
@@ -58,7 +58,7 @@ function MapButton({ id, to, label, className, children }: { id: string; to: str
       aria-pressed={selected}
       onFocus={onFocus}
       onClick={() => open(to)}
-      className={cn("pointer-events-auto border bg-panel text-left hover:border-primary", selected ? "brackets border-primary bg-accent" : "border-border-strong", className)}
+      className={cn("pointer-events-auto rounded-[10px] border bg-panel text-left hover:border-control", selected ? "border-primary-fill bg-accent" : "border-border-strong", className)}
     >
       {children}
     </button>
@@ -70,7 +70,7 @@ function HypothesisBox({ data: { hypothesis: h, count } }: NodeProps<HypothesisN
     <>
       <MapButton id={h.id} to={h.id} label={`Hypothesis ${h.id}: ${h.title}. ${count.replace("\n", " ")}`} className="flex size-full flex-col gap-2 border-dashed px-3.5 py-2.5">
         <span className="flex items-center gap-2.5">
-          <span className="font-mono text-[13px] font-medium text-primary">{h.id}</span>
+          <span className="machine font-medium text-strong">{h.id}</span>
           <StatedStatus status={h.epistemic_status} />
         </span>
         <span className="line-clamp-2 text-[14px] leading-snug font-semibold">{h.title}</span>
@@ -94,7 +94,7 @@ function ItemBoxNode({ data: { item, target } }: NodeProps<ItemNode>) {
           <span
             key={i}
             title={`${p.hypothesis}: ${SIDE[p.side]}, ${REVIEW[p.link.review.status]}`}
-            className="absolute inset-x-0 flex items-center gap-1.5 bg-background pl-0.5 text-[12px] font-medium whitespace-nowrap text-(--origin-post_hoc_analysis)"
+            className="absolute inset-x-0 flex items-center gap-1.5 bg-background pl-0.5 text-[12px] font-medium whitespace-nowrap text-muted-foreground"
             style={{ top: p.offset - SIZE.port.height / 2, height: SIZE.port.height }}
           >
             <SideGlyph side={p.side} />
@@ -103,8 +103,8 @@ function ItemBoxNode({ data: { item, target } }: NodeProps<ItemNode>) {
           </span>
         ))}
       </div>
-      <MapButton id={item.id} to={item.row.ref} label={`${name}: ${links}`} className="chamfer flex min-w-0 flex-1 flex-col justify-center gap-0.5 border-l-[3px] px-3">
-        <span className="flex items-center gap-1.5 font-mono text-[12px] text-primary">
+      <MapButton id={item.id} to={item.row.ref} label={`${name}: ${links}`} className="flex min-w-0 flex-1 flex-col justify-center gap-0.5 px-3.5">
+        <span className="flex items-center gap-1.5 machine text-[12px]! text-strong">
           {target && <KindGlyph target={target} />}
           {label}
         </span>
@@ -126,14 +126,14 @@ const Caption = ({ data }: NodeProps<CaptionNode>) => (
 const Dimmed = createContext(false);
 
 function Proposed({ data, source, target }: EdgeProps<LinkEdge>) {
-  const { current } = useInspector();
+  const { current } = useEvidence();
   const touched = current?.id === source || current?.id === target;
   return (
     <BaseEdge
       path={data!.path}
       interactionWidth={0}
       style={{
-        stroke: "var(--origin-post_hoc_analysis)",
+        stroke: "var(--muted-foreground)",
         strokeWidth: touched ? 2 : 1.25,
         strokeDasharray: data!.dash,
         opacity: use(Dimmed) && !touched ? 0.25 : 1,
@@ -149,14 +149,14 @@ const EDGES = { proposed: Proposed };
 const THEME = {
   "--xy-background-color": "transparent",
   "--xy-node-color": "var(--foreground)",
-  "--xy-edge-stroke": "var(--origin-post_hoc_analysis)",
+  "--xy-edge-stroke": "var(--muted-foreground)",
   "--xy-handle-background-color": "transparent",
 } as CSSProperties;
 
 function Controls() {
   const { zoomIn, zoomOut, fitView } = useReactFlow();
   const width = useViewportStore((s) => s.width);
-  // The inspector takes space from the canvas when it opens.
+  // The evidence panel takes space from the canvas when it opens.
   useEffect(() => {
     if (width) void fitView({ ...FIT, ...move() });
   }, [width, fitView]);
@@ -198,11 +198,11 @@ function Canvas({ layout, hypotheses, confirmedOnly }: { layout: MapLayout; hypo
     ];
     return { nodes, edges };
   }, [layout, hypotheses, confirmedOnly, lookup]);
-  const { current } = useInspector();
+  const { current } = useEvidence();
   return (
     <Dimmed value={nodes.some((node) => node.id === current?.id)}>
       {/* As high as the map needs: the page scrolls, and the names stay readable. */}
-      <div className="dot-grid border border-border" style={{ height: Math.min(1200, Math.max(380, layout.height + 110)) }}>
+      <div className="overflow-hidden rounded-panel border border-dashed border-dash" style={{ height: Math.min(1200, Math.max(380, layout.height + 110)) }}>
         <ReactFlow
           aria-label="Relation map of the hypotheses"
           style={THEME}
@@ -237,7 +237,7 @@ function LegendLine({ dash, children }: { dash: string; children: ReactNode }) {
   return (
     <li className="flex items-center gap-2">
       <svg width="40" height="8" aria-hidden className="flex-none">
-        <path d="M0 4h40" stroke="var(--origin-post_hoc_analysis)" strokeWidth="1.5" strokeDasharray={dash} />
+        <path d="M0 4h40" stroke="var(--muted-foreground)" strokeWidth="1.5" strokeDasharray={dash} />
       </svg>
       <span>{children}</span>
     </li>
@@ -251,7 +251,7 @@ function InWords({ matrix, pairs }: { matrix: Matrix; pairs: Pair[] }) {
   const lookup = useTargets();
   const rows = [...matrix.shared, ...matrix.single];
   return (
-    <div className="grid gap-x-12 gap-y-6 text-[13px] @4xl:grid-cols-[1fr_20rem]">
+    <div className="grid gap-x-12 gap-y-6 type-small @4xl:grid-cols-[1fr_20rem]">
       <section>
         <h3 className="label mb-2 text-muted-foreground">Linked items</h3>
         {rows.length ? (
@@ -262,8 +262,8 @@ function InWords({ matrix, pairs }: { matrix: Matrix; pairs: Pair[] }) {
                 <ul className="mt-1.5 space-y-1 pl-4">
                   {[...row.cells.values()].flat().filter((c) => !isRejected(c.link)).map((c, i) => (
                     <li key={i} className="flex flex-wrap items-center gap-x-1.5">
-                      <SideGlyph side={c.side} className="text-(--origin-post_hoc_analysis)" /> {SIDE[c.side]} <RefLink to={c.hypothesis} />
-                      <span className="text-[12px]">
+                      <SideGlyph side={c.side} className="text-muted-foreground" /> {SIDE[c.side]} <RefLink to={c.hypothesis} />
+                      <span className="type-note">
                         <ReviewMark status={c.link.review.status} />
                       </span>
                       <LinkNotes link={c.link} className="basis-full" />
@@ -314,7 +314,7 @@ export function RelationMap({ hypotheses, matrix, confirmedOnly }: { hypotheses:
     <>
       {wide ? (
         <>
-          <div className="mb-3 flex flex-wrap items-center gap-x-6 gap-y-2 text-[12.5px]">
+          <div className="type-note mb-4 flex flex-wrap items-center gap-x-6 gap-y-2 text-muted-foreground">
             <ul aria-label={`Lines, all ${PROPOSED}`} className="flex flex-wrap gap-x-6 gap-y-1.5">
               <LegendLine dash={DASH.supporting}>cited in support</LegendLine>
               <LegendLine dash={DASH.counter}>cited against</LegendLine>
@@ -332,17 +332,17 @@ export function RelationMap({ hypotheses, matrix, confirmedOnly }: { hypotheses:
               Draw items of one explanation too <span className="text-muted-foreground tabular-nums">{matrix.single.length}</span>
             </label>
           </div>
-          {!all && !matrix.shared.length && <p className="mb-3 text-[13px] text-muted-foreground">No item is linked to more than one explanation, so only the explanations are drawn.</p>}
+          {!all && !matrix.shared.length && <p className="mb-3 type-small text-muted-foreground">No item is linked to more than one explanation, so only the explanations are drawn.</p>}
           {/* A new key for another set of items: the picture is fitted again. */}
           <ReactFlowProvider key={layout.items.map((item) => item.id).join(" ")}>
             <Canvas layout={layout} hypotheses={hypotheses} confirmedOnly={confirmedOnly} />
           </ReactFlowProvider>
-          <p className="measure mt-2.5 text-[12px] text-muted-foreground">
+          <p className="measure type-note mt-3 text-muted-foreground">
             Every line is {PROPOSED}: a model drew it after the run. Position, length and order mean nothing, and no line means that one thing caused another. Rejected links are not drawn; the dossiers and the comparison still show them. Drawn with React Flow.
           </p>
         </>
       ) : (
-        <p className="mb-4 text-[13px] text-muted-foreground">The drawing needs a wider screen. This is the same map in words. Every relation is {PROPOSED}.</p>
+        <p className="mb-4 type-small text-muted-foreground">The drawing needs a wider screen. This is the same map in words. Every relation is {PROPOSED}.</p>
       )}
       {wide ? (
         <Section title="The same map in words">

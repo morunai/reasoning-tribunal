@@ -26,22 +26,8 @@ const IDENTIFIERS = new Set([
   "http://www.w3.org/1999/xlink",
   "http://www.w3.org/1998/Math/MathML",
   "http://www.w3.org/XML/1998/namespace",
-  // React Flow, then the unmodified worker of ELK.
+  // React Flow.
   "http://www.w3.org/2000/xmlns/",
-  "http://www.w3.org/2001/XMLSchema#boolean",
-  "http://www.w3.org/2001/XMLSchema#byte",
-  "http://www.w3.org/2001/XMLSchema#decimal",
-  "http://www.w3.org/2001/XMLSchema#double",
-  "http://www.w3.org/2001/XMLSchema#float",
-  "http://www.w3.org/2001/XMLSchema#hexBinary",
-  "http://www.w3.org/2001/XMLSchema#int",
-  "http://www.w3.org/2001/XMLSchema#integer",
-  "http://www.w3.org/2001/XMLSchema#long",
-  "http://www.w3.org/2001/XMLSchema#short",
-  "http://www.w3.org/2001/XMLSchema#string",
-  "http://www.eclipse.org/elk/ElkGraph",
-  "http://www.eclipse.org/emf/2002/Ecore",
-  "http://www.eclipse.org/emf/2003/XMLType",
 ]);
 const ADDRESS = /https?:\/\/[\w[%-][^\s"'`\\)<>]*/gi;
 /** Where test tools would write recordings of the screen. Git must ignore all of them. */

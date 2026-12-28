@@ -5,6 +5,7 @@ import {
   compareWording,
   createCitations,
   diffWords,
+  digestFor,
   digestRefs,
   disagreements,
   effortComparison,
@@ -270,6 +271,35 @@ describe("outline", () => {
   });
 });
 
+describe("digests", () => {
+  it("gives the one in the language asked for, otherwise the first", () => {
+    const value = digested();
+    const [en, vi] = value.digests;
+    expect(digestFor(value, "vi")).toBe(vi);
+    expect(digestFor(value, "VI")).toBe(vi);
+    expect(digestFor(value, "fr")).toBe(en);
+    expect(digestFor(value)).toBe(en);
+    expect(digestFor(bare(), "en")).toBeNull();
+    expect(digestFor({ ...value, digests: [] }, "en")).toBeNull();
+  });
+
+  it("outlines the chosen one", () => {
+    const value = digested();
+    value.digests[1].revealed = [];
+    const revealed = (lang: string) => readerOutline(value, lang).parts.find((p) => p.id === "revealed")!.sources;
+    expect(revealed("en")).toContain("digest");
+    expect(revealed("vi")).not.toContain("digest");
+  });
+
+  it("quotes the record exactly in the fixture", () => {
+    const value = digested();
+    const entries = new Map(value.case.entries.map((e) => [e.id, e.text]));
+    for (const { pivot } of value.digests) {
+      for (const source of pivot!.sources) expect(entries.get(source.quote_ref)).toContain(source.quote);
+    }
+  });
+});
+
 describe("citations", () => {
   const resolver = createResolver(full());
 
@@ -288,14 +318,17 @@ describe("citations", () => {
 
   it("numbers a digest in reading order", () => {
     const value = digested();
-    const refs = digestRefs(value.digest);
+    const digest = value.digests[0];
+    const refs = digestRefs(digest);
     const page = createCitations(createResolver(value), { refs });
     expect(page.list().every((x) => x.target)).toBe(true);
-    expect(page.cite(["F1"])[0]!.number).toBe(2);
+    expect(page.cite(["F1", "question:3", "context:7"]).map((x) => x.number)).toEqual([2, 3, 4]);
     // Every reference in the digest is in the list, so nothing on the page changes the numbers later.
     const count = page.list().length;
-    const all = JSON.stringify(value.digest).matchAll(/"(?:refs|finding_refs)":(\[[^\]]*\])|"change_ref":("[^"]*")/g);
+    const all = JSON.stringify(digest).matchAll(/"(?:refs|finding_refs)":(\[[^\]]*\])|"(?:change_ref|quote_ref)":("[^"]*")/g);
     for (const [, list, one] of all) page.cite(list ? (JSON.parse(list) as string[]) : [JSON.parse(one!) as string]);
     expect(page.list()).toHaveLength(count);
+    digest.pivot = null;
+    expect(digestRefs(digest)).not.toContain("question:3");
   });
 });
