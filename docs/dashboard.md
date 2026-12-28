@@ -18,7 +18,7 @@ pnpm install --frozen-lockfile
 pnpm dev                     # http://127.0.0.1:5173
 ```
 
-The page opens with the invented case in [`examples/crossroads`](../examples/crossroads/README.md). The runs in it were made by real models. The hypotheses and the decision were also written by models, after the run, and no person has read them for accuracy. The demonstration has no dated passages and no reader report, so those two views only say what is missing.
+The page opens with the invented case in [`examples/crossroads`](../examples/crossroads/README.md). The runs in it were made by real models. The hypotheses and the decision were also written by models, after the run, and no person has read them for accuracy. The same holds for its reader report. The demonstration has no dated passages, so the timeline only says what is missing.
 
 ## Open your own bundle
 
@@ -37,17 +37,17 @@ A file that does not match the format is refused, with a list of what does not m
 
 ## The nine views
 
-The run is chosen in the header. Every reference, such as `F3`, opens the inspector, which shows the object, what it quotes and what points at it. Search covers the whole bundle.
+The run is chosen in the header. Every reference, such as `F3`, opens the inspector. For a finding it shows the original wording, the cited passages, challenges with what became of them, revisions before and after, objections, what the finding rests on and what uses it. On a phone it is a sheet from below. Search covers the whole bundle.
 
 | View | What it shows | What it does not show |
 |---|---|---|
 | Overview | The question, the size of the material, the answer, every finding with its quotes, counts of what was recorded, the participants and the arms | Quality. The counts say how much was said and what became of it. A participant's confidence is its own word and not calibrated |
 | Evidence | The frozen input cut into passages, with filters and how often each passage is quoted | Strength of evidence. A passage that is quoted often is not better evidence, and the number of passages only says how the text is divided |
-| Argument graph | The links the run recorded: what cites, rests on, challenges or answers what. As a canvas or as an outline | Cause. No line means that one thing caused another, and a citation does not show that the passage supports the claim |
-| Timeline | Dated passages, and findings and hypotheses at the dates of what they cite | When things happened. A date is when a message was sent. A gap means that nothing from those weeks is in the selection |
-| Hypotheses | Candidate explanations written after the run, with links for and against and a review of each link; as dossiers, a comparison or a map | Likelihood. No weights exist, the order is no ranking, and counts of links are not strength of support |
-| Decision | A conditional verdict, the options, the assumptions and preferences it depends on, and what would reverse it. You can switch the assumptions | Probabilities or expected values. The rules come from the same analysis as the verdict, so they do not confirm it |
-| Benchmark lab | Calls, time, tokens and cost per arm, what became of the challenges, the answers side by side, and the [decision study](decision-study.md) | Which arm is better. It is one case, run once. The scores of blind judges are not in a bundle |
+| Argument graph | The links the run recorded: what cites, rests on, challenges or answers what. Selecting a finding traces its path from the quoted passages to the answer and dims the rest; challenges and revisions can be added. As a canvas or as an outline | Cause. No line means that one thing caused another, and a citation does not show that the passage supports the claim |
+| Timeline | Dated passages by year, month or passage, and findings and hypotheses at the dates of what they cite. "As known on" hides everything sent after a day, and what cites it. Without dates, an inventory | When things happened. A date is when a message was sent. A gap means that nothing from those weeks is in the selection |
+| Hypotheses | Candidate explanations written after the run, with links for and against and a review of each link. It opens on a comparison: for each explanation the first confirmed item on either side, in the order of the analysis, an open question and what it does not explain. Links that go back to one passage are grouped as one source. Dossiers and a map hold the rest | Likelihood. No weights exist, the order is no ranking, and counts of links are not strength of support |
+| Decision | A brief: the verdict in one line, what it depends on, the main reasons, what is unresolved and what to do next. Closed below it: the full statement, what would reverse it, the criteria that are yours, assumptions and rules, what each method recommends, and the options. You can switch criteria and assumptions | Probabilities or expected values. The rules come from the same analysis as the verdict, so they do not confirm it |
+| Benchmark lab | What the extra effort changed in the record, then the effort as multiples of arm A, with charts and tables below; what became of the challenges, the answers side by side, and the [decision study](decision-study.md) | Which arm is better. It is one case, run once. The scores of blind judges are not in a bundle |
 | Reader report | A plain-language account in Markdown, if the bundle has one | A result of the run. A model or a person wrote it afterwards |
 | Research report | The whole bundle as one text, put together without a model. Can be printed or exported as Markdown | Anything beyond the bundle |
 
@@ -106,13 +106,13 @@ What this does not protect against:
 - The graph has an outline with the same content as the canvas, the maps of hypotheses and options have the same content in words, and charts stand next to tables. On narrow screens the text form comes first.
 - Layers and the review of a link are shown by words and shapes, not by colour alone.
 - Colours for text have a contrast of at least 4.5 to 1 in both themes; a test computes it from the style sheet.
-- Movement is off when the system asks for reduced motion or the switch in the status line is on.
+- Movement is off when the system asks for reduced motion or the switch "Reduce motion" is on. It is in the status line, on narrow screens in the menu.
 
 No test with a screen reader or with people who use one is recorded, and no automated accessibility audit is part of the checks.
 
 ## Known weaknesses
 
-- **Dense.** The graph of the demonstration, a 3 KB input, has 186 objects and 390 links. Opened far enough it is hard to read; the canvas stops at 500 objects, the outline does not. Even one opened finding can reach past the edge of the canvas and has to be moved into view.
+- **Dense.** The graph of the demonstration, a 3 KB input, has 186 objects and 390 links. Opened far enough it is hard to read; the canvas stops at 500 objects, the outline does not. A long path is shown with references only, and its wording is in the inspector. On a narrow window it can still reach past the edge of the canvas.
 - **It repeats the labels of models.** The stamp on a finding is what a model chose. A wrong label looks as tidy as a right one.
 - **A tidy page can look more certain than its content.** The headline of the decision view is one model-written verdict in large type. Its conditions and origin stand beside it, but they are easier to skip.
 - **Options, assumptions and rules cannot be opened in the inspector**, because no reference may name them.

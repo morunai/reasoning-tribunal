@@ -2,8 +2,8 @@
   "files": [
     {
       "path": "public/demo/demo-bundle.json",
-      "sha256": "9d592496b8779c42ae933b680c83d1f4b81819c33c7442d92d2fa81eb4ba30ad",
-      "reviewed": "2026-12-28: regenerated with --synthetic from the invented case examples/crossroads, same run folder as before, now with a post-hoc analysis and a decision study merged in; both were written by models on the invented case. Frozen input compared byte for byte with that folder; scanned for e-mail addresses, local paths and credentials, none found. Not yet read by a person."
+      "sha256": "ae8c562c7fee11d964f46893cda10878f640f8de9a72dc85a8ceaed31fbc74ad",
+      "reviewed": "Regenerated with a post-hoc analysis, a decision study and a reader report written by models on the invented case. Not yet read by a person."
     },
     {
       "path": "../docs/assets/assumption-promoted.jpg",
@@ -42,23 +42,23 @@
     },
     {
       "path": "../docs/assets/dashboard-overview.png",
-      "sha256": "9467b5d366fa753b4678203c199712b97b9eb22391a68567d101484426844f06",
-      "reviewed": "screenshot of the synthetic demo, taken by the documentation step, checked to show only invented data"
+      "sha256": "62b80971039447511fb46809fa3c0dc1b26b478af0369bd8e85b278a21634367",
+      "reviewed": "Screenshot of the synthetic demo after the second design round; looked at and shows only the invented case."
     },
     {
       "path": "../docs/assets/dashboard-graph.png",
-      "sha256": "2318e429e887c194f40f723ea2079f9d38fe4ea6416f46c5ccd3381fa67301fb",
-      "reviewed": "screenshot of the synthetic demo, taken by the documentation step, checked to show only invented data"
+      "sha256": "45ab1603aa26797634f2e59e289c2537244c0bf44af8518317218c453b5cb839",
+      "reviewed": "Screenshot of the synthetic demo after the second design round; looked at and shows only the invented case."
     },
     {
       "path": "../docs/assets/dashboard-hypotheses.png",
-      "sha256": "767483a4b80a05481d4ba68e8f5bc7de2fb496e6201c243471e02c062a01bcbe",
-      "reviewed": "screenshot of the synthetic demo, taken by the documentation step, checked to show only invented data"
+      "sha256": "cb1849c728ca31d131fede735e81581530b469b2fbd15049cc9f29cfaf6afb5c",
+      "reviewed": "Screenshot of the synthetic demo after the second design round; looked at and shows only the invented case."
     },
     {
       "path": "../docs/assets/dashboard-decision.png",
-      "sha256": "bf8167e79a67afcdc5a6d0f52e5d5a89a2720226ed4ffc488bae8d94ffd6aafd",
-      "reviewed": "screenshot of the synthetic demo, taken by the documentation step, checked to show only invented data"
+      "sha256": "4a664776f84b27c4ee3f109f468763b097b335f9e0c6da60cef7a59cba53cca1",
+      "reviewed": "Screenshot of the synthetic demo after the second design round; looked at and shows only the invented case."
     }
   ]
 }
