@@ -37,8 +37,10 @@ The copied code makes no network request. The browser tests fail on any request 
 | @fontsource-variable/manrope | 6.0.0 | OFL-1.1 | Text font |
 | @fontsource-variable/jetbrains-mono | 6.0.1 | OFL-1.1 | Font for references |
 | @tanstack/react-table | 9.3.8 | MIT | Sorting and pages of the evidence table |
+| @xyflow/react | 13.1.0 | MIT | Canvases of the argument graph, the relation map and the decision map |
 | class-variance-authority | 0.7.1 | Apache-2.0 | Variants of the copied button |
 | clsx | 2.1.1 | MIT | Class names |
+| elkjs | 0.12.2 | EPL-2.0 OR GPL-3.0-or-later | Arranges the argument graph; used under EPL-2.0 |
 | lucide-react | 1.96.0 | ISC | Icons |
 | react | 19.3.1 | MIT | User interface |
 | react-dom | 19.3.1 | MIT | User interface |
@@ -47,7 +49,15 @@ The copied code makes no network request. The browser tests fail on any request 
 | remark-gfm | 4.0.1 | MIT | Tables in Markdown |
 | tailwind-merge | 3.7.3 | MIT | Class names |
 
-With indirect packages: 133 MIT, 13 ISC, 2 OFL-1.1, 1 Apache-2.0, 1 BSD-3-Clause, 1 MIT AND ISC AND BSD-3-Clause. All are MIT, ISC, BSD, Apache-2.0 or OFL. `pnpm build` writes the licence texts of what is really bundled to `dist/licenses/`.
+With indirect packages: 144 MIT, 18 ISC, 2 OFL-1.1, 1 Apache-2.0, 1 BSD-3-Clause, 1 MIT AND ISC AND BSD-3-Clause, 1 EPL-2.0 OR GPL-3.0-or-later. All but the last (elkjs) are MIT, ISC, BSD, Apache-2.0 or OFL. `pnpm build` writes the licence texts of what is really bundled to `dist/licenses/`.
+
+### elkjs (EPL-2.0)
+
+elkjs is offered under EPL-2.0 or GPL-3.0-or-later; it is used here under EPL-2.0. It is not modified. Its worker, `elk-worker.min.js`, is copied into the build byte for byte as a file of its own and is loaded only when the argument graph is drawn as a canvas. Source: repository `kieler/elkjs` on GitHub, version 0.12.2, and the Eclipse Layout Kernel it is made from.
+
+### React Flow (MIT)
+
+React Flow normally shows a link to its site on every canvas, and its makers ask projects to keep it; the licence does not require it. This app holds no links to other sites, so the link is hidden and the text below each canvas names React Flow instead.
 
 ## Packages for building and testing only
 

@@ -62,7 +62,7 @@ function bundleValidator(): Plugin {
  * refuses every web address, so the scheme is taken off the ones known to be there. Any other address fails the check.
  */
 function plainDocumentationLinks(): Plugin {
-  const known = /https?:\/\/(?=(?:react\.dev|redux\.js\.org|redux-toolkit\.js\.org|github\.com\/syntax-tree|bit\.ly|tailwindcss\.com)\b)/g;
+  const known = /https?:\/\/(?=(?:react\.dev|redux\.js\.org|redux-toolkit\.js\.org|github\.com\/syntax-tree|bit\.ly|tailwindcss\.com|reactflow\.dev|rolldown\.rs)\b)/g;
   return {
     name: "plain-documentation-links",
     enforce: "post",

@@ -1,0 +1,145 @@
+/** The data of the drawing as tables. */
+import { useState } from "react";
+import { ArmScope } from "@/app/arm-context";
+import { DataTable } from "@/components/shared/data-table";
+import { Section } from "@/components/shared/layout";
+import { OriginBlock, OriginTag } from "@/components/shared/origin";
+import { RefLink, RefList } from "@/components/shared/ref-link";
+import { Button } from "@/components/ui/knowns/button";
+import { NONE, plural, sentTime } from "@/lib/format";
+import { isoDay, type DatedEntry, type Mark, type Placed, type Tension, type Week } from "./model";
+
+const FEW = 50;
+
+const Marks = ({ marks }: { marks: Mark[] }) => (
+  <ul className="space-y-1">
+    {marks.map((m) => (
+      <li key={m.entry} className="flex flex-wrap items-center gap-x-2">
+        <span className="font-mono text-[12px]">{isoDay(m.at)}</span>
+        <RefLink to={m.entry} />
+        {m.via && (
+          <span className="text-muted-foreground">
+            through <RefLink to={m.via} />
+          </span>
+        )}
+        {m.ambiguous && <span className="text-muted-foreground">one of several places</span>}
+      </li>
+    ))}
+  </ul>
+);
+
+const placedColumns = [
+  { id: "ref", header: "Reference", cell: (p: Placed) => <RefLink to={p.ref} /> },
+  { id: "text", header: "Text", cell: (p: Placed) => <p className="max-w-[70ch] min-w-56">{p.text}</p> },
+  { id: "marks", header: "Dated passages it cites", cell: (p: Placed) => <Marks marks={p.marks} />, className: "min-w-56" },
+];
+
+export function Tables({
+  entries,
+  findings,
+  hypotheses,
+  tensions,
+  weeks,
+  arm,
+  primary,
+}: {
+  entries: DatedEntry[];
+  findings: Placed[];
+  hypotheses: Placed[] | null;
+  tensions: Tension[];
+  weeks: Week[];
+  arm: string | null;
+  primary: string | null;
+}) {
+  const [all, setAll] = useState(false);
+  const citing = (items: Placed[], id: string) => items.filter((item) => item.marks.some((m) => m.entry === id)).map((item) => item.ref);
+  const conflicts = (id: string) => tensions.filter((t) => t.sides.some((s) => s.marks.some((m) => m.entry === id))).map((t) => t.id);
+  return (
+    <Section title="The same data as tables" lead="They follow the period and the filters above.">
+      <OriginBlock origin="experiment">
+        <h3 className="mb-1 font-medium">What the author wrote</h3>
+        {entries.length ? (
+          <DataTable
+            label="Dated passages"
+            rows={all ? entries : entries.slice(0, FEW)}
+            rowKey={({ entry }) => entry.id}
+            columns={[
+              { id: "sent", header: "Sent", cell: ({ entry }) => <span className="font-mono text-[12px] whitespace-nowrap">{sentTime(entry.sent)}</span> },
+              { id: "id", header: "Passage", cell: ({ entry }) => <RefLink to={entry.id} /> },
+              { id: "thread", header: "Thread", cell: ({ entry }) => entry.thread ?? NONE },
+              { id: "flags", header: "Flags", cell: ({ entry }) => entry.flags.join(", ") || NONE },
+              { id: "text", header: "Text", cell: ({ entry }) => <p className="line-clamp-4 max-w-[70ch] min-w-56 whitespace-pre-line">{entry.text}</p> },
+              { id: "findings", header: "Findings that quote it", cell: ({ entry }) => <RefList refs={citing(findings, entry.id)} /> },
+              { id: "conflicts", header: "Read as conflicting by", cell: ({ entry }) => <RefList refs={conflicts(entry.id)} /> },
+            ]}
+          />
+        ) : (
+          <p className="text-muted-foreground">No passage in this period matches the filters.</p>
+        )}
+        {entries.length > FEW && (
+          <Button className="mt-3" variant="secondary" size="sm" onClick={() => setAll(!all)}>
+            {all ? `Show the first ${FEW}` : `Show all ${plural(entries.length, "passage")}`}
+          </Button>
+        )}
+        <h3 className="mt-7 mb-1 font-medium">What the models made of it</h3>
+        {findings.length ? (
+          <DataTable label="Findings by date" rows={findings} rowKey={(p) => p.id} columns={placedColumns} />
+        ) : (
+          <p className="text-muted-foreground">{arm ? "No finding quotes a passage shown in this period." : "This bundle has no tribunal run with a result."}</p>
+        )}
+      </OriginBlock>
+      {hypotheses && (
+        <ArmScope arm={primary}>
+          <OriginBlock origin="post_hoc_analysis" className="mt-7">
+            <h3 className="mb-1 font-medium">Candidate explanations</h3>
+            {hypotheses.length ? (
+              <DataTable label="Hypotheses by date" rows={hypotheses} rowKey={(p) => p.id} columns={placedColumns} />
+            ) : (
+              <p className="text-muted-foreground">No hypothesis links to a passage shown in this period.</p>
+            )}
+          </OriginBlock>
+        </ArmScope>
+      )}
+      {tensions.length > 0 && (
+        <div className="mt-7">
+          <h3 className="mb-1 font-medium">Passages read as conflicting</h3>
+          <DataTable
+            label="Passages read as conflicting"
+            rows={tensions}
+            rowKey={(t) => t.id}
+            columns={[
+              { id: "ref", header: "Read by", cell: (t) => <RefLink to={t.id} /> },
+              { id: "layer", header: "Layer", cell: (t) => <OriginTag origin={t.origin} /> },
+              { id: "a", header: "One side", cell: (t) => <SideCell tension={t} side={0} />, className: "min-w-56" },
+              { id: "b", header: "The other side", cell: (t) => <SideCell tension={t} side={1} />, className: "min-w-56" },
+            ]}
+          />
+        </div>
+      )}
+      <details className="mt-7">
+        <summary className="w-fit font-medium">Selected excerpts per week</summary>
+        <OriginBlock origin="experiment" className="mt-2 max-w-md">
+          <DataTable
+            label="Selected excerpts per week"
+            rows={weeks}
+            rowKey={(w) => String(w.start)}
+            columns={[
+              { id: "week", header: "Week from Monday", cell: (w) => <span className="font-mono text-[12px]">{isoDay(w.start)}</span> },
+              { id: "count", header: "Selected excerpts", numeric: true, cell: (w) => w.count },
+            ]}
+          />
+        </OriginBlock>
+      </details>
+    </Section>
+  );
+}
+
+function SideCell({ tension, side }: { tension: Tension; side: 0 | 1 }) {
+  const { label, marks } = tension.sides[side];
+  return (
+    <>
+      <p className="mb-1 text-[12px] text-muted-foreground">{label}</p>
+      <Marks marks={marks} />
+    </>
+  );
+}

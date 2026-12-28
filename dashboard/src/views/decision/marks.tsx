@@ -1,0 +1,83 @@
+/** Small shared parts of the Decision view: stamps, and sentences with their references. */
+import type { ReactNode } from "react";
+import { RefList } from "@/components/shared/ref-link";
+import type { DecisionOption, ReasonedText } from "@/lib/bundle-types";
+import { cn } from "@/lib/utils";
+
+const GLYPH = {
+  // A closed square with its centre held: where things are now.
+  status_quo: <path d="M2.5 2.5h11v11h-11zM5.5 8h5" />,
+  // An open ring with a handle: look before choosing.
+  find_out: <path d="M10.4 10.4 14 14M11.5 6.75a4.75 4.75 0 1 1-9.5 0 4.75 4.75 0 0 1 9.5 0z" />,
+  // A corner that points at one thing.
+  verdict: <path d="M2 2.5h12L8 13.5z" fill="currentColor" />,
+  // A line that arrives at a terminal.
+  favoured: <path d="M1 8h8M9 4.5h5.5v7H9z" />,
+} as const;
+
+function Stamp({ glyph, className, title, children }: { glyph: keyof typeof GLYPH; className: string; title: string; children: ReactNode }) {
+  return (
+    <span title={title} className={cn("label inline-flex items-center gap-1.5 border px-1.5 py-px", className)}>
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden className="size-2.5 flex-none">
+        {GLYPH[glyph]}
+      </svg>
+      <span>{children}</span>
+    </span>
+  );
+}
+
+/** What kind of option it is, whether the verdict chose it, and which rules favour it now. */
+export function OptionStamps({ option, chosen, rules }: { option: DecisionOption; chosen: boolean; rules: readonly string[] }) {
+  if (!chosen && !rules.length && !option.status_quo && !option.information_gathering) return null;
+  return (
+    <span className="flex flex-wrap gap-1.5">
+      {chosen && (
+        <Stamp glyph="verdict" className="border-current text-(--origin-decision_recommendation)" title="The verdict of the analysis chooses this option">
+          Verdict
+        </Stamp>
+      )}
+      {rules.length > 0 && (
+        <Stamp glyph="favoured" className="border-primary bg-accent text-accent-foreground" title="These rules apply under the assumptions set below and favour this option">
+          Favoured by {rules.join(", ")}
+        </Stamp>
+      )}
+      {option.status_quo && (
+        <Stamp glyph="status_quo" className="border-border-strong text-muted-foreground" title="Leaves things as they are">
+          Status quo
+        </Stamp>
+      )}
+      {option.information_gathering && (
+        <Stamp glyph="find_out" className="border-border-strong text-muted-foreground" title="Mainly finds something out before a choice is made">
+          Find out first
+        </Stamp>
+      )}
+    </span>
+  );
+}
+
+export const None = ({ children = "none stated" }: { children?: ReactNode }) => <span className="text-muted-foreground">{children}</span>;
+
+/** Sentences, each with what it names as its support. */
+export function Reasons({ items, className }: { items: readonly ReasonedText[]; className?: string }) {
+  if (!items.length) return <None />;
+  return (
+    <ul className={cn("space-y-3", className)}>
+      {items.map((item, i) => (
+        <li key={i} className="grid grid-cols-[0.75rem_minmax(0,1fr)]">
+          <span aria-hidden className="mt-[0.6em] size-1 bg-primary" />
+          <span>
+            {item.text}
+            {item.refs.length > 0 && (
+              <span className="mt-1 block">
+                <RefList refs={item.refs} />
+              </span>
+            )}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** A small square: filled when a condition is on. Always next to the word. */
+export const Pip = ({ on }: { on: boolean }) => <span aria-hidden className={cn("inline-block size-2 flex-none border border-primary", on && "bg-primary")} />;

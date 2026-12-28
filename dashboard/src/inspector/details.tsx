@@ -12,6 +12,7 @@ import { NONE, sentTime } from "@/lib/format";
 import {
   AUDIT_ISSUE,
   CONCESSION,
+  CONFLICT_NOTE,
   FLOOR,
   ISSUE,
   LEDGER,
@@ -296,6 +297,7 @@ function OwnDetails({ target }: { target: RunObject }) {
           <p className="measure mt-3 text-[13px] text-muted-foreground">
             {OUTCOME[c.outcome].counts} <span>This does not show: {lowerFirst(OUTCOME[c.outcome].not)}</span>
           </p>
+          {c.issue === "contradictory_evidence" && <p className="measure mt-2 text-[13px] text-muted-foreground">{CONFLICT_NOTE}</p>}
           {c.reply && (
             <Group title={c.reply_action ? `Reply: the participant ${REPLY[c.reply_action]}` : "Reply"}>
               <p className="measure whitespace-pre-line">{c.reply}</p>

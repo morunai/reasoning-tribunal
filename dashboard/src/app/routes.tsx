@@ -2,7 +2,6 @@
 import { Clock, FileText, FlaskConical, GitFork, LayoutList, Lightbulb, Scale, ScrollText, TextQuote, type LucideIcon } from "lucide-react";
 import { lazy, type ComponentType } from "react";
 import type { Origin } from "@/lib/bundle-types";
-import { Graph, Hypotheses, Decision, Timeline } from "@/views/placeholders";
 
 export interface Route {
   /** Hash path: `evidence` is shown at `#/evidence`. The first route is also the default. */
@@ -22,10 +21,10 @@ const page = <K extends string>(load: () => Promise<Record<K, ComponentType>>, n
 export const ROUTES: Route[] = [
   { path: "overview", label: "Overview", group: "Case", icon: LayoutList, layer: "experiment", view: page(() => import("@/views/overview"), "Overview") },
   { path: "evidence", label: "Evidence", group: "Case", icon: TextQuote, layer: "experiment", view: page(() => import("@/views/evidence"), "Evidence") },
-  { path: "graph", label: "Argument graph", group: "Case", icon: GitFork, layer: "experiment", view: Graph },
-  { path: "timeline", label: "Timeline", group: "Case", icon: Clock, layer: "experiment", view: Timeline },
-  { path: "hypotheses", label: "Hypotheses", group: "Interpretation", icon: Lightbulb, layer: "post_hoc_analysis", view: Hypotheses },
-  { path: "decision", label: "Decision", group: "Interpretation", icon: Scale, layer: "decision_recommendation", view: Decision },
+  { path: "graph", label: "Argument graph", group: "Case", icon: GitFork, layer: "experiment", view: page(() => import("@/views/graph"), "GraphView") },
+  { path: "timeline", label: "Timeline", group: "Case", icon: Clock, layer: "mixed", view: page(() => import("@/views/timeline"), "TimelineView") },
+  { path: "hypotheses", label: "Hypotheses", group: "Interpretation", icon: Lightbulb, layer: "post_hoc_analysis", view: page(() => import("@/views/hypotheses"), "HypothesesView") },
+  { path: "decision", label: "Decision", group: "Interpretation", icon: Scale, layer: "decision_recommendation", view: page(() => import("@/views/decision"), "DecisionView") },
   { path: "benchmark", label: "Benchmark lab", group: "Experiment", icon: FlaskConical, layer: (params) => (params.get("tab") === "study" ? "decision_recommendation" : "experiment"), view: page(() => import("@/views/benchmark"), "Benchmark") },
   { path: "reader", label: "Reader report", group: "Reports", icon: FileText, layer: "mixed", view: page(() => import("@/views/reader"), "Reader") },
   { path: "research", label: "Research report", group: "Reports", icon: ScrollText, layer: "mixed", view: page(() => import("@/views/research"), "Research") },

@@ -1,0 +1,153 @@
+/** What the reader can switch, and what the rules of the analysis make of it. */
+import { RefList } from "@/components/shared/ref-link";
+import { Button } from "@/components/ui/knowns/button";
+import type { Condition, Decision } from "@/lib/bundle-types";
+import { cn } from "@/lib/utils";
+import { None } from "./marks";
+import type { Comparison, Evaluation, RuleResult } from "./model";
+import { favouredText, type Names } from "./verdict";
+
+function Switches({
+  title,
+  explain,
+  items,
+  isOn,
+  set,
+  needed,
+}: {
+  title: string;
+  explain: string;
+  items: Condition[];
+  isOn: (id: string) => boolean;
+  set: (id: string, on: boolean) => void;
+  needed: readonly string[];
+}) {
+  return (
+    <fieldset className="not-first:mt-7">
+      <legend className="label mb-1 text-primary">{title}</legend>
+      <p className="mb-2 text-[12px] text-muted-foreground">{explain}</p>
+      {items.length ? (
+        <ul className="divide-y divide-border border-y border-border">
+          {items.map((item) => {
+            const on = isOn(item.id);
+            return (
+              <li key={item.id} className="py-3">
+                <label className="flex cursor-pointer items-start gap-3">
+                  <input type="checkbox" role="switch" className="check mt-1" checked={on} onChange={(event) => set(item.id, event.target.checked)} />
+                  <span className="min-w-0 flex-1">{item.label}</span>
+                  <span aria-hidden className={cn("label mt-0.5 w-7 text-right", on ? "text-primary" : "text-muted-foreground")}>
+                    {on ? "on" : "off"}
+                  </span>
+                </label>
+                <p className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 pl-[26px] text-[12px] text-muted-foreground">
+                  {item.refs.length > 0 && <RefList refs={item.refs} />}
+                  {needed.includes(item.id) && <span>The verdict depends on it</span>}
+                  {on !== item.default && <span className="font-medium text-foreground">Changed by you; the analysis has it {item.default ? "on" : "off"}</span>}
+                </p>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <None>The analysis names none.</None>
+      )}
+    </fieldset>
+  );
+}
+
+const STATE: Record<RuleResult["state"], string> = { applies: "applies", does_not_apply: "does not apply", unusable: "cannot be used" };
+
+function Rule({ result, isOn, names }: { result: RuleResult; isOn: (id: string) => boolean; names: Names }) {
+  const { rule, state, unknownConditions, favours, unknownOptions } = result;
+  const applies = state === "applies";
+  const condition = (id: string, wanted: boolean) => {
+    const unknown = unknownConditions.includes(id);
+    const met = !unknown && isOn(id) === wanted;
+    return (
+      <li key={`${id}-${wanted}`} className="flex items-baseline gap-2.5">
+        <span className={cn("label w-14 flex-none", met ? "text-primary" : "text-muted-foreground")}>{met ? "met" : "not met"}</span>
+        <span>
+          <span className="text-muted-foreground">{wanted ? "on: " : "off: "}</span>
+          {unknown ? <span className="text-critical">{id} (not defined in the analysis)</span> : names.condition(id)}
+        </span>
+      </li>
+    );
+  };
+  return (
+    <li className={cn("border p-3.5 text-[13px]", applies ? "border-primary bg-panel" : "border-border")}>
+      <p className="flex flex-wrap items-baseline justify-between gap-x-3">
+        <span className="font-mono text-[12px] text-primary">{rule.id}</span>
+        <span className={cn("label", applies ? "text-primary" : "text-muted-foreground")}>{STATE[state]}</span>
+      </p>
+      <p className="label mt-2 mb-1 text-muted-foreground">When all of this is so</p>
+      {rule.when.all.length + rule.when.none.length > 0 ? (
+        <ul className="space-y-1">
+          {rule.when.all.map((id) => condition(id, true))}
+          {rule.when.none.map((id) => condition(id, false))}
+        </ul>
+      ) : (
+        <p className="text-critical">The rule names no condition.</p>
+      )}
+      <p className="label mt-3 mb-1 text-muted-foreground">Favours</p>
+      <p>
+        <strong className="font-semibold">{favours.map(names.option).join(" or ") || "nothing"}</strong>
+        {unknownOptions.length > 0 && <span className="text-critical"> {unknownOptions.join(", ")} (not an option of the analysis)</span>}
+      </p>
+      <p className="label mt-3 mb-1 text-muted-foreground">Because</p>
+      <p>{rule.rationale}</p>
+      {rule.refs.length > 0 && (
+        <p className="mt-1.5">
+          <RefList refs={rule.refs} />
+        </p>
+      )}
+    </li>
+  );
+}
+
+export function Assumptions({
+  decision,
+  evaluation,
+  comparison,
+  isOn,
+  set,
+  reset,
+  names,
+}: {
+  decision: Decision;
+  evaluation: Evaluation;
+  comparison: Comparison;
+  isOn: (id: string) => boolean;
+  set: (id: string, on: boolean) => void;
+  reset: () => void;
+  names: Names;
+}) {
+  const { verdict, assumptions, preferences } = decision;
+  const { changed } = comparison;
+  return (
+    <div className="mt-4 grid gap-x-12 gap-y-8 @5xl:grid-cols-2">
+      <div className="self-start @5xl:sticky @5xl:top-0">
+        <Switches title="Assumptions" explain="What is taken to be the case. A switch says what to assume, not what is true." items={assumptions} isOn={isOn} set={set} needed={verdict.conditional_on} />
+        <Switches title="Preferences" explain="What the person is taken to want. Nobody else can settle these." items={preferences} isOn={isOn} set={set} needed={verdict.conditional_on} />
+        {/* Stays focusable when there is nothing to reset, so that the keyboard does not lose its place after use. */}
+        <Button size="sm" variant="secondary" className="mt-5 aria-disabled:cursor-default aria-disabled:opacity-60" aria-disabled={!changed.length} onClick={() => changed.length && reset()}>
+          Reset to the analysis' assumptions
+        </Button>
+      </div>
+      <div>
+        <h3 className="label mb-1 text-primary">What the rules make of it</h3>
+        <p role="status" className="mb-4 text-[15px] leading-relaxed font-medium">
+          {favouredText(evaluation, names)}
+        </p>
+        {evaluation.rules.length ? (
+          <ul aria-label="Rules" className="space-y-3">
+            {evaluation.rules.map((result) => (
+              <Rule key={result.rule.id} result={result} isOn={isOn} names={names} />
+            ))}
+          </ul>
+        ) : (
+          <None>The analysis has no rules, so the switches change nothing.</None>
+        )}
+      </div>
+    </div>
+  );
+}

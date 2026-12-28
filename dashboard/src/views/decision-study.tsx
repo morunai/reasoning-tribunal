@@ -10,13 +10,8 @@ import { RefList } from "@/components/shared/ref-link";
 import { Empty } from "@/components/ui/knowns/empty";
 import type { DecisionStudy, ReasonedText, StudyArm, Verdict } from "@/lib/bundle-types";
 import { duration, integer, NONE, ratio } from "@/lib/format";
+import { METHOD } from "@/lib/labels";
 import { conditionLabels, studyOptions, studyReference } from "@/lib/selectors";
-
-const METHOD: Record<StudyArm["method"], string> = {
-  standalone: "one model, one pass",
-  self_critique: "one model, own critique and revision",
-  chamber: "several models that object to each other",
-};
 
 const none = <span className="text-muted-foreground">none stated</span>;
 

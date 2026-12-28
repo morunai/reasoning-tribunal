@@ -48,7 +48,7 @@ It fails when
 
 - a file in `public/`, or a file of data or a picture in `dist/`, `docs/` or `dashboard/`, does not have its SHA-256 in `public-allowlist.json`. Add an entry only after looking at the file, and write in `reviewed` what was looked at.
 - a JSON file holds a bundle that is not marked `synthetic: true`
-- `dist/` has a source map, a font from elsewhere, or a web address. Five XML namespaces are allowed, word for word; they are names that nothing requests. The build takes `https://` off the documentation links in the error messages of libraries.
+- `dist/` has a source map, a font from elsewhere, or a web address. Twenty names of XML namespaces and schema types are allowed, word for word: they are in the code of React, React Flow and ELK, and nothing requests them. The build takes `https://` off the documentation links in the error messages of libraries.
 - logs or recordings of test runs lie in a public folder, or Git does not ignore the places where they are written
 - a private term occurs in a file that Git would track, or in `dist/`. This runs only when `TRIBUNAL_PRIVATE_TERMS` holds the path of a list: `{"terms": [{"term": "...", "variants": ["..."]}], "extra_terms": ["..."]}`. The output gives file, line and the position of the term in the list, never the term. Without a list the check says so.
 
@@ -59,7 +59,7 @@ It cannot read text in pictures or recognise a name that is not on the list.
 ```
 src/app/          shell, routes, open bundle, selected run, search, theme and motion
 src/inspector/    the panel that shows one object
-src/views/        one file per view
+src/views/        one file per view; the larger views keep their parts in a folder of the same name
 src/components/   shared parts; ui/ holds copied components, see THIRD_PARTY.md
 src/styles/       tokens.css holds every colour, font and duration
 src/lib/          pure functions: loading, resolver, selectors, labels, report
@@ -71,8 +71,8 @@ tests/            unit/ and e2e/; fixtures/bundles.ts has a synthetic bundle wit
 ### Adding a view
 
 1. **Component.** Write `src/views/<name>.tsx` with a named export that takes no properties. Start with `<ViewHeader title="..." />`; its heading is what the tests look for.
-2. **Route and navigation.** `ROUTES` in `src/app/routes.tsx` is the only list. The navigation, the search and the page title read it. The entries `graph`, `timeline`, `hypotheses` and `decision` exist and point at `src/views/placeholders.tsx`: change `view` to `page(() => import("@/views/<name>"), "<Export>")` and delete the placeholder. `layer` is what the status line shows for the view.
-3. **Test.** Add a text that only the finished view shows to `VIEWS` in `tests/e2e/smoke.spec.ts`. `full()` in `tests/fixtures/bundles.ts` has dated entries, hypotheses, a decision, a study and reader reports.
+2. **Route and navigation.** `ROUTES` in `src/app/routes.tsx` is the only list. The navigation, the search and the page title read it. Set `view` to `page(() => import("@/views/<name>"), "<Export>")`. `layer` is what the status line shows for the view.
+3. **Test.** Add a text that only the finished view shows to `VIEWS` in `tests/e2e/smoke.spec.ts`. `full()` in `tests/fixtures/bundles.ts` has dated entries, hypotheses, a decision, a study and reader reports; `bare()` has the runs alone. The texts in `VIEWS` must hold for the demonstration as it is.
 4. **Licences.** List new packages in `THIRD_PARTY.md`.
 
 What a view can use:
@@ -90,7 +90,7 @@ What a view can use:
 | The three layers | `<OriginBlock origin={item.origin}>` around every object or group of objects |
 | Words for codes | `src/lib/labels.ts` |
 | A link of a hypothesis with its review | `ReviewedLinkItem` in `src/inspector/details.tsx` |
-| Quotes, findings, tables, bars, prose, menus | `QuoteList`, `CaseNote`, `DataTable`, `BarPanel`, `Markdown`, `Select` in `src/components/shared/` |
+| Quotes, findings, tables, bars, prose, long notes, menus | `QuoteList`, `CaseNote`, `DataTable`, `BarPanel`, `Markdown`, `LongText`, `Select` in `src/components/shared/` |
 | Shapes and stamps | `ClassGlyph`, `FlagGlyph`, `KindGlyph` for a canvas; `ClassTag`, `FlagTag`, `OriginTag` with the word |
 | Whether things may move | `isStill()` or `useStill()` from `src/app/settings.ts`; style sheets are covered by `html[data-motion="reduced"]` |
 

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { headings } from "@/lib/headings";
 import { lowerHeadings, researchReport, researchSections } from "@/lib/report";
 import { createResolver, tribunalArms } from "@/lib/resolver";
-import { demo, full } from "../fixtures/bundles";
+import { bare, demo, full } from "../fixtures/bundles";
 
 describe("research report", () => {
   it("holds every finding, challenge, objection and limitation", () => {
@@ -32,7 +32,7 @@ describe("research report", () => {
   it("marks the layer of each part", () => {
     const origins = Object.fromEntries(researchSections(full()).map((s) => [headings(s.markdown)[0]?.text ?? "title", s.origin]));
     expect(origins).toMatchObject({ title: null, "Hypotheses written after the run": "post_hoc_analysis", Decision: "decision_recommendation", "Decision Study": "decision_recommendation", Reproducibility: null });
-    expect(researchSections(demo()).some((s) => s.origin !== null && s.origin !== "experiment")).toBe(false);
+    expect(researchSections(bare()).some((s) => s.origin !== null && s.origin !== "experiment")).toBe(false);
   });
 
   it("warns in a private report and shows bundle text as text", () => {

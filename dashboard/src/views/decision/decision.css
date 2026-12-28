@@ -1,0 +1,21 @@
+/* The canvas of the decision map. Colours are tokens; the library's own are switched off. */
+.decision-map .react-flow {
+  --xy-background-color: transparent;
+  color-scheme: inherit;
+}
+.decision-map .react-flow__pane {
+  cursor: grab;
+}
+.decision-map .react-flow__pane.dragging {
+  cursor: grabbing;
+}
+/* From an option to each of its parts, once, when it is opened. */
+.decision-line {
+  stroke-dasharray: 1;
+  animation: decision-line var(--dur-reveal) var(--ease-reveal) backwards;
+}
+@keyframes decision-line {
+  from {
+    stroke-dashoffset: 1;
+  }
+}

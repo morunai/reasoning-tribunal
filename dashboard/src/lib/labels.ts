@@ -14,6 +14,7 @@ import type {
   ReviewStatus,
   Severity,
   Status,
+  StudyArm,
   SynthesisStatus,
 } from "./bundle-types";
 import type { ObjectKind } from "./resolver";
@@ -215,3 +216,13 @@ export const KIND: Record<ObjectKind, string> = {
 };
 
 export const SOURCE_KIND = { document: "Supplied document", context: "Context", question: "Question" } as const;
+
+/** The ways of deciding that a decision study compares. */
+export const METHOD: Record<StudyArm["method"], string> = {
+  standalone: "one model, one pass",
+  self_critique: "one model, own critique and revision",
+  chamber: "several models that object to each other",
+};
+
+/** Stands wherever two statements are shown as conflicting. */
+export const CONFLICT_NOTE = "Two conflicting statements do not by themselves show dishonesty or lack of progress.";

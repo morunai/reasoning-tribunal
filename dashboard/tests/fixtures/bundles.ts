@@ -6,6 +6,16 @@ const DEMO = new URL("../../public/demo/demo-bundle.json", import.meta.url);
 
 export const demo = (): Bundle => JSON.parse(readFileSync(DEMO, "utf8")) as Bundle;
 
+/** The demonstration with the runs alone: no analysis, no decision study, no reader report. */
+export function bare(): Bundle {
+  const bundle = demo();
+  bundle.bundle.title = "Crossroads, runs only (synthetic)";
+  bundle.analysis = null;
+  bundle.decision_study = null;
+  bundle.reader_reports = [];
+  return bundle;
+}
+
 const review = (status: Review["status"] = "unreviewed", note: string | null = null): Review => ({
   status,
   reviewer_model: status === "unreviewed" ? null : "invented-reviewer",
@@ -87,7 +97,7 @@ const letters: [id: string, sent: string, thread: string, flags: string[], text:
   ["E0003", "2020-05-20T21:12", "garden", ["edited"], "The gate is fixed. Nobody has mentioned the letter."],
 ];
 
-/** The demonstration plus everything it lacks: dated entries, hypotheses, a decision, a study and reader reports. */
+/** The runs of the demonstration with every optional part, all small and invented: dated entries, hypotheses, a decision, a study and reader reports. */
 export function full(): Bundle {
   const bundle = demo();
   bundle.bundle.title = "Crossroads with invented analysis (synthetic)";
