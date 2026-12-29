@@ -30382,21 +30382,19 @@
     "inputs": [
      "bundle"
     ],
-    "note": "Written after the run from the demo bundle alone: the primary run's record, the reviewed hypotheses, the decision verdict and the decision study. Synthetic case; every person and place is invented. Not read by a person."
+    "note": "Written after the run from the demo bundle alone: the primary run's record, the reviewed hypotheses, the decision verdict and the decision study. Synthetic case; every person and place is invented. Not read by a person. The question, the conclusion, its support and why it matters were shortened by claude-opus-5-6 on 2026-12-29, after the review of the other parts."
    },
    "lang": "en",
    "title": "The job, the bench and the man at the gate",
-   "question": "Should Ottoline turn down the head conservator job in Port Vellum and stay in Harrowmere, given that she is sure her partner Bramwell will leave her if she goes?",
+   "question": "Should Ottoline turn down a job four hours away because she is sure her partner Bramwell will leave her if she goes?",
    "conclusion": {
     "origin": "post_hoc_analysis",
-    "headline": "She does not know he will leave; he has never said so.",
-    "body": "Ottoline frames her choice as the job against Bramwell, but her own account says he has said neither that he would leave nor that he would come. Her certainty is a prediction, built from his silence, a comparison with his brother, and one reply in the car that she herself turned into a no. So the prediction is not, on this record, a reason to say no. It is not a reason to say yes either. Whether staying would be fear or a real preference cannot be told from what she wrote, and the two can both be true at once.",
+    "headline": "She does not know he will leave; by her own account, he has not said so.",
+    "body": "Her certainty is a prediction, built from his silence, a comparison with his brother and one reply that she took as a no. On this record it is no reason to turn the job down, and no reason to accept it either.",
     "refs": [
      "answer",
      "F1",
-     "F2",
-     "F12",
-     "F13"
+     "F2"
     ],
     "review": {
      "status": "unreviewed",
@@ -30406,14 +30404,13 @@
    },
    "support": {
     "origin": "post_hoc_analysis",
-    "statement": "The central point rests on her own sentences, quoted word for word: in her question she writes that she already knows he will leave, and in her own account that he has not actually said so. The trial period, the notice and the reply date are in the offer letter. Everything Bramwell did or said is her telling of it, unchecked; his own voice is not in the record. What his behaviour means, and whether fear is holding her, is interpretation by the two AI models that read her account (the readers). Some of that is disputed, and some was rewritten late and not looked at again.",
+    "statement": "Firm on her account, silent on his intent. Her words and the letter are quoted. Everything about Bramwell is her telling, and some readings of it are disputed.",
     "refs": [
      "F1",
      "F2",
      "F8",
      "F5",
-     "F13",
-     "audit1.O2"
+     "F13"
     ],
     "review": {
      "status": "unreviewed",
@@ -30503,13 +30500,11 @@
    ],
    "why_it_matters": {
     "origin": "post_hoc_analysis",
-    "text": "If she declines for this reason, she gives up a kind of post she has wanted since her apprenticeship to avoid a loss that nobody has announced. If the prediction is wrong, she pays a real price for an imagined one. If it is right, she still has not found that out, and she would be deciding against a deadline that may be softer than she treats it and a job risk whose size is still unknown.",
+    "text": "She could give up a kind of post she has wanted since her apprenticeship to avoid a loss nobody has announced.",
     "refs": [
-     "F2",
      "F19",
-     "F7",
-     "F9",
-     "F10"
+     "F2",
+     "F1"
     ],
     "review": {
      "status": "unreviewed",
@@ -30715,6 +30710,23 @@
    "changed": [
     {
      "origin": "post_hoc_analysis",
+     "title": "The trade-off no longer waits for him to speak",
+     "change_ref": "claude.S14",
+     "plain_before": "Whether the job is worth losing him only becomes a live question if he actually says he will not stay with her through a move.",
+     "plain_after": "The risk to the relationship matters now, without any declaration. What counts is which arrangements each would accept and how much uncertainty she can bear.",
+     "why": "He might stay undecided through the deadline, or both might want to stay together and still find the arrangements unacceptable. The risk can be weighed without treating a breakup as certain.",
+     "refs": [
+      "codex.r1.X3",
+      "F16"
+     ],
+     "review": {
+      "status": "unreviewed",
+      "reviewer_model": null,
+      "note": null
+     }
+    },
+    {
+     "origin": "post_hoc_analysis",
      "title": "\"A deferral, not a no\" became \"we cannot tell\"",
      "change_ref": "claude.S3",
      "plain_before": "His reply in the car was conditional, not negative: he wanted to see the terms first, so he had put off answering.",
@@ -30758,23 +30770,6 @@
       "claude.r1.X2",
       "codex.r1.X4",
       "F13"
-     ],
-     "review": {
-      "status": "unreviewed",
-      "reviewer_model": null,
-      "note": null
-     }
-    },
-    {
-     "origin": "post_hoc_analysis",
-     "title": "The trade-off no longer waits for him to speak",
-     "change_ref": "claude.S14",
-     "plain_before": "Whether the job is worth losing him only becomes a live question if he actually says he will not stay with her through a move.",
-     "plain_after": "The risk to the relationship matters now, without any declaration. What counts is which arrangements each would accept and how much uncertainty she can bear.",
-     "why": "He might stay undecided through the deadline, or both might want to stay together and still find the arrangements unacceptable. The risk can be weighed without treating a breakup as certain.",
-     "refs": [
-      "codex.r1.X3",
-      "F16"
      ],
      "review": {
       "status": "unreviewed",
@@ -30969,10 +30964,10 @@
     "limits": [
      "Everything about Bramwell is Ottoline's own telling. Nothing was verified, and he was never heard.",
      "The readers, the summariser, the auditor and the assessors are all models. The program checked that quotations occur in her text and that references exist, not that any statement is true.",
+     "That inquiring first is better is a judgement, not something the record proves. All three ways of deciding chose the same kind of option. The one shown won by half a point, from one run each. By the study's own rule, the most elaborate method did not clearly beat the simpler ones.",
      "The auditor was not an outsider. It was the same model as one of the two readers, and the summariser was the same model as the other.",
      "The two assessors are the models that produced the verdicts they scored. They saw the verdicts under blind labels, and the study records that the blinding was imperfect.",
      "Several of the most important revisions were made late and not examined again.",
-     "That inquiring first is better is a judgement, not something the record proves. All three ways of deciding chose the same kind of option. The one shown won by half a point, from one run each. By the study's own rule, the most elaborate method did not clearly beat the simpler ones.",
      "The case is invented, and no person has read this analysis."
     ],
     "refs": [
