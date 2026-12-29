@@ -12,11 +12,13 @@ import { Select } from "@/components/shared/select";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Tabs, TabsList, TabsContent, TabsTrigger } from "@/components/ui/tabs";
 import type { TribunalRun } from "@/lib/bundle-types";
-import { duration, integer, plural } from "@/lib/format";
+import { callsAndTime } from "@/lib/effort";
+import { integer, plural } from "@/lib/format";
 import { OUTCOME, OUTCOMES } from "@/lib/labels";
 import { armAnswer, outcomeCounts, revisedStanding } from "@/lib/selectors";
 import { DidNotHelp, Recorded } from "./benchmark/changed";
 import { Effort, EffortTables } from "./benchmark/effort";
+import { triedText } from "./benchmark/model";
 import { wayNames } from "@/lib/ways";
 
 const TABS = ["changed", "record", "answers"] as const;
@@ -30,7 +32,7 @@ export function Benchmark() {
     <>
       <ViewHeader
         title="Benchmark"
-        lead={`The same material, put to the models in ${plural(arms.length, "way")}. One case, run once.`}
+        lead={triedText(arms)}
       >
         <DisclosureLine className="mt-2" line="How to read this">
           It shows what each way did with this material, not that one way is better in general. Bars on one chart share one scale and keep the order of the bundle, so the order is no ranking. A letter such as D is the name of a way in the record.
@@ -120,7 +122,7 @@ function Answers() {
               choices={arms.map((a) => ({ value: a.id, code: a.id, label: names.get(a.id)! }))}
             />
             <p className="type-note mb-5 border-b border-border pb-4 text-muted-foreground tabular-nums">
-              {plural(arm.calls, "call")}, {duration(arm.wall_seconds)}, {integer(arm.input_tokens.sum)} tokens in, {integer(arm.output_tokens.sum)} out
+              {callsAndTime(arm)}, {integer(arm.input_tokens.sum)} tokens in, {integer(arm.output_tokens.sum)} out
             </p>
             <LayerMark origin="experiment" className="mb-3" />
             {text ? (
@@ -132,6 +134,7 @@ function Answers() {
               </div>
             )}
             <p className="type-note mt-6 border-t border-border pt-4 text-muted-foreground">
+              {arm.status === "partial" && "The last complete version before the run stopped. "}
               {arm.tribunal
                 ? "The answer of the synthesis only. Its findings, dissent and audit are in the research report."
                 : arm.output_source === "eval"

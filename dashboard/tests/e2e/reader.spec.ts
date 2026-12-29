@@ -1,7 +1,7 @@
 /** What the Reader promises a first-time visitor, on the published demonstration and on bundles that hold less. */
 import type { Locator, Page } from "@playwright/test";
-import { bare, digested, full, published } from "../fixtures/bundles";
-import { expect, fits, openFile, panel, sheet, shows, test } from "./helpers";
+import { bare, digested, full, published, stopped } from "../fixtures/bundles";
+import { expect, fits, openFile, panel, settles, sheet, shows, test } from "./helpers";
 
 const demo = published();
 const digest = demo.digests![0]!;
@@ -21,12 +21,12 @@ for (const colorScheme of ["light", "dark"] as const) {
     await page.goto("/");
     await atOnce(page.getByRole("heading", { level: 1, name: digest.conclusion.headline }));
     await atOnce(page.getByText(digest.question));
-    await atOnce(cell(page, "How strong is the support?"));
+    await atOnce(cell(page, "What it rests on"));
     await atOnce(cell(page, "What is still uncertain?"));
     await atOnce(cell(page, "Why does it matter?"));
     // Whole: what qualifies a statement often stands last. Nothing of it waits behind a button.
     await atOnce(page.getByText(digest.conclusion.body));
-    for (const part of digest.support.statement.split(/(?<=\.) /)) await atOnce(cell(page, "How strong is the support?").getByText(part));
+    for (const part of digest.support.statement.split(/(?<=\.) /)) await atOnce(cell(page, "What it rests on").getByText(part));
     await atOnce(page.getByText(digest.why_it_matters.text));
     await expect(page.locator("#summary").getByRole("button", { name: "More", exact: true })).toHaveCount(0);
     // The next row begins on the same screen, and both columns of the first start on one line.
@@ -46,17 +46,17 @@ for (const colorScheme of ["light", "dark"] as const) {
     await atOnce(headline);
     expect(await headline.evaluate((e) => parseFloat(getComputedStyle(e).fontSize))).toBeGreaterThanOrEqual(34);
     await atOnce(page.getByText(digest.conclusion.body));
-    for (const part of digest.support.statement.split(/(?<=\.) /)) await atOnce(cell(page, "How strong is the support?").getByText(part));
+    for (const part of digest.support.statement.split(/(?<=\.) /)) await atOnce(cell(page, "What it rests on").getByText(part));
     const choice = page.getByRole("group", { name: "About the conclusion" });
     await expect(cell(page, "Why does it matter?")).toBeHidden();
     await choice.getByRole("button", { name: "Uncertain" }).click();
     await expect(cell(page, "What is still uncertain?").getByRole("listitem")).toHaveCount(4);
     await choice.getByRole("button", { name: "Why it matters" }).click();
     await atOnce(page.getByText(digest.why_it_matters.text));
-    await expect(cell(page, "How strong is the support?")).toBeHidden();
+    await expect(cell(page, "What it rests on")).toBeHidden();
     // Paper has no switch, so it has all three.
     await page.emulateMedia({ media: "print" });
-    for (const title of ["How strong is the support?", "What is still uncertain?", "Why does it matter?"]) await expect(cell(page, title)).toBeVisible();
+    for (const title of ["What it rests on", "What is still uncertain?", "Why does it matter?"]) await expect(cell(page, title)).toBeVisible();
     await page.emulateMedia({ media: "screen" });
     // Nothing floats over the first screen.
     await expect(page.getByRole("button", { name: /^Contents\./ })).toBeHidden();
@@ -67,7 +67,7 @@ for (const colorScheme of ["light", "dark"] as const) {
 test("tablet: the three answers stand right under the conclusion, before the buttons and the figure", async ({ page }) => {
   await page.setViewportSize({ width: 768, height: 1024 });
   await page.goto("/");
-  for (const title of ["How strong is the support?", "What is still uncertain?", "Why does it matter?"]) await atOnce(cell(page, title));
+  for (const title of ["What it rests on", "What is still uncertain?", "Why does it matter?"]) await atOnce(cell(page, title));
   const tops = await page.evaluate(() => [".hero-text", ".hero-cells", ".hero-actions", ".hero-figure"].map((s) => document.querySelector(s)!.getBoundingClientRect().top));
   expect(tops).toEqual([...tops].sort((a, b) => a - b));
 });
@@ -79,11 +79,23 @@ test("a long statement shows its first sentence, and the rest on request", async
   bundle.digests[0].support.statement = `It rests on one account. ${rest}`;
   bundle.digests[0].conclusion.body = `He has not said it. ${rest}`;
   await openFile(page, bundle);
-  const support = cell(page, "How strong is the support?");
+  const support = cell(page, "What it rests on");
   await atOnce(support.getByText("It rests on one account."));
   const text = support.getByText(rest.slice(0, 40));
   const height = () => text.evaluate((e) => e.closest("p")!.clientHeight);
   const before = await height();
+  // What is seen ends where a sentence ends, at every width.
+  const seen = () => support.locator(".clamp").evaluate((e) => {
+    const copy = e.cloneNode(true) as HTMLElement;
+    for (const hidden of copy.querySelectorAll(".clamp-rest")) hidden.remove();
+    return copy.textContent.trim();
+  });
+  for (const width of [1100, 1280, 1920, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(support.getByRole("button", { name: "More", exact: true })).toBeVisible();
+    expect(await seen()).toMatch(/else\.$/);
+    expect(await support.locator(".clamp").evaluate((e) => e.scrollHeight - e.clientHeight)).toBeLessThanOrEqual(1);
+  }
   await expect(page.getByRole("heading", { name: "What changed after review" })).toBeInViewport();
   const more = support.getByRole("button", { name: "More", exact: true });
   await more.focus();
@@ -394,8 +406,8 @@ test("a richer account: who could answer, the recorded wording, the advice", asy
 });
 
 for (const [name, bundle, parts] of [
-  ["the runs alone", bare, ["summary", "findings", "revealed", "disagreements", "changes", "interpretations", "uncertainty", "method", "deeper"]],
-  ["an analysis but no account", full, ["summary", "findings", "revealed", "disagreements", "changes", "interpretations", "uncertainty", "recommendation", "method", "deeper"]],
+  ["the runs alone", bare, ["summary", "changes", "findings", "revealed", "disagreements", "interpretations", "uncertainty", "method", "deeper"]],
+  ["an analysis but no account", full, ["summary", "changes", "findings", "revealed", "disagreements", "interpretations", "uncertainty", "recommendation", "method", "deeper"]],
 ] as const) {
   for (const width of [390, 768, 1440, 1920]) {
     test(`complete at ${width} with ${name}`, async ({ page }) => {
@@ -533,4 +545,68 @@ test("with a finger: a number is a target of 32 pixels or more, and keys are not
   await expect(page.getByRole("switch", { name: "Reduce motion" })).toBeVisible();
   await expect(page.getByRole("switch", { name: "Single-key shortcuts" })).toBeHidden();
   await page.close();
+});
+
+test("the advice comes first, then two reasons, and the others open in place", async ({ page }) => {
+  await page.setViewportSize(wide);
+  await page.goto("/");
+  const advice = page.locator("#recommendation");
+  const { why, next_steps } = digest.recommendation!;
+  const top = (where: Locator) => where.evaluate((e) => e.getBoundingClientRect().top);
+  const reasons = advice.getByRole("region", { name: "Why", exact: true });
+  for (const name of ["What to do, in order", "It holds only if"]) expect(await top(advice.getByRole("region", { name }))).toBeLessThan(await top(reasons));
+  await expect(advice.getByText(next_steps[0]!)).toBeVisible();
+  await expect(reasons.getByText(why[1]!)).toBeVisible();
+  await expect(reasons.getByText(why[2]!)).toBeHidden();
+  await reasons.getByText(`${why.length - 2} more reasons`).click();
+  for (const reason of why) await expect(reasons.getByText(reason)).toBeVisible();
+});
+
+test("what review changed is the second part, one button away on every screen", async ({ page }) => {
+  for (const size of [phone, { width: 768, height: 1024 }, wide]) {
+    await page.setViewportSize(size);
+    await page.goto("about:blank");
+    await page.goto("/");
+    await expect(page.locator("#deeper")).toBeAttached();
+    const names = await page.locator("main section[id]").evaluateAll((all) => all.map((s) => s.id));
+    expect(names.slice(0, 3)).toEqual(["summary", "changes", "findings"]);
+    // Its card opens the row under the first screen.
+    await expect(page.locator(".swipe > .panel").first()).toContainText("What changed after review");
+    await page.locator("#summary").getByRole("button", { name: "What review changed" }).click();
+    await expect(page.locator("#changes")).toBeFocused();
+    await expect(page.locator("#changes-title")).toBeInViewport();
+  }
+});
+
+test("a run that stopped is never told as a finished one", async ({ page }) => {
+  await page.setViewportSize(wide);
+  await openFile(page, stopped());
+  const card = cell(page, "What it took");
+  await expect(card.locator("[data-stopped]")).toHaveCount(2);
+  await expect(card).toContainText("transport: The invented provider reports a usage limit.");
+  await expect(card).toContainText("Used until then: 15 min 00 s, 8,100 tokens written (reported for 6 of 12 attempts).");
+  const method = page.locator("#method");
+  await expect(method).toContainText("stopped after 15 min 00 s");
+  await expect(method.getByRole("list", { name: "Runs that stopped" }).getByRole("listitem")).toHaveCount(2);
+  await expect(method.locator(".bar-fill[data-stopped]")).toHaveCount(2);
+  expect(await method.locator(".bar-fill[data-stopped]").first().evaluate((e) => getComputedStyle(e).borderTopStyle)).toBe("dashed");
+  await page.setViewportSize(phone);
+  await settles(page, "a page with runs that stopped");
+});
+
+test("no text of the page is cut by its lines", async ({ page }) => {
+  await page.setViewportSize(wide);
+  // The published example, then a bundle without an account. Each has to be drawn before it is looked at.
+  for (const own of ["In plain words, written after the run", "The run's own answer"]) {
+    if (own.startsWith("In plain")) await page.goto("/");
+    else await openFile(page, bare());
+    await expect(page.locator("#summary").getByText(own, { exact: true })).toBeVisible();
+    await expect(page.locator("#deeper")).toBeAttached();
+    expect(await page.locator("main").evaluate((main) => [...main.querySelectorAll("*")].filter((e) => {
+      // Its label is the name of a part.
+      if (e.closest('button[aria-label^="Contents."]')) return false;
+      const { webkitLineClamp, textOverflow } = getComputedStyle(e);
+      return webkitLineClamp !== "none" || textOverflow === "ellipsis";
+    }).map((e) => e.className))).toEqual([]);
+  }
 });

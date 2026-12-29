@@ -14,6 +14,8 @@ export interface Bar {
   text: string;
   /** The strongest fill. At most one bar of a set: the one the text beside it speaks of. */
   marked?: boolean;
+  /** The run did not finish: a broken outline instead of a fill. `text` has to say so too. */
+  stopped?: boolean;
 }
 
 /** `max`: give the same one to sets that are compared with each other. Rows keep the order they come in. */
@@ -27,14 +29,14 @@ export function BarSet({ label, bars, max, nameWidth = "9.5rem", className }: { 
         <li
           key={bar.id ?? i}
           data-marked={bar.marked || undefined}
-          className="type-note grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 text-muted-foreground data-marked:font-medium data-marked:text-strong sm:grid-cols-[var(--name)_minmax(0,1fr)]"
+          className="type-note grid grid-cols-[minmax(0,1fr)_fit-content(62%)] items-center gap-x-4 gap-y-1.5 text-muted-foreground data-marked:font-medium data-marked:text-strong sm:grid-cols-[var(--name)_minmax(0,1fr)]"
         >
           <span className="min-w-0">{bar.name}</span>
           {/* The number follows its bar; on phones it stands above it, beside the name. */}
           <span className="contents sm:flex sm:items-center sm:gap-3">
             {bar.value !== null && bar.value > 0 && (
               <span aria-hidden className="h-2 max-sm:order-last max-sm:col-span-2 sm:w-(--bar) sm:flex-none" style={{ "--bar": `calc((100% - var(--room)) * ${bar.value / most})` } as CSSProperties}>
-                <span className="bar-fill max-sm:w-(--part)" style={{ "--part": `${(bar.value / most) * 100}%` } as CSSProperties} />
+                <span className="bar-fill max-sm:w-(--part)" data-stopped={bar.stopped || undefined} style={{ "--part": `${(bar.value / most) * 100}%` } as CSSProperties} />
               </span>
             )}
             <span className={cn("tabular-nums max-sm:text-right", bar.value === null ? "text-faint" : "text-foreground")}>{bar.text}</span>

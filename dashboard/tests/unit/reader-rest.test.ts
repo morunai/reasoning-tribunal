@@ -6,7 +6,7 @@ import { digestCheck } from "@/lib/narrative";
 import { createResolver } from "@/lib/resolver";
 import { alsoOpen, checkText, doorOf, effortBars, effortOf, methodsLine, methodText, openItems, pieces, recordedParts, secondOpinion, whoTookPart } from "@/reader/rest/model";
 import { wayNames } from "@/lib/ways";
-import { bare, demo, digested, full, published } from "../fixtures/bundles";
+import { bare, demo, digested, full, published, stopped } from "../fixtures/bundles";
 
 const primary = (bundle: Bundle) => bundle.arms.find((arm) => arm.id === bundle.bundle.primary_arm)!;
 
@@ -116,9 +116,17 @@ describe("how it was done", () => {
     bundle.arms[2]!.status = "not_run";
     const bars = effortBars(effortOf(bundle), wayNames(bundle.arms), "written", "D");
     expect(bars[0]).toMatchObject({ value: null, text: "not reported" });
-    expect(bars[1]!.text).toBe("900, from 1 of 2");
+    expect(bars[1]!.text).toBe("900 for 1 of 2 attempts");
     expect(bars[2]).toMatchObject({ value: null, text: "not run" });
     expect(bars.filter((bar) => bar.marked).map((bar) => bar.id)).toEqual(["D"]);
+  });
+
+  it("never shows what a stopped run used as what a finished one took", () => {
+    const bundle = stopped();
+    const bars = (measure: "time" | "written") => effortBars(effortOf(bundle), wayNames(bundle.arms), measure, "D");
+    expect(bars("time").filter((b) => b.stopped).map((b) => [b.id, b.text])).toEqual([["E-claude", "stopped after 5 min 07 s"], ["E-codex", "stopped after 15 min 00 s"]]);
+    expect(bars("written").find((b) => b.id === "E-codex")!.text).toBe("stopped at 8,100 for 6 of 12 attempts");
+    expect(methodText(bundle, { ...primary(bundle), status: "partial" })).toContain("It stopped before the end, after 10 calls");
   });
 
   it("describes a run from its record, and a bundle without one", () => {
@@ -157,7 +165,7 @@ describe("who did what, and what was checked", () => {
 
   it("counts the parts of the account that a second model checked, and names those it did not", () => {
     expect(checkText(published().digests![0]!)).toBe(
-      "A second model checked 14 of the 34 parts of this account. Not checked: the conclusion, the claim it turns on, the statement on its support, why it matters, 2 of the 7 key findings, everything under What it revealed, 1 of the 4 disagreements, 5 of the 6 retold changes, the recommendation and how it was done.",
+      "A second model checked 14 of the 34 parts of this account. Not checked: the conclusion, the claim it turns on, the statement on its support, why it matters, 5 of the 6 retold changes, 2 of the 7 key findings, everything under What it revealed, 1 of the 4 disagreements, the recommendation and how it was done.",
     );
     // The list leaves nothing out: what it names adds up to what nobody checked.
     const { checked, total } = digestCheck(published().digests![0]!);

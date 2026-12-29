@@ -42,6 +42,7 @@ describe("addresses", () => {
 describe("the Reader", () => {
   it("has a section for every part of the outline, in its order, and the way on at the end", () => {
     expect(SECTIONS.map((s) => s.id)).toEqual([...READER_PARTS, "deeper"]);
+    expect(SECTIONS.slice(0, 3).map((s) => s.id)).toEqual(["summary", "changes", "findings"]);
   });
 
   it("leaves out what the bundle has nothing for", () => {

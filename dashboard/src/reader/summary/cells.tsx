@@ -4,7 +4,7 @@ import { useState } from "react";
 import { href } from "@/app/router";
 import { UnitStrip, type UnitGroup } from "@/components/shared/charts";
 import { Cite } from "@/components/shared/citation";
-import { Statement } from "@/components/shared/clamp";
+import { Clamp, Statement } from "@/components/shared/clamp";
 import { DiffLines, DiffText } from "@/components/shared/diff";
 import { splitLead } from "@/components/shared/long-text";
 import { Participant } from "@/components/shared/participant";
@@ -24,10 +24,10 @@ interface Place {
   spanMd: number;
 }
 
-/** How well the conclusion is supported: one sentence, what qualifies it, and what the findings rest on. */
+/** What the conclusion rests on: one sentence and what qualifies it. Under a line of its own, the kinds of findings: a count, no strength. */
 export function SupportCell({ digest, run, className, ...place }: Place & { digest: Digest | null; run: TribunalRun | null; className?: string }) {
   return (
-    <Panel {...place} title={<h2>How strong is the support?</h2>} origin={digest ? "post_hoc_analysis" : undefined} className={cn("flex flex-col", className)}>
+    <Panel {...place} title={<h2>What it rests on</h2>} origin={digest ? "post_hoc_analysis" : undefined} className={cn("flex flex-col", className)}>
       {digest ? (
         <>
           <Statement text={digest.support.statement} lang={digest.lang} after={<Cite refs={digest.support.refs} />} />
@@ -37,8 +37,8 @@ export function SupportCell({ digest, run, className, ...place }: Place & { dige
         run && <p className="type-section">{supportSentence(run.findings)}</p>
       )}
       {run && run.findings.length > 0 && (
-        <div className="pt-5">
-          <p className="type-note mb-2 text-muted-foreground">{run.findings.length === 1 ? "The one finding, by what it rests on" : `The ${run.findings.length} findings, by what they rest on`}</p>
+        <div data-kinds className="-mx-(--space-panel) mt-auto border-t border-border px-(--space-panel) pt-3.5 not-first:mt-4">
+          <h3 className="type-note mb-2 text-muted-foreground">{run.findings.length === 1 ? "The one finding, by what it rests on" : `The ${run.findings.length} findings, by what they rest on`}</h3>
           <UnitStrip groups={supportGroups(run.findings)} height={20} className="[&>ul]:mt-2.5 [&>ul]:gap-x-3.5" />
         </div>
       )}
@@ -80,11 +80,9 @@ export function UncertainCell({ digest, run, ...place }: Place & { digest: Diges
                   <Cite refs={item.refs} />
                 </p>
               ) : (
-                // Two lines of a recorded question. Its number opens all of it.
-                <div className="flex items-end gap-0.5">
-                  <p className="line-clamp-2 print:line-clamp-none">{item.text}</p>
-                  <Cite refs={item.refs} />
-                </div>
+                <Clamp lines={2} after={<Cite refs={item.refs} />}>
+                  {item.text}
+                </Clamp>
               )}
               <Disputed review={item.review} />
             </div>
@@ -109,9 +107,10 @@ export function StakesCell({ digest, run, ...place }: Place & { digest: Digest |
     <Panel {...place} title={<h2>What would change the answer?</h2>}>
       <ul className="-mt-1 divide-y divide-border">
         {run!.change_conditions.slice(0, 2).map((text, i) => (
-          <li key={i} className="type-small flex items-end gap-0.5 py-1.5">
-            <p className="line-clamp-3 print:line-clamp-none">{splitLead(text)[0]}</p>
-            <Cite refs={[`CC${i + 1}`]} />
+          <li key={i} className="type-small py-1.5">
+            <Clamp lines={3} after={<Cite refs={[`CC${i + 1}`]} />}>
+              {text}
+            </Clamp>
           </li>
         ))}
       </ul>
@@ -179,8 +178,12 @@ function Who({ change, first }: { change: ReviewChange; first: string | undefine
   );
 }
 
+const lengthOf = (segments: readonly { text: string }[]) => segments.reduce((sum, { text }) => sum + text.length, 0);
+
 export function ChangeCell({ preview, digest, run, ...place }: Place & { preview: ChangePreview; digest: Digest | null; run: TribunalRun }) {
   const { told, change, count } = preview;
+  const part = change ? excerpt(change.diff.segments) : [];
+  const [first, rest] = splitLead(change?.after.text ?? "");
   return (
     <Panel {...place} title={<h2>What changed after review</h2>} href={href("reader", { part: "changes" })} origin={told ? "post_hoc_analysis" : undefined} className="flex flex-col">
       <p lang={told ? digest!.lang : undefined} className="type-section mb-3.5">
@@ -194,7 +197,9 @@ export function ChangeCell({ preview, digest, run, ...place }: Place & { preview
       ) : (
         change && (
           <p className="type-small rounded-[10px] border border-border px-4 py-3 leading-[1.7]">
-            {change.diff.inline ? <DiffText segments={excerpt(change.diff.segments)} /> : splitLead(change.after.text)[0]}
+            {change.diff.inline ? <DiffText segments={part} /> : first}
+            {/* The panel is one link to the whole change. */}
+            {(change.diff.inline ? lengthOf(part) < lengthOf(change.diff.segments) : rest) && <span className="type-note ml-1.5 font-medium text-muted-foreground underline decoration-border-strong underline-offset-4">More</span>}
           </p>
         )
       )}
@@ -248,17 +253,20 @@ export function CostCell({ bundle, arm, linked, ...place }: Place & { bundle: Bu
   const own = rows.find((r) => r.arm === arm);
   const read = bundle.arms.find((a) => a.id === arm)?.input_tokens.sum ?? null;
   const most = (values: (number | null)[]) => Math.max(0, ...values.map((v) => v ?? 0));
-  const [longest, largest] = [most(rows.map((r) => r.seconds)), most(rows.map((r) => r.tokens))];
+  // Only finished runs are compared by length. What a stopped one used is said in words.
+  const finished = rows.filter((r) => r.stopped === null);
+  const [longest, largest] = [most(finished.map((r) => r.seconds)), most(finished.map((r) => r.tokens))];
   /** Short enough to compare, never so short that it no longer looks like a bar. */
   const width = (value: number | null, of: number) => (value && of ? { width: `${(value / of) * 100}%`, minWidth: 8 } : { width: 0 });
   return (
     <Panel {...place} title={<h2>What it took</h2>} href={linked ? href("reader", { part: "method" }) : undefined}>
       {own && own.seconds !== null && (
         <p className="type-section mb-3">
+          {own.stopped !== null && "Stopped after "}
           {duration(own.seconds)}
           {own.tokens !== null && (
             <span className="type-small block font-normal tracking-normal text-muted-foreground">
-              {integer(own.tokens)} tokens written{read !== null && `, ${integer(read)} read`}
+              {integer(own.tokens)} tokens written{own.covers && ` ${own.covers}`}{read !== null && `, ${integer(read)} read`}
             </span>
           )}
         </p>
@@ -276,7 +284,17 @@ export function CostCell({ bundle, arm, linked, ...place }: Place & { bundle: Bu
           </span>
         </div>
         <ul aria-label="Time and tokens written, for each way of asking" className="contents">
-          {rows.map((row) => (
+          {rows.map((row) => row.stopped !== null ? (
+            <li key={row.arm} data-stopped className={cn("col-span-4 py-1", row.arm === arm ? "text-strong" : "text-muted-foreground")}>
+              <span className="flex flex-wrap items-center gap-x-2.5">
+                {row.name}
+                <span className="border border-dashed border-control px-1.5 text-[11px] font-medium text-foreground">Stopped</span>
+              </span>
+              <span className="block text-muted-foreground [overflow-wrap:anywhere]">
+                {row.stopped} {costWords(row)}.
+              </span>
+            </li>
+          ) : (
             <li key={row.arm} className={cn("col-span-4 grid grid-cols-subgrid items-center py-1", row.arm === arm ? "font-medium text-strong" : "text-muted-foreground")}>
               <span className="min-w-0">{row.name}</span>
               <span aria-hidden className="grid gap-[3px]">

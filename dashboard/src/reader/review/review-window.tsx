@@ -3,23 +3,25 @@ import { useState, type ReactNode } from "react";
 import { Cite } from "@/components/shared/citation";
 import { DiffLines, DiffText } from "@/components/shared/diff";
 import { ClassWord, LayerMark } from "@/components/shared/layer-mark";
-import { LongText } from "@/components/shared/long-text";
+import { LongText, wholeSentences } from "@/components/shared/long-text";
 import { Participant, participantName } from "@/components/shared/participant";
 import { lineText, Marked, sourceName } from "@/components/shared/quote";
 import { Button } from "@/components/ui/button";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import type { DigestChange } from "@/lib/bundle-types";
 import { langOf } from "@/lib/format";
-import type { Motive, Wording } from "@/lib/narrative";
+import type { DiffSegment, Motive, Wording } from "@/lib/narrative";
 import { cn } from "@/lib/utils";
 import { RETOLD } from "../section";
-import { condense } from "../summary/model";
+import { condense, cutAt } from "../summary/model";
 import { CLASS_OF, itemFate, motiveFate, muchLonger, shownQuotes, type ReviewItem } from "./model";
 import { CheckNote, Disputed } from "../disputed";
 import { Fate, Opens, QUIET_MORE } from "./parts";
 
 /** Above this many characters both texts are shown in part at first, so that the objection stays in sight. */
 const LONG = 900;
+/** So many of each are shown then, in whole sentences. */
+const PART = 700;
 
 type View = "before" | "objection" | "after";
 
@@ -57,7 +59,8 @@ function Side({ item, side, first, clipped, className }: { item: ReviewItem; sid
   const author = authorOf(item);
   const marks = marksOf(item);
   // Without its long unchanged stretches a comparison is often short enough to stand whole.
-  const tall = clipped && (!marks || condense(marks).filter((s) => s.kind !== (side === "before" ? "added" : "removed")).reduce((sum, s) => sum + s.text.length, 0) > LONG);
+  const short: DiffSegment[] = !clipped || !wording ? [] : marks ? condense(marks).filter((s) => s.kind !== (side === "before" ? "added" : "removed")) : [{ kind: "kept", text: wording.text }];
+  const part = cutAt(short, wholeSentences(short.map((s) => s.text).join(""), PART).length);
   return (
     <div className={cn("flex min-w-0 flex-col p-(--space-panel)", className)}>
       <Participant id={author} first={author === first}>
@@ -65,8 +68,8 @@ function Side({ item, side, first, clipped, className }: { item: ReviewItem; sid
       </Participant>
       {wording ? (
         <>
-          <p lang={langOf(wording.text)} className={cn("mt-3 text-[16px] leading-[1.7] whitespace-pre-line", side === "before" && "text-muted-foreground", clipped && "print:hidden", tall && "max-h-96 overflow-hidden mask-b-from-60%")}>
-            {marks && clipped ? <DiffText segments={condense(marks)} side={side} /> : marks ? <DiffText segments={marks} side={side} /> : wording.text}
+          <p lang={langOf(wording.text)} className={cn("mt-3 text-[16px] leading-[1.7] whitespace-pre-line", side === "before" && "text-muted-foreground", clipped && "print:hidden")}>
+            {clipped ? <DiffText segments={part} side={side} /> : marks ? <DiffText segments={marks} side={side} /> : wording.text}
           </p>
           {/* Paper has no button that opens the rest. */}
           {clipped && <p className="mt-3 hidden text-[16px] leading-[1.7] whitespace-pre-line print:block">{marks ? <DiffText segments={marks} side={side} /> : wording.text}</p>}
@@ -171,7 +174,7 @@ export function ReviewWindow({ item, first }: { item: ReviewItem; first?: string
   return (
     <article aria-labelledby="change-title" data-change={item.key} className="appear min-w-0">
       <header className="border-b border-border px-(--space-panel) py-4.5">
-        <h3 id="change-title" lang={item.lang} className="type-section">
+        <h3 id="change-title" lang={item.lang} className="type-section scroll-mt-[calc(var(--bar-height)+24px)]">
           {heading(item)}
         </h3>
         {fate && (

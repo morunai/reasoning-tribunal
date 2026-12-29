@@ -11,11 +11,12 @@ import { splitLead } from "@/components/shared/long-text";
 import { ReaderProvider, useReader } from "@/reader/reader-context";
 import type { SectionProps } from "@/reader/parts";
 import { KeyFindings } from "@/reader/sections/key-findings";
+import { Recommendation } from "@/reader/sections/recommendation";
 import { Revealed } from "@/reader/sections/revealed";
 import { Summary } from "@/reader/sections/summary";
-import { answerPassages, answerText, changePreview, CLAIM_LIMIT, claimLength, clampWords, condense, costRows, disputeSummary, excerpt, recordedFindings, supportGroups, supportSentence } from "@/reader/summary/model";
+import { answerPassages, answerText, changePreview, CLAIM_LIMIT, claimLength, condense, cutAt, costRows, disputeSummary, excerpt, recordedFindings, supportGroups, supportSentence } from "@/reader/summary/model";
 import { EvidenceProvider } from "@/evidence/evidence-context";
-import { bare, demo, digested, published } from "../fixtures/bundles";
+import { bare, demo, digested, published, stopped } from "../fixtures/bundles";
 
 const opened = vi.hoisted(() => ({ value: null as unknown }));
 vi.mock("@/app/bundle-context", () => ({ useBundle: () => opened.value }));
@@ -125,12 +126,15 @@ describe("the change shown first", () => {
     const { diff } = changePreview(run, null)!.change!;
     const shown = excerpt(diff.segments);
     expect(shown.length).toBeLessThan(diff.segments.length);
-    expect(shown.at(-1)!.text).toMatch(/ …$/);
+    expect(shown.at(-1)!.text).toMatch(/[.!?]["”’)]? …$/);
     for (const segment of shown) if (segment.kind !== "kept") expect(diff.segments).toContainEqual(segment);
-    const kept = "word ".repeat(40);
+    const kept = `${"One more word. ".repeat(20)}The last of them, `;
     const segments = excerpt([{ kind: "kept", text: kept }, { kind: "added", text: "new" }]);
-    expect(segments[0]!.text).toMatch(/^… word /);
-    expect(segments[0]!.text.length).toBeLessThan(60);
+    expect(segments[0]!.text).toBe("… The last of them, ");
+    // Nothing is left out inside a sentence, however long it is.
+    const whole = "word ".repeat(90);
+    expect(excerpt([{ kind: "kept", text: whole }, { kind: "added", text: "new" }, { kind: "kept", text: whole }]).map((s) => s.text)).toEqual([whole, "new", whole]);
+    expect(cutAt([{ kind: "kept", text: "One. " }, { kind: "added", text: "Two." }], 7)).toEqual([{ kind: "kept", text: "One. " }, { kind: "added", text: "Tw" }]);
     expect(segments[1]).toEqual({ kind: "added", text: "new" });
     expect(excerpt([{ kind: "kept", text: "short " }])).toEqual([{ kind: "kept", text: "short " }]);
   });
@@ -149,30 +153,77 @@ describe("a long comparison", () => {
 });
 
 describe("the claim in the figure", () => {
-  it("is cut between words, at the limit or before, and only when it is too long", () => {
-    expect(clampWords("He will leave.")).toBe("He will leave.");
-    expect(clampWords("x".repeat(CLAIM_LIMIT))).toHaveLength(CLAIM_LIMIT);
-    expect(clampWords("one two three", 9)).toBe("one two\u2026");
-    expect(clampWords("one two, three", 10)).toBe("one two\u2026");
-    const long = "He will certainly end it within a few months of the move. ".repeat(4).trim();
-    const shown = clampWords(long);
-    expect(shown.length).toBeLessThanOrEqual(CLAIM_LIMIT);
-    expect(long.startsWith(shown.slice(0, -1))).toBe(true);
+  it("has a size by its length", () => {
     expect(["short", "medium", "long", "longest"]).toEqual([24, 52, 84, 120].map((n) => claimLength("x".repeat(n))));
   });
 
-  it("keeps all of its words for a screen reader, and the circle is the default drawing", () => {
+  it("is drawn in a circle, and whole on a card where one sentence is too long for that", () => {
     const bundle = digested();
+    expect(draw(bundle, Summary)).toContain('data-drawn="circle"');
     const claim = `${"He will certainly end it within a few months of the move, whatever he says now, ".repeat(2)}and she knows it.`;
+    expect(claim.length).toBeGreaterThan(CLAIM_LIMIT);
     bundle.digests[0].pivot!.claim = claim;
     const html = draw(bundle, Summary);
-    expect(html).toContain('data-drawn="circle"');
-    expect(html).toContain('data-length="longest"');
-    expect(html).toContain(`<span class="sr-only print:not-sr-only">${claim}</span>`);
+    expect(html).toContain('data-drawn="card"');
+    expect(html).toContain(`<span>${claim}</span>`);
+  });
+
+  it("shows whole sentences of a passage and of the note, then More, and keeps all of it for a screen reader", () => {
+    const bundle = digested();
+    const note = `He is only heard through her account. ${"Nobody asked him again after the letter had come. ".repeat(4).trim()}`;
+    bundle.digests[0].pivot!.missing!.note = note;
+    const html = draw(bundle, Summary);
+    expect(html).toContain(`<span class="sr-only print:not-sr-only">${note}</span>`);
+    expect(html).toMatch(/<span>He is only heard through her account\. (?:Nobody asked him again after the letter had come\. ?)+<\/span> <span[^>]*>More<\/span>/);
+  });
+});
+
+describe("what it took", () => {
+  it("shows a run that stopped as stopped, with its reason and without a bar", () => {
+    const bundle = stopped();
+    expect(costRows(bundle).filter((r) => r.stopped).map((r) => r.arm)).toEqual(["E-claude", "E-codex"]);
+    const html = draw(bundle, Summary);
+    const rows = [...html.matchAll(/<li data-stopped="true".*?<\/li>/gs)].map(([row]) => row);
+    expect(rows).toHaveLength(2);
+    for (const row of rows) expect(row).not.toContain("bg-chart");
+    expect(words(rows[1]!)).toContain("transport: The invented provider reports a usage limit. Used until then: 15 min 00 s, 8,100 tokens written (reported for 6 of 12 attempts).");
+    expect(words(rows[0]!)).toContain("Its last complete version is kept.");
+    // The longest run that finished sets the scale, not the one that stopped later.
+    expect(html).toContain("width:100%");
+    expect(draw(digested(), Summary)).not.toContain("data-stopped");
+  });
+});
+
+describe("the advice", () => {
+  it("has the steps and the conditions before the reasons, and two reasons in sight", () => {
+    const bundle = published();
+    const html = draw(bundle, Recommendation, { sources: ["digest", "analysis"] }).replace(/&#x27;/g, "'");
+    const { why, next_steps } = bundle.digests![0]!.recommendation!;
+    const at = (text: string) => { expect(html, text).toContain(text); return html.indexOf(text); };
+    const order = [at(next_steps[0]!), at("It holds only if"), at("What would reverse it"), at(why[0]!), at(why[1]!), at("4 more reasons"), at(why[2]!)];
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    // Between the second and the third a part begins that is closed.
+    expect(html.slice(at(why[1]!), at(why[2]!))).toContain("<details");
+    expect(html.slice(at("What would reverse it"), at(why[1]!)).match(/<details/g)?.length ?? 0).toBe(html.slice(at("What would reverse it"), at(why[1]!)).match(/<\/details/g)?.length ?? 0);
+    expect(html).toContain("Sources of all these reasons");
+  });
+
+  it("does the same with the recorded reasons where there is no account", () => {
+    const text = words(draw(demo(), Recommendation, { sources: ["analysis"] }));
+    expect(text.indexOf("What to do, in order")).toBeLessThan(text.indexOf(" Why "));
+    expect(text).toMatch(/\d+ more reasons?/);
+    expect(text).not.toContain("Sources of all these reasons");
   });
 });
 
 describe("drawn with a digest", () => {
+  it("does not promise a strength, and sets the kinds of findings apart under a heading of their own", () => {
+    const html = draw(digested(), Summary);
+    expect(html).toContain("<h2>What it rests on</h2>");
+    expect(words(html)).not.toMatch(/how strong/i);
+    expect(html).toMatch(/<div data-kinds="true" class="[^"]*border-t[^"]*"><h3[^>]*>The 21 findings, by what they rest on<\/h3>/);
+  });
+
   it("has the question, one headline, and the figure with its empty slot", () => {
     const html = draw(digested(), Summary, { sources: ["digest"] });
     const text = words(html);
@@ -281,7 +332,7 @@ describe("drawn without a digest", () => {
     const html = draw(without(bare()), Summary, { sources: ["run"] });
     expect(html.match(/<h1/g)).toHaveLength(1);
     expect(words(html)).toContain("What it took");
-    expect(html).not.toContain("How strong is the support?");
+    expect(html).not.toContain("What it rests on");
   });
 
   it("shows no identifier as text in the three sections, and nests no control in a link", () => {

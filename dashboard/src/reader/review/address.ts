@@ -29,9 +29,14 @@ export function useChosenChange(keys: readonly string[], fallback: string | unde
     own.current = key;
     window.history.replaceState(window.history.state, "", changeHref(key));
     window.dispatchEvent(new HashChangeEvent("hashchange"));
+    // The list shows whole titles and can be longer than the window. What was chosen at its end must not open out of sight.
+    requestAnimationFrame(() => {
+      const title = document.getElementById("change-title");
+      if (title && title.getBoundingClientRect().top < title.ownerDocument.querySelector("header")!.getBoundingClientRect().bottom) title.scrollIntoView({ block: "start", behavior: "instant" });
+    });
   }, []);
 
-  // An address that was opened or typed leads to the section. One that a click here has made does not move the page.
+  // An address that was opened or typed leads to the section. One that a click here has made moves the page only as far as the title needs.
   useEffect(() => {
     if (!named || own.current === named || parseHash(window.location.hash).params.get("part")) return;
     const frame = requestAnimationFrame(() => {

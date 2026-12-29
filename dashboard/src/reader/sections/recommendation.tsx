@@ -1,4 +1,4 @@
-/** Only where the bundle has a decision. The one panel with a double edge: a recommendation is no finding. */
+/** Only where the bundle has a decision. What to do and under which conditions come first, the reasons after them. The one panel with a double edge: a recommendation is no finding. */
 import { useBundle } from "@/app/bundle-context";
 import { href } from "@/app/router";
 import { Cite } from "@/components/shared/citation";
@@ -7,6 +7,7 @@ import { splitHeadline, splitLead } from "@/components/shared/long-text";
 import { Conditions, RecommendationPart, Steps } from "@/components/shared/recommendation";
 import { Panel } from "@/components/ui/panel";
 import type { NextAction } from "@/lib/bundle-types";
+import { plural } from "@/lib/format";
 import { NO_LISTED_CONDITIONS } from "@/lib/labels";
 import { conditionState } from "@/lib/selectors";
 import type { ReactNode } from "react";
@@ -16,7 +17,8 @@ import { capital, methodsLine, optionLabels, undoWord } from "../rest/model";
 import { CheckNote, Disputed } from "../disputed";
 import { Fold, Lines, Onward, Prose } from "../rest/parts";
 
-const WHY = 3;
+/** So many reasons stand open under the advice; the others open in place. */
+const WHY = 2;
 const STEPS = 5;
 const TURNS = 3;
 
@@ -46,12 +48,21 @@ export function Recommendation({ sources }: SectionProps) {
   const actions = verdict.next_actions;
   const final = actions.filter((a) => !a.reversible).length;
   const methods = methodsLine(decision, bundle.decision_study);
-  const reasons = verdict.because;
+  const why: ReactNode[] = told ? told.why : verdict.because.map(({ text, refs }, i) => <Prose key={i} text={splitLead(text)[0]} refs={refs} />);
   const turns = verdict.would_reverse_if;
   const line = (text: ReactNode, key: number) => (
     <li key={key} className="type-small py-2.5 text-muted-foreground">
       {text}
     </li>
+  );
+  const list = (reasons: readonly ReactNode[]) => (
+    <ul lang={lang} className="grid gap-x-14 min-[900px]:grid-cols-2 max-[899px]:divide-y max-[899px]:divide-border">
+      {reasons.map((reason, i) => (
+        <li key={i} className="type-small py-3 text-foreground">
+          {reason}
+        </li>
+      ))}
+    </ul>
   );
   return (
     <section id="recommendation" tabIndex={-1} aria-labelledby="recommendation-title" className="reader-section">
@@ -65,34 +76,7 @@ export function Recommendation({ sources }: SectionProps) {
           {second && <> <span className="dimmed block">{second}</span></>}
         </h2>
 
-        {told && (
-          <RecommendationPart title="Why" className="mt-9">
-            {/* The account cites its sources once for all of its reasons. */}
-            <ul lang={lang} className="grid gap-x-14 border-t border-border min-[900px]:grid-cols-2 max-[899px]:divide-y max-[899px]:divide-border">
-              {told.why.map((text, i) => (
-                <li key={i} className="type-small py-3 text-foreground min-[900px]:border-b min-[900px]:border-border">
-                  {text}
-                  {i === told.why.length - 1 && <Cite refs={told.refs} />}
-                </li>
-              ))}
-            </ul>
-          </RecommendationPart>
-        )}
-        <div className="type-lead measure mt-6 space-y-3 text-muted-foreground empty:hidden">
-          {told
-            ? null
-            : reasons.slice(0, WHY).map(({ text, refs }, i) => (
-                <p key={i}>
-                  <Prose text={splitLead(text)[0]} refs={refs} />
-                </p>
-              ))}
-        </div>
         <Disputed review={told?.review} />
-        {!told && reasons.length > WHY && (
-          <Fold label={`${reasons.length - WHY} more reasons`} className="mt-2">
-            <Lines className="measure">{reasons.slice(WHY).map(({ text, refs }, i) => line(<Prose text={splitLead(text)[0]} refs={refs} />, i))}</Lines>
-          </Fold>
-        )}
 
         <div className="mt-10 grid gap-x-14 gap-y-10 min-[900px]:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
           <RecommendationPart title="What to do, in order">
@@ -131,6 +115,24 @@ export function Recommendation({ sources }: SectionProps) {
             )}
           </div>
         </div>
+
+        {why.length > 0 && (
+          <RecommendationPart title="Why" className="mt-12 border-t border-border pt-8">
+            {list(why.slice(0, WHY))}
+            {why.length > WHY && (
+              <Fold label={plural(why.length - WHY, "more reason")} className="mt-1">
+                {list(why.slice(WHY))}
+              </Fold>
+            )}
+            {told && told.refs.length > 0 && (
+              // The account cites its sources once for all of its reasons.
+              <p className="type-note mt-3 text-muted-foreground">
+                Sources of all these reasons
+                <Cite refs={told.refs} />
+              </p>
+            )}
+          </RecommendationPart>
+        )}
 
         <footer className="mt-10 flex flex-wrap items-baseline justify-between gap-x-8 gap-y-2 border-t border-border pt-5">
           <p className="type-small text-muted-foreground">

@@ -14,6 +14,7 @@ import type {
   TribunalRun,
   Verdict,
 } from "./bundle-types";
+import { hasStopped } from "./effort";
 import { bytes, dollars, duration, integer, plural, ratio, utc } from "./format";
 import {
   ARM_STATUS,
@@ -53,6 +54,9 @@ const paragraphs = (text: string, indent = "") =>
     .split(/\n\s*\n/)
     .map((p) => indent + p.replace(/\n/g, `  \n${indent}`))
     .join("\n\n");
+
+/** The run beside its numbers, with a word where it did not finish. */
+const stoppedId = (arm: Arm) => (hasStopped(arm) ? `${arm.id} (stopped)` : arm.id);
 
 const table = (head: string[], rows: string[][], right: number[] = []) =>
   [
@@ -162,21 +166,22 @@ null,
     table(
       ["Arm", "Calls", "Attempts", "Rejected", "Failed", "Time", "Input tokens", "Output tokens", "Cost", "Cost reported for", "Largest request"],
       bundle.arms.map((arm) => [
-        arm.id,
+        stoppedId(arm),
         integer(arm.calls),
         integer(arm.attempts),
         integer(arm.rejected),
         integer(arm.failed),
         duration(arm.wall_seconds),
-        `${integer(arm.input_tokens.sum)}${arm.input_tokens.reported < arm.input_tokens.of ? ` (${line(arm.input_tokens.from)})` : ""}`,
-        `${integer(arm.output_tokens.sum)}${arm.output_tokens.reported < arm.output_tokens.of ? ` (${line(arm.output_tokens.from)})` : ""}`,
+        `${integer(arm.input_tokens.sum)}${arm.input_tokens.reported < arm.input_tokens.of ? ` (${arm.input_tokens.reported} of ${arm.input_tokens.of} attempts)` : ""}`,
+        `${integer(arm.output_tokens.sum)}${arm.output_tokens.reported < arm.output_tokens.of ? ` (${arm.output_tokens.reported} of ${arm.output_tokens.of} attempts)` : ""}`,
         dollars(arm.cost_usd.sum),
-        `${arm.cost_usd.reported} of ${arm.cost_usd.of} calls`,
+        `${arm.cost_usd.reported} of ${arm.cost_usd.of} attempts`,
         bytes(arm.largest_request_bytes),
       ]),
       [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
     ),
   );
+  if (bundle.arms.some(hasStopped)) add("The numbers of a run that stopped are what it used until then, not the cost of a finished run.");
   const reference = referenceArm(bundle.arms);
   if (reference) {
     add(
@@ -184,11 +189,16 @@ null,
       table(
         ["Arm", "Input tokens", "Output tokens", "Time", "Calls"],
         bundle.arms.map((arm) => [
-          arm.id,
-          ratio(arm.input_tokens.sum, reference.input_tokens.sum),
-          ratio(arm.output_tokens.sum, reference.output_tokens.sum),
-          ratio(arm.wall_seconds, reference.wall_seconds),
-          ratio(arm.calls, reference.calls),
+          stoppedId(arm),
+          // What a run that stopped would have taken to the end is not known, so it has no multiple.
+          ...(hasStopped(arm)
+            ? Array.from({ length: 4 }, () => "stopped")
+            : [
+                ratio(arm.input_tokens.sum, reference.input_tokens.sum),
+                ratio(arm.output_tokens.sum, reference.output_tokens.sum),
+                ratio(arm.wall_seconds, reference.wall_seconds),
+                ratio(arm.calls, reference.calls),
+              ]),
         ]),
         [1, 2, 3, 4],
       ),

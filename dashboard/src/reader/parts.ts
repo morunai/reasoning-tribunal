@@ -29,10 +29,10 @@ export interface Section {
 
 export const SECTIONS: readonly Section[] = [
   { id: "summary", label: "Summary", view: Summary },
+  { id: "changes", label: "What review changed", view: ReviewChanges },
   { id: "findings", label: "Key findings", view: KeyFindings },
   { id: "revealed", label: "What it revealed", view: Revealed },
   { id: "disagreements", label: "Where they disagreed", view: Disagreements },
-  { id: "changes", label: "What review changed", view: ReviewChanges },
   { id: "interpretations", label: "Other explanations", view: Explanations },
   { id: "uncertainty", label: "Still uncertain", view: Uncertainty },
   { id: "recommendation", label: "Recommendation", view: Recommendation },

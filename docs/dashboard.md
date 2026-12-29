@@ -41,7 +41,7 @@ The switch in the bar leads from one half to the other, and each keeps its place
 
 ### The Reader
 
-One page for someone who has not seen the data. The first screen says what was asked, what was concluded, how well that is supported, what is still uncertain and why it matters. Below it follow the key findings, what the investigation revealed, where the models disagreed, what review changed, other explanations, open questions, the recommendation and how it was done. A part is missing when the bundle has nothing for it.
+One page for someone who has not seen the data. The first screen says what was asked, what was concluded, what that rests on, what is still uncertain and why it matters. Below it follow what review changed, the key findings, what the investigation revealed, where the models disagreed, other explanations, open questions, the recommendation and how it was done. A part is missing when the bundle has nothing for it.
 
 **Where the words come from.** If the bundle has a [digest](bundle.md#the-digest), the Reader speaks in its plain words. A model wrote them after the run, and every part that uses them says so. Without a digest the Reader uses the run's own recorded text, which is longer and drier. The interface adds no summary of its own. Beside a retold change or finding, the recorded wording is one step away.
 

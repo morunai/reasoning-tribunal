@@ -370,13 +370,18 @@
     border-left: 4px double var(--border-strong);
   }
 
-  /* A few lines at first. See src/components/shared/clamp.tsx. */
+  /* The sentences that wait behind "More": out of sight, not out of reach. See src/components/shared/clamp.tsx. */
+  .clamp {
+    position: relative;
+  }
   @media not print {
-    .clamp {
-      display: -webkit-box;
+    .clamp:not([data-measuring]) .clamp-rest {
+      position: absolute;
+      width: 1px;
+      height: 1px;
       overflow: hidden;
-      -webkit-box-orient: vertical;
-      -webkit-line-clamp: var(--lines);
+      clip-path: inset(50%);
+      white-space: nowrap;
     }
   }
 
@@ -535,6 +540,11 @@
   [data-marked] .bar-fill,
   .bar-marked {
     background: var(--mark);
+  }
+  /* A run that stopped: an outline that is not closed, because the end is missing. */
+  .bar-fill[data-stopped] {
+    border: 1px dashed var(--control);
+    background: none;
   }
 
   /* ---------------------------------------------------------------- What opens on demand. The marker turns, the content unfolds. */

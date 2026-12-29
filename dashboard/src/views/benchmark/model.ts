@@ -3,6 +3,7 @@
  * added up or compared as better or worse, and what an arm does not record is absent, not zero.
  */
 import type { Arm, ChallengeOutcome, DecisionStudy, Ref, StudyArm, Total, TribunalRun } from "@/lib/bundle-types";
+import { plural } from "@/lib/format";
 import { OUTCOMES } from "@/lib/labels";
 import { outcomeCounts, revisedStanding, scoresOf } from "@/lib/selectors";
 
@@ -85,11 +86,19 @@ export function groupArms(arms: readonly Arm[]): ArmGroups {
 export interface Multiple {
   /** Null: one of the two values is missing, or the reference is 0. */
   value: number | null;
-  /** Set when a sum covers only some of the calls, so that the multiple is not exact. */
+  /** Set when a sum covers only some of the attempts, so that the multiple is not exact. */
   partial: string | null;
 }
 
 const incomplete = (total: Total) => total.sum !== null && total.reported < total.of;
+
+/** How many ways were tried and how many of them came to an end. "Once each" only where no way was run a second time. */
+export function triedText(arms: readonly Pick<Arm, "status" | "base_id">[]): string {
+  const [all, done] = [arms.length, arms.filter((arm) => arm.status === "complete").length];
+  const once = new Set(arms.map((arm) => arm.base_id)).size === all ? (all === 1 ? ", once" : ", once each") : "";
+  const finished = done === all ? (all === 1 ? "It finished" : "All finished") : `${done || "None"} finished`;
+  return `${plural(all, "way")} of asking, tried on the same case${once}. ${finished}.`;
+}
 
 /** How many times as much as the reference. */
 export function multiple(value: number | null, reference: number | null): number | null {
@@ -99,8 +108,8 @@ export function multiple(value: number | null, reference: number | null): number
 export function tokenMultiple(arm: Total, reference: Total): Multiple {
   const value = multiple(arm.sum, reference.sum);
   if (value === null) return { value, partial: null };
-  if (incomplete(reference)) return { value, partial: `arm A reported for ${reference.reported} of ${reference.of} calls` };
-  return { value, partial: incomplete(arm) ? `reported for ${arm.reported} of ${arm.of} calls` : null };
+  if (incomplete(reference)) return { value, partial: `arm A reported for ${reference.reported} of ${reference.of} attempts` };
+  return { value, partial: incomplete(arm) ? `reported for ${arm.reported} of ${arm.of} attempts` : null };
 }
 
 /** `1×`, `6×`, `17.4×`: a plain multiple with at most one decimal. Below a tenth it says so instead of showing 0. */

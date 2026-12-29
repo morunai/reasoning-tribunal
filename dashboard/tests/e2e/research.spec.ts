@@ -3,9 +3,9 @@
  * a tool owns its tests here: replace a test by an equivalent one, do not drop it.
  */
 import type { Page } from "@playwright/test";
-import { bare, full } from "../fixtures/bundles";
+import { bare, full, stopped } from "../fixtures/bundles";
 import { dated } from "../unit/timeline-fixture";
-import { expect, fits, openFile as openFull, shows, test } from "./helpers";
+import { expect, fits, openFile as openFull, settles, shows, test } from "./helpers";
 
 /** Address under #/research/, heading and something that only the finished tool shows. */
 const VIEWS = [
@@ -506,12 +506,12 @@ test("the benchmark compares effort, then the record, then what did not help", a
   await page.goto("/#/research/benchmark");
   const measure = page.getByRole("group", { name: "Measure" });
   await expect(measure.getByRole("button", { name: /^Time taken/ })).toHaveAttribute("aria-pressed", "true");
-  await expect(measure.getByRole("button", { name: /^Cost reported/ })).toContainText("for 5 of 10 calls");
+  await expect(measure.getByRole("button", { name: /^Cost reported/ })).toContainText("for 5 of 10 attempts");
   await measure.getByRole("button", { name: /^Cost reported/ }).click();
   const bars = page.getByRole("list", { name: "Cost reported, every way of asking" }).getByRole("listitem");
   await expect(bars).toHaveCount(6);
   await expect(bars.filter({ hasText: "Codex, one call" })).toContainText("not reported");
-  await expect(bars.filter({ hasText: "Claude and Codex, with review" })).toContainText("$3.23 for 5 of 10 calls");
+  await expect(bars.filter({ hasText: "Claude and Codex, with review" })).toContainText("$3.23 for 5 of 10 attempts");
   await expect(page.getByText("More findings, challenges or rewrites do not mean better quality.")).toBeVisible();
   await expect(page.getByRole("article", { name: "What run D recorded" })).toContainText("9 closed by the run's rule, 6 still stand. Nobody checked the new wording of either.");
   expect(await page.getByRole("main").textContent()).not.toContain("not_put_to");
@@ -522,6 +522,28 @@ test("the benchmark compares effort, then the record, then what did not help", a
   await expect(page.getByRole("region", { name: "Where S3 scored above S1 and S2" })).toContainText("2 of 8");
   await open(page, "Compared with one call");
   await expect(page.getByRole("region", { name: "Effort relative to arm A" }).getByRole("row", { name: /with review D/ })).toContainText("10×");
+});
+
+test("the benchmark shows runs that stopped as stopped, with the recorded reason", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openFull(page, stopped());
+  await page.goto("/#/research/benchmark");
+  await expect(page.getByText("tried on the same case, once each. 4 finished.")).toBeVisible();
+  const row = page.getByRole("list", { name: "Time taken, every way of asking" }).getByRole("listitem").filter({ hasText: "E-codex" });
+  await expect(row).toContainText("stopped after 15 min 00 s");
+  await expect(row.locator(".bar-fill")).toHaveAttribute("data-stopped", "true");
+  await expect(page.getByRole("list", { name: "Runs that stopped" })).toContainText("transport: The invented provider reports a usage limit.");
+  await expect(page.getByRole("tabpanel").getByText("not the cost of a finished run")).toBeVisible();
+  await page.getByRole("button", { name: /^Tokens written/ }).click();
+  await expect(page.getByRole("list", { name: "Tokens written, every way of asking" }).getByRole("listitem").filter({ hasText: "E-codex" })).toContainText("stopped at 8,100 for 6 of 12 attempts");
+  await open(page, "Compared with one call");
+  const multiples = page.getByRole("region", { name: "Effort relative to arm A" }).getByRole("row", { name: /E-codex/ });
+  await expect(multiples).toContainText("stopped");
+  await expect(multiples).not.toContainText("×");
+  for (const width of [390, 768]) {
+    await page.setViewportSize({ width, height: 844 });
+    await settles(page, `the benchmark at ${width}`);
+  }
 });
 
 test("the chronology opens a passage and leads to the detailed view", async ({ page }) => {

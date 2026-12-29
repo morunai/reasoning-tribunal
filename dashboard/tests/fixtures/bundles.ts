@@ -300,3 +300,24 @@ export function digested(): Bundle & { digests: [Digest, Digest] } {
   };
   return { ...full(), schema_version: "1.1", digests: [en, vi] };
 }
+
+/** `digested()` in which one way of asking failed and another stopped partway, both with time and tokens on record. */
+export function stopped(): Bundle & { digests: [Digest, Digest] } {
+  const bundle = digested();
+  const some = (sum: number, reported: number, of: number) => ({ sum, reported, of, from: `${reported} of ${of} calls` });
+  Object.assign(bundle.arms.find((a) => a.id === "E-codex")!, {
+    status: "failed",
+    error: { kind: "transport", message: "The invented provider reports a usage limit" },
+    calls: 10,
+    attempts: 12,
+    failed: 3,
+    // Longer than every finished run, so that a bar of it would set the scale.
+    wall_seconds: 900,
+    input_tokens: some(61_000, 6, 12),
+    output_tokens: some(8100, 6, 12),
+    output_markdown: null,
+    output_source: null,
+  });
+  Object.assign(bundle.arms.find((a) => a.id === "E-claude")!, { status: "partial", error: { kind: "timeout", message: "The invented call reached its deadline." } });
+  return bundle;
+}

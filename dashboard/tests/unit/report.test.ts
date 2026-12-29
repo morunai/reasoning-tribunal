@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { headings } from "@/lib/headings";
 import { lowerHeadings, researchReport, researchSections } from "@/lib/report";
 import { createResolver, tribunalArms } from "@/lib/resolver";
-import { bare, demo, digested, full, published } from "../fixtures/bundles";
+import { bare, demo, digested, full, published, stopped } from "../fixtures/bundles";
 
 describe("research report", () => {
   it("holds every finding, challenge, objection and limitation", () => {
@@ -19,6 +19,15 @@ describe("research report", () => {
     expect(report).toContain("no participant was asked to reply");
     expect(report).not.toContain("[[");
     expect(report).not.toMatch(/undefined|\[object|NaN/);
+  });
+
+  it("marks a run that stopped beside its numbers, gives the reason, and has no multiple of it", () => {
+    const report = researchReport(stopped());
+    expect(report).toContain("stopped, failed (transport: The invented provider reports a usage limit)");
+    expect(report).toMatch(/\| E-codex \(stopped\) \| 10 \| 12 \|.*6 of 12 attempts/);
+    expect(report).toContain("| E-codex (stopped) | stopped | stopped | stopped | stopped |");
+    expect(report).toContain("not the cost of a finished run");
+    expect(researchReport(demo())).not.toContain("(stopped)");
   });
 
   it("holds every score, and does not turn an empty list into a statement", () => {

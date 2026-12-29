@@ -7,9 +7,11 @@ import { DisclosureSection } from "@/components/shared/disclosure";
 import { LayerMark } from "@/components/shared/layer-mark";
 import { Facts } from "@/components/shared/layout";
 import { splitLead } from "@/components/shared/long-text";
+import { StoppedRuns } from "@/components/shared/stopped";
 import { Bento, Panel } from "@/components/ui/panel";
 import { SegmentedControl } from "@/components/ui/segmented-control";
-import { duration, integer, plural, utc } from "@/lib/format";
+import { callsAndTime } from "@/lib/effort";
+import { integer, plural, utc } from "@/lib/format";
 import { wayNames } from "@/lib/ways";
 import type { SectionProps } from "../parts";
 import { useReader } from "../reader-context";
@@ -68,6 +70,7 @@ export function Method(_: SectionProps) {
             />
           </div>
           <BarSet label={`${MEASURE[measure]}, for each way of asking`} nameWidth="13rem" bars={effortBars(effortOf(bundle), names, measure, arm?.id ?? null)} />
+          <StoppedRuns arms={bundle.arms} names={names} className="mt-5" />
           <p className="type-note mt-5 text-muted-foreground">
             {arm && bundle.arms.length > 1 && "The marked one is told on this page. "}A longer bar means more effort, not a better answer.
           </p>
@@ -95,7 +98,7 @@ export function Method(_: SectionProps) {
       </Bento>
 
       <div className="mt-8 border-b border-border">
-        <DisclosureSection level={3} title="Models, calls and checks" hint={arm ? `${plural(arm.calls, "call")}, ${duration(arm.wall_seconds)}` : undefined}>
+        <DisclosureSection level={3} title="Models, calls and checks" hint={arm ? callsAndTime(arm) : undefined}>
           {arm && run ? (
             <Facts
               items={[
@@ -109,7 +112,7 @@ export function Method(_: SectionProps) {
               ]}
             />
           ) : (
-            <Facts items={bundle.arms.map((a) => [names.get(a.id)!, `${plural(a.calls, "call")}, ${a.wall_seconds === null ? "time not reported" : duration(a.wall_seconds)}`])} />
+            <Facts items={bundle.arms.map((a) => [names.get(a.id)!, callsAndTime(a)])} />
           )}
         </DisclosureSection>
         {recorded.length > 0 && (

@@ -1,6 +1,7 @@
 /** What the last sections of the Reader show, as plain data. Nothing here weighs, scores or orders anything. */
 import { splitLead } from "@/components/shared/long-text";
 import type { Arm, Bundle, Decision, DecisionStudy, Digest, Hypothesis, NextAction, ReviewedLink, Total, TribunalRun } from "@/lib/bundle-types";
+import { hasStopped, reportedFor, stoppedText } from "@/lib/effort";
 import { compact, duration, integer, plural } from "@/lib/format";
 import type { ObjectStatus } from "@/lib/labels";
 import { digestCheck, effortComparison, uncertainty, type MeasuredEffort } from "@/lib/narrative";
@@ -148,18 +149,19 @@ export type Measure = "time" | "written" | "calls";
 export const MEASURE: Record<Measure, string> = { time: "Time", written: "Tokens written", calls: "Calls" };
 
 /** A sum that covers only some of the attempts says so. */
-const total = ({ sum, reported, of }: Total) => (sum === null ? "not reported" : reported < of ? `${compact(sum)}, from ${reported} of ${of}` : compact(sum));
+const total = (value: Total) => (value.sum === null ? null : [compact(value.sum), reportedFor(value)].filter(Boolean).join(" "));
 
 export function effortBars(measured: readonly MeasuredEffort[], names: ReadonlyMap<string, string>, measure: Measure, marked: string | null) {
   return measured.map((e) => {
     const [value, text] =
       measure === "time"
-        ? [e.wallSeconds, e.wallSeconds === null ? "not reported" : duration(e.wallSeconds)]
+        ? [e.wallSeconds, e.wallSeconds === null ? null : duration(e.wallSeconds)]
         : measure === "written"
           ? [e.outputTokens.sum, total(e.outputTokens)]
           : [e.calls, integer(e.calls)];
-    const state = { complete: "", partial: " (cut short)", failed: " (failed)", not_run: " (not run)" }[e.status];
-    return { id: e.arm, name: `${names.get(e.arm) ?? e.label}${state}`, value: e.status === "not_run" ? null : value, text: e.status === "not_run" ? "not run" : text, marked: e.arm === marked };
+    const stopped = hasStopped(e);
+    const said = e.status === "not_run" ? "not run" : stopped ? stoppedText(text, measure === "time" ? "after" : "at") : (text ?? "not reported");
+    return { id: e.arm, name: names.get(e.arm) ?? e.label, value: e.status === "not_run" ? null : value, text: said, marked: e.arm === marked, stopped };
   });
 }
 
@@ -206,7 +208,7 @@ export function methodText(bundle: Bundle, arm: Arm | null): string {
     `${run.calls.some((c) => c.role === "synthesis") ? "One model then combined the readings into findings and an answer" : "The findings were then combined"}${
       checked ? `, and ${run.audit.independent ? "another" : "the same model"} checked them against the record${run.audit.repaired ? " and had them corrected" : ""}` : ""
     }.`,
-    `That took ${plural(arm.calls, "call")}${arm.wall_seconds === null ? "" : ` and ${duration(arm.wall_seconds)}`}.`,
+    `${hasStopped(arm) ? "It stopped before the end, after" : "That took"} ${plural(arm.calls, "call")}${arm.wall_seconds === null ? "" : ` and ${duration(arm.wall_seconds)}`}.`,
   ];
   return sentences.join(" ");
 }

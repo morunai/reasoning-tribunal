@@ -1,8 +1,9 @@
 /** What the first screen counts and picks. Pure functions of the bundle: every number is a count of recorded things. */
 import type { Bundle, Digest, Entry, EpistemicClass, Finding, Status, TribunalRun } from "@/lib/bundle-types";
+import { hasStopped, reportedFor, stopReason } from "@/lib/effort";
 import { duration, integer } from "@/lib/format";
 import { disagreements, reviewChanges, type DiffSegment, type KeyFinding, type ReviewChange } from "@/lib/narrative";
-import { splitLead } from "@/components/shared/long-text";
+import { sentences, splitLead } from "@/components/shared/long-text";
 import { wayNames } from "@/lib/ways";
 import type { UnitGroup } from "@/components/shared/charts";
 
@@ -38,17 +39,8 @@ export const CLASS_OF: Record<Status, EpistemicClass> = {
   unresolved: "unresolved",
 };
 
-/** The most characters of a claim that the figure shows, and that the exporter accepts. Of a longer one in an older bundle the evidence panel has all. */
+/** The most characters of a claim that fit into a circle, and that the exporter accepts. A longer one in an older bundle is drawn on a card. */
 export const CLAIM_LIMIT = 120;
-
-/** Whole words up to the limit, with a mark where the others were. */
-export function clampWords(text: string, limit = CLAIM_LIMIT): string {
-  if (text.length <= limit) return text;
-  const cut = text.slice(0, limit - 1);
-  // A word that ends exactly at the cut is whole.
-  const whole = /\s/.test(text[limit - 1]!) ? cut : cut.replace(/\s+\S*$/, "");
-  return `${whole.replace(/[\s,;:.]+$/, "")}\u2026`;
-}
 
 /** Sets the size of the type and of the circle around it, so that a claim is wide rather than tall. */
 export const claimLength = (text: string): "short" | "medium" | "long" | "longest" => (text.length <= 24 ? "short" : text.length <= 52 ? "medium" : text.length <= 84 ? "long" : "longest");
@@ -84,16 +76,21 @@ export interface CostRow {
   seconds: number | null;
   /** Written by the models. Null when nobody reported any. */
   tokens: number | null;
+  /** `for 5 of 10 attempts`, where the tokens cover only some of them. */
+  covers: string;
+  /** The recorded reason, where the run did not finish. Its numbers are then no cost to compare. */
+  stopped: string | null;
 }
 
 /** Under the same names as everywhere, in their short form. */
 export function costRows(bundle: Bundle): CostRow[] {
   const names = wayNames(bundle.arms, { short: true });
-  return bundle.arms.map((arm) => ({ arm: arm.id, name: names.get(arm.id)!, seconds: arm.wall_seconds, tokens: arm.output_tokens.sum }));
+  return bundle.arms.map((arm) => ({ arm: arm.id, name: names.get(arm.id)!, seconds: arm.wall_seconds, tokens: arm.output_tokens.sum, covers: reportedFor(arm.output_tokens), stopped: hasStopped(arm) ? stopReason(arm) : null }));
 }
 
-export const costWords = ({ seconds, tokens }: CostRow) =>
-  `${seconds === null ? "time not reported" : duration(seconds)}, ${tokens === null ? "tokens not reported" : `${integer(tokens)} tokens written`}`;
+const used = ({ seconds, tokens, covers }: CostRow) =>
+  `${seconds === null ? "time not reported" : duration(seconds)}, ${tokens === null ? "tokens not reported" : `${integer(tokens)} tokens written${covers && ` (reported ${covers})`}`}`;
+export const costWords = (row: CostRow) => (row.stopped === null ? used(row) : `Used until then: ${used(row)}`);
 
 // ---------------------------------------------------------------- The answer without a digest
 
@@ -174,37 +171,55 @@ export function changePreview(run: TribunalRun, digest: Digest | null): ChangePr
   return change && { count: reworded.length, told: null, change };
 }
 
-/** Words at the start or the end of a kept stretch, with a mark where the others were. */
-const startOf = (text: string, length: number) => (text.length <= length ? text : `${text.slice(0, length).replace(/\s+\S*$/, "")} …`);
-const endOf = (text: string, length: number) => (text.length <= length ? text : `… ${text.slice(-length).replace(/^\S*\s+/, "")}`);
+/** The first or the last sentence of a kept stretch, with a mark where the others were. */
+const startOf = (text: string) => {
+  const [first, ...rest] = sentences(text);
+  return rest.length ? `${first!.trimEnd()} …` : text;
+};
+const endOf = (text: string) => {
+  const all = sentences(text);
+  return all.length > 1 ? `… ${all.at(-1)}` : text;
+};
 
 /**
- * A long comparison without its long unchanged stretches: a few words on each side of a change stay, the others give way to
- * a mark. No changed word is left out.
+ * A long comparison without its long unchanged stretches: the sentence on each side of a change stays, the others give way
+ * to a mark. No changed word is left out and no sentence is cut.
  */
-export function condense(segments: readonly DiffSegment[], context = 90): DiffSegment[] {
+export function condense(segments: readonly DiffSegment[], long = 225): DiffSegment[] {
   return segments.map((segment, i) => {
-    if (segment.kind !== "kept" || segment.text.length <= context * 2.5) return segment;
+    if (segment.kind !== "kept" || segment.text.length <= long) return segment;
     const [first, last] = [i === 0, i === segments.length - 1];
     if (first && last) return segment;
-    const text = first ? endOf(segment.text, context) : last ? startOf(segment.text, context) : `${startOf(segment.text, context)} ${endOf(segment.text, context)}`.replace("… …", "…");
-    return { kind: "kept", text };
+    if (first) return { kind: "kept", text: endOf(segment.text) };
+    if (last) return { kind: "kept", text: startOf(segment.text) };
+    const all = sentences(segment.text);
+    return all.length > 2 ? { kind: "kept", text: `${all[0]!.trimEnd()} … ${all.at(-1)}` } : segment;
   });
 }
 
-/** A comparison around its first change, up to about `limit` characters. Only unchanged words are left out, and marked. */
-export function excerpt(segments: readonly DiffSegment[], limit = 280, context = 48): DiffSegment[] {
+/** A comparison around its first change, in whole sentences, up to about `limit` characters. Only unchanged words are left out, and marked. */
+export function excerpt(segments: readonly DiffSegment[], limit = 280): DiffSegment[] {
   const shown: DiffSegment[] = [];
   let length = 0;
   for (const [i, segment] of segments.entries()) {
     const last = i === segments.length - 1;
-    const enough = segment.kind === "kept" && i > 0 && length + segment.text.length > limit;
-    const text = segment.kind !== "kept" ? segment.text : i === 0 && !last ? endOf(segment.text, context) : enough ? startOf(segment.text, context) : segment.text;
+    const enough = segment.kind === "kept" && i > 0 && length + segment.text.length > limit && sentences(segment.text).length > 1;
+    const text = segment.kind !== "kept" ? segment.text : i === 0 && !last ? endOf(segment.text) : enough ? startOf(segment.text) : segment.text;
     shown.push({ kind: segment.kind, text });
     length += text.length;
     if (enough) break;
   }
   return shown;
+}
+
+/** The first `length` characters of a comparison. */
+export function cutAt(segments: readonly DiffSegment[], length: number): DiffSegment[] {
+  let left = length;
+  return segments.flatMap((segment) => {
+    const text = segment.text.slice(0, Math.max(0, left));
+    left -= segment.text.length;
+    return text ? [{ kind: segment.kind, text }] : [];
+  });
 }
 
 /** The records behind a retold finding, in the order in which it names them. */

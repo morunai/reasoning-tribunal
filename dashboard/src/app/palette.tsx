@@ -61,10 +61,10 @@ export function Palette({ open, onOpenChange }: { open: boolean; onOpenChange: (
     };
     const account = digest
       ? [
+          ...told("changes", digest.changed.map((c) => ({ title: c.title, text: `${c.plain_before} ${c.plain_after} ${c.why}`, go: () => openChange(c.change_ref) }))),
           ...told("findings", digest.key_findings),
           ...told("revealed", digest.revealed),
           ...told("disagreements", digest.disagreements.map((d) => ({ title: d.topic, text: d.how }))),
-          ...told("changes", digest.changed.map((c) => ({ title: c.title, text: `${c.plain_before} ${c.plain_after} ${c.why}`, go: () => openChange(c.change_ref) }))),
           ...told("uncertainty", digest.uncertain.map((u) => ({ title: u.text, text: u.who_could_answer ?? "" }))),
         ]
       : [];

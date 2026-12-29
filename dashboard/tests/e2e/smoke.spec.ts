@@ -199,7 +199,7 @@ test("the palette opens with the keyboard and jumps to a section, a tool and an 
   await expect(palette.getByRole("combobox")).toBeFocused();
   await expect(palette.getByRole("option", { name: "Summary" })).toHaveAttribute("aria-selected", "true");
   await page.keyboard.press("ArrowDown");
-  await expect(palette.getByRole("option", { name: "Key findings" })).toHaveAttribute("aria-selected", "true");
+  await expect(palette.getByRole("option", { name: "What review changed" })).toHaveAttribute("aria-selected", "true");
   await page.keyboard.type("still uncertain");
   await expect(palette.getByRole("option").first()).toContainText("Still uncertain");
   await page.keyboard.press("Enter");
@@ -290,6 +290,9 @@ test("J and K go through the parts, and the letters can be switched off", async 
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.locator("#summary").getByRole("button", { name: "What review changed" }).locator("kbd")).toHaveText("J");
+  await page.keyboard.press("j");
+  await expect(page.locator("#changes")).toBeFocused();
   await page.keyboard.press("j");
   await expect(page.locator("#findings")).toBeFocused();
   await expect(page.getByRole("navigation", { name: "Parts of this page" }).getByRole("link", { name: "Key findings" })).toHaveAttribute("aria-current", "location");

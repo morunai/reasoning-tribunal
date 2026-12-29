@@ -19,6 +19,7 @@ export function Select({
   onChange,
   labelHidden = false,
   inline = false,
+  wrap = false,
   className,
 }: {
   label: ReactNode;
@@ -28,6 +29,8 @@ export function Select({
   labelHidden?: boolean;
   /** Label beside the box instead of above it. */
   inline?: boolean;
+  /** Labels that are sentences: they run over several lines and are not cut. */
+  wrap?: boolean;
   className?: string;
 }) {
   const id = useId();
@@ -148,10 +151,10 @@ export function Select({
         aria-activedescendant={open ? `${id}-${active}` : undefined}
         onClick={() => (open ? setOpen(false) : show())}
         onKeyDown={onKeyDown}
-        className={cn("field flex w-full items-center gap-2 text-left", inline && "h-8 w-auto", open && "border-foreground")}
+        className={cn("field flex w-full items-center gap-2 text-left", inline && "h-8 w-auto", wrap && "h-auto min-h-[2.125rem] py-1.5 pointer-coarse:min-h-11", open && "border-foreground")}
       >
         {current?.code && <span className="font-mono text-[13px] text-foreground">{current.code}</span>}
-        <span className="min-w-0 flex-1 truncate">{current?.label ?? "Choose"}</span>
+        <span className={cn("min-w-0 flex-1", !wrap && "truncate")}>{current?.label ?? "Choose"}</span>
         <ChevronDown aria-hidden className="size-3.5 flex-none text-muted-foreground" />
       </button>
       {open && (
@@ -185,7 +188,7 @@ export function Select({
                 )}
               >
                 {choice.code && <span className="font-mono text-[13px] whitespace-nowrap">{choice.code}</span>}
-                <span className="truncate">{choice.label}</span>
+                <span className={wrap ? "min-w-0" : "truncate"}>{choice.label}</span>
               </div>
             </div>
           ))}

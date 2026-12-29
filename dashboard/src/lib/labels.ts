@@ -190,8 +190,8 @@ export const CONCESSION: Record<Concession, string> = {
 
 export const ARM_STATUS: Record<ArmStatus, string> = {
   complete: "complete",
-  partial: "partial",
-  failed: "failed",
+  partial: "stopped partway",
+  failed: "stopped, failed",
   not_run: "not run",
 };
 

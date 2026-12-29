@@ -6,7 +6,9 @@ import { BarSet } from "@/components/shared/charts";
 import { DataTable } from "@/components/shared/data-table";
 import { DisclosureSection } from "@/components/shared/disclosure";
 import { LayerMark } from "@/components/shared/layer-mark";
+import { StoppedRuns } from "@/components/shared/stopped";
 import type { Arm, Total } from "@/lib/bundle-types";
+import { hasStopped, reportedFor, stopReason, stoppedText } from "@/lib/effort";
 import { bytes, dollars, duration, integer, NONE } from "@/lib/format";
 import { ARM_STATUS } from "@/lib/labels";
 import { referenceArm } from "@/lib/selectors";
@@ -18,7 +20,7 @@ interface Measure {
   label: string;
   value: (arm: Arm) => number | null;
   format: (value: number) => string;
-  /** Set for sums that can cover some of the calls only. */
+  /** Set for sums that can cover some of the attempts only. */
   total?: (arm: Arm) => Total;
   note: string;
 }
@@ -28,15 +30,14 @@ const MEASURES: Measure[] = [
   { id: "out", label: "Tokens written", value: (a) => a.output_tokens.sum, format: integer, total: (a) => a.output_tokens, note: "Everything the models wrote, rejected replies included." },
   { id: "in", label: "Tokens read", value: (a) => a.input_tokens.sum, format: integer, total: (a) => a.input_tokens, note: "Everything sent to the models. Token counts include cached input and are not cost." },
   { id: "calls", label: "Model calls", value: (a) => a.calls, format: integer, note: "Requests to a model. A repetition after a rejected reply is an attempt, not a call." },
-  { id: "cost", label: "Cost reported", value: (a) => a.cost_usd.sum, format: dollars, total: (a) => a.cost_usd, note: "Only what a provider reported. A sum that covers some of the calls is not the whole cost." },
+  { id: "cost", label: "Cost reported", value: (a) => a.cost_usd.sum, format: dollars, total: (a) => a.cost_usd, note: "Only what a provider reported. A sum that covers some of the attempts is not the whole cost." },
 ];
-
-const partial = (total: Total | undefined) => (total && total.sum !== null && total.reported < total.of ? `for ${total.reported} of ${total.of} calls` : "");
 
 function barText(measure: Measure, arm: Arm): string {
   const value = measure.value(arm);
-  if (value === null) return arm.status === "not_run" || arm.status === "failed" ? ARM_STATUS[arm.status] : "not reported";
-  return [measure.format(value), partial(measure.total?.(arm))].filter(Boolean).join(" ");
+  if (arm.status === "not_run") return ARM_STATUS.not_run;
+  const text = value === null ? null : [measure.format(value), reportedFor(measure.total?.(arm))].filter(Boolean).join(" ");
+  return hasStopped(arm) ? stoppedText(text, measure.id === "time" ? "after" : "at") : (text ?? "not reported");
 }
 
 const ArmTitle = ({ arm, names }: { arm: Arm; names: ReadonlyMap<string, string> }) => (
@@ -75,9 +76,9 @@ export function Effort() {
               >
                 <span className="label block text-muted-foreground">{m.label}</span>
                 <span className="mt-1.5 block text-[20px] leading-tight font-semibold tracking-[-0.03em] text-strong">{value === null ? NONE : m.format(value)}
-                  {partial(m.total?.(main)) && <span className="type-note ml-2 font-normal tracking-normal text-muted-foreground">{partial(m.total?.(main))}</span>}
+                  {reportedFor(m.total?.(main)) && <span className="type-note ml-2 font-normal tracking-normal text-muted-foreground">{reportedFor(m.total?.(main))}</span>}
                 </span>
-                <span className="type-note mt-1 block text-faint">{wayNames(arms, { short: true }).get(main.id)}</span>
+                <span className="type-note mt-1 block text-faint">{wayNames(arms, { short: true }).get(main.id)}{hasStopped(main) && ", until it stopped"}</span>
               </button>
             );
           })}
@@ -87,8 +88,9 @@ export function Effort() {
             label={`${measure.label}, every way of asking`}
             nameWidth="15rem"
             className="gap-4"
-            bars={arms.map((arm) => ({ id: arm.id, name: <ArmTitle arm={arm} names={names} />, value: measure.value(arm), text: barText(measure, arm), marked: arm === main }))}
+            bars={arms.map((arm) => ({ id: arm.id, name: <ArmTitle arm={arm} names={names} />, value: measure.value(arm), text: barText(measure, arm), marked: arm === main, stopped: hasStopped(arm) }))}
           />
+          <StoppedRuns arms={arms} names={names} className="mt-6" />
         </div>
         <p className="type-note border-t border-border px-5 py-3.5 text-muted-foreground @4xl:px-6">
           <span className="text-foreground">This is effort, not how good the answer was.</span> {measure.note}
@@ -117,7 +119,7 @@ function Multiples() {
   return (
     <>
       <p className="measure type-note mb-3 text-muted-foreground">
-        Arm A is one call to one model (<span className="machine">{reference.participants.join(", ")}</span>). 2× means twice as much. Arms with another model differ in more than the method.
+        Arm A is one call to one model (<span className="machine">{reference.participants.join(", ")}</span>). 2× means twice as much. Arms with another model differ in more than the method.{arms.some(hasStopped) && " A run that stopped has no multiple, because what it would have taken to the end is not known."}
       </p>
       <DataTable
         label="Effort relative to arm A"
@@ -126,10 +128,10 @@ function Multiples() {
         marked={(arm) => arm.kind === "tribunal"}
         columns={[
           { id: "arm", header: "Way of asking", cell: (arm) => <ArmTitle arm={arm} names={names} />, className: "min-w-52" },
-          { id: "calls", header: "Calls", numeric: true, cell: (arm) => multipleText(multiple(arm.calls, reference.calls)) },
-          { id: "in", header: "Tokens read", numeric: true, cell: (arm) => <Times {...tokenMultiple(arm.input_tokens, reference.input_tokens)} /> },
-          { id: "out", header: "Tokens written", numeric: true, cell: (arm) => <Times {...tokenMultiple(arm.output_tokens, reference.output_tokens)} /> },
-          { id: "time", header: "Time", numeric: true, cell: (arm) => multipleText(multiple(arm.wall_seconds, reference.wall_seconds)) },
+          { id: "calls", header: "Calls", numeric: true, cell: (arm) => (hasStopped(arm) ? "stopped" : multipleText(multiple(arm.calls, reference.calls))) },
+          { id: "in", header: "Tokens read", numeric: true, cell: (arm) => (hasStopped(arm) ? "stopped" : <Times {...tokenMultiple(arm.input_tokens, reference.input_tokens)} />) },
+          { id: "out", header: "Tokens written", numeric: true, cell: (arm) => (hasStopped(arm) ? "stopped" : <Times {...tokenMultiple(arm.output_tokens, reference.output_tokens)} />) },
+          { id: "time", header: "Time", numeric: true, cell: (arm) => (hasStopped(arm) ? "stopped" : multipleText(multiple(arm.wall_seconds, reference.wall_seconds))) },
         ]}
       />
     </>
@@ -145,7 +147,7 @@ export function EffortTables() {
         <Multiples />
       </DisclosureSection>
       <DisclosureSection title="Every number" hint="models, status, tokens, attempts, rejections, cost" origin="experiment">
-        <p className="measure type-note mb-3 text-muted-foreground">A sum covers only the calls for which the provider reported a value. Where that is not all of them, the table says how many.</p>
+        <p className="measure type-note mb-3 text-muted-foreground">A sum covers only the attempts for which the provider reported a value. Where that is not all of them, the table says how many.</p>
         <ArmsTable arms={arms} />
         <h3 className="mt-8 mb-1 text-[16px] font-medium">Attempts and cost</h3>
         <p className="measure type-note mb-3 text-muted-foreground">An attempt is rejected when the reply breaks a rule; the model is then asked again. A tribunal reply has more rules to break than a single model's reply.</p>
@@ -154,15 +156,15 @@ export function EffortTables() {
           rows={arms}
           rowKey={(arm) => arm.id}
           columns={[
-            { id: "arm", header: "Arm", cell: (arm) => <span className="machine">{arm.id}</span> },
+            { id: "arm", header: "Arm", cell: (arm) => <><span className="machine">{arm.id}</span>{hasStopped(arm) && <span className="block text-muted-foreground">{ARM_STATUS[arm.status]}</span>}</> },
             { id: "calls", header: "Calls", numeric: true, cell: (arm) => integer(arm.calls) },
             { id: "attempts", header: "Attempts", numeric: true, cell: (arm) => integer(arm.attempts) },
             { id: "rejected", header: "Rejected", numeric: true, cell: (arm) => integer(arm.rejected) },
             { id: "failed", header: "Failed", numeric: true, cell: (arm) => integer(arm.failed) },
             { id: "largest", header: "Largest request", numeric: true, cell: (arm) => bytes(arm.largest_request_bytes) },
             { id: "cost", header: "Cost", numeric: true, cell: (arm) => dollars(arm.cost_usd.sum) },
-            { id: "from", header: "Cost reported for", numeric: true, cell: (arm) => `${arm.cost_usd.reported} of ${arm.cost_usd.of} calls` },
-            { id: "error", header: "Error", cell: (arm) => (arm.error ? `${arm.error.kind}: ${arm.error.message}` : "none"), className: "min-w-40" },
+            { id: "from", header: "Cost reported for", numeric: true, cell: (arm) => `${arm.cost_usd.reported} of ${arm.cost_usd.of} attempts` },
+            { id: "error", header: "Error", cell: (arm) => (arm.error || hasStopped(arm) ? stopReason(arm) : "none"), className: "min-w-40" },
           ]}
         />
       </DisclosureSection>

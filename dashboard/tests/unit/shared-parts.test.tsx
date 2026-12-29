@@ -1,6 +1,7 @@
 /** The shared parts, rendered to text. */
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
+import { ArmsTable } from "@/components/shared/arms-table";
 import { BarSet, UnitStrip } from "@/components/shared/charts";
 import { compareWording } from "@/lib/narrative";
 import { DiffLines, DiffText } from "@/components/shared/diff";
@@ -13,6 +14,7 @@ import { Headline } from "@/components/shared/two-tone";
 import type { Finding, ReviewedLink } from "@/lib/bundle-types";
 import { OBJECT_STATUS, ORIGIN, type ObjectStatus } from "@/lib/labels";
 import { findingStatus, firstConfirmed } from "@/lib/selectors";
+import { stopped } from "../fixtures/bundles";
 
 it("a layer is told by an attribute and by its label", () => {
   for (const origin of ["experiment", "post_hoc_analysis", "decision_recommendation"] as const) {
@@ -107,6 +109,20 @@ it("bars and units carry their numbers as text, and a missing value is said", ()
   // Two units and the one in the legend.
   expect(units.match(/data-fill="solid"/g)).toHaveLength(3);
   expect(units).not.toContain('data-fill="open"');
+});
+
+it("a bar of a run that stopped is not drawn like a finished one", () => {
+  const html = renderToStaticMarkup(<BarSet label="Time" bars={[{ name: "A", value: 10, text: "10 s" }, { name: "B", value: 9, text: "stopped after 9 s", stopped: true }]} />);
+  expect(html.match(/data-stopped/g)).toHaveLength(1);
+});
+
+it("the table of runs says of every number of a stopped run that it is one, and gives the reason", () => {
+  const text = renderToStaticMarkup(<ArmsTable arms={stopped().arms.filter((a) => a.id === "E-codex")} />).replace(/<[^>]+>/g, " ");
+  expect(text).toContain("stopped, failed");
+  expect(text).toContain("transport: The invented provider reports a usage limit.");
+  expect(text.match(/until it stopped/g)).toHaveLength(4);
+  expect(text).toContain("6 of 12 attempts");
+  expect(text).not.toMatch(/of 12 calls/);
 });
 
 it("a headline of two sentences is dimmed and bright, a single one only bright", () => {

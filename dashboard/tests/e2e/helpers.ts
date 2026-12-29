@@ -27,6 +27,10 @@ export const fits = async (page: Page, what: string) => {
   expect(over, `${what} is wider than the screen`).toBeLessThanOrEqual(0);
 };
 
+/** The same after the window was resized under an open page: the bar changes its form one render later. */
+export const settles = (page: Page, what: string) =>
+  expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), `${what} is wider than the screen`).toBeLessThanOrEqual(0);
+
 /** The evidence panel beside the page, and the same as a sheet on narrow screens. */
 export const panel = (page: Page) => page.getByRole("complementary", { name: "Evidence" });
 export const sheet = (page: Page) => page.getByRole("dialog", { name: "Evidence" });

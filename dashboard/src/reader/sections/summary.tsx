@@ -27,6 +27,8 @@ export function Summary(_: SectionProps) {
   const phone = useMedia("(max-width: 639px)");
   const narrow = useMedia("(max-width: 1099px)");
   const has = (id: string) => sections.some((s) => s.id === id);
+  // The key J leads to the part after this one, so it is named on the button that leads there too.
+  const next = sections[1]?.id;
   const source = arm ?? bundle.arms[0];
   const answered = source ? armAnswer(source) : { text: null, reason: "The bundle has no run." };
   const own = answered.text ? answerText(answered.text, !run) : null;
@@ -103,18 +105,18 @@ export function Summary(_: SectionProps) {
   const actions = (
     <div key="actions" className="hero-actions no-print flex flex-wrap items-center gap-2.5 max-sm:gap-2 max-sm:[&>*]:grow max-sm:[&>*]:px-3">
       {has("findings") && (
-        <Button size="lg" onClick={() => goToPart("findings")} iconRight={<Kbd onButton>J</Kbd>}>
+        <Button size="lg" onClick={() => goToPart("findings")} iconRight={next === "findings" ? <Kbd onButton>J</Kbd> : undefined}>
           Read the findings
         </Button>
       )}
-      <ButtonLink size="lg" variant="secondary" href={href(run ? "research/argument" : "research/evidence")} iconRight={<Kbd>R</Kbd>}>
-        {run ? "Explore the argument" : "Explore the evidence"}
-      </ButtonLink>
       {preview && (
-        <Button size="lg" variant="ghost" className="max-lg:hidden" onClick={() => goToPart("changes")} iconRight={<ArrowDown />}>
+        <Button size="lg" variant="secondary" onClick={() => goToPart("changes")} iconRight={next === "changes" ? <Kbd>J</Kbd> : <ArrowDown />}>
           What review changed
         </Button>
       )}
+      <ButtonLink size="lg" variant={preview ? "ghost" : "secondary"} href={href(run ? "research/argument" : "research/evidence")} iconRight={<Kbd>R</Kbd>}>
+        {run ? "Explore the argument" : "Explore the evidence"}
+      </ButtonLink>
     </div>
   );
   const cells = !support ? null : phone ? (

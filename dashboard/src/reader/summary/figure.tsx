@@ -8,7 +8,8 @@
 import { X } from "lucide-react";
 import { useAppearance } from "@/app/settings";
 import { Cite } from "@/components/shared/citation";
-import { splitLead } from "@/components/shared/long-text";
+import { Shortened } from "@/components/shared/clamp";
+import { wholeSentences } from "@/components/shared/long-text";
 import { sourceName } from "@/components/shared/quote";
 import { useEvidence } from "@/evidence/evidence-context";
 import type { DigestPivot, DigestReview, TribunalRun } from "@/lib/bundle-types";
@@ -17,7 +18,7 @@ import { CLAIM_KIND } from "@/lib/labels";
 import { pivotRef } from "@/lib/resolver";
 import { cn } from "@/lib/utils";
 import { Disputed } from "../disputed";
-import { CLAIM_LIMIT, claimLength, clampWords, type AnswerPassage } from "./model";
+import { CLAIM_LIMIT, claimLength, type AnswerPassage } from "./model";
 
 interface FigureProps {
   /** What the figure shows, above it. */
@@ -74,28 +75,18 @@ const BrokenOff = ({ className }: { className?: string }) => (
   </span>
 );
 
-/** Cut for the eye only: paper, the evidence panel and whoever listens have all of it. A first sentence that fits is not cut. */
-function Shortened({ text, limit }: { text: string; limit: number }) {
-  const [lead] = splitLead(text);
-  const shown = lead.length <= limit ? lead : clampWords(text, limit);
-  if (shown === text) return text;
-  return (
-    <>
-      <span aria-hidden className="print:hidden">
-        {shown}
-      </span>
-      <span className="sr-only print:not-sr-only">{text}</span>
-    </>
-  );
-}
+/** So many characters of a passage and of the note on what is missing are shown, in whole sentences. A click opens the rest. */
+const [QUOTE, NOTE] = [130, 170];
 
 const ABSENT = "Not in the record";
 
 function Figure({ caption, aside, sources, lang, claim, missing, review, note }: FigureProps) {
   const [appearance] = useAppearance();
   const { open, current } = useEvidence();
-  const circle = appearance === "mono";
-  const length = claimLength(claim.text);
+  const shown = wholeSentences(claim.text, CLAIM_LIMIT);
+  // A sentence that is too long for a circle is not cut. It gets a card, which grows with it.
+  const circle = appearance === "mono" && shown.length <= CLAIM_LIMIT;
+  const length = claimLength(shown);
 
   const passages = (
     <ul className="grid gap-2 sm:auto-rows-fr">
@@ -105,7 +96,9 @@ function Figure({ caption, aside, sources, lang, claim, missing, review, note }:
             <span lang={lang} className="type-note leading-[1.4]! text-muted-foreground">
               {source.label}
             </span>
-            <q className="type-small line-clamp-3 text-[14px]! leading-[1.42]! text-strong">{source.quote}</q>
+            <span className="type-small text-[14px]! leading-[1.42]! text-strong">
+              <Shortened as="q" text={source.quote} limit={QUOTE} />
+            </span>
           </button>
         </li>
       ))}
@@ -129,8 +122,8 @@ function Figure({ caption, aside, sources, lang, claim, missing, review, note }:
           <span lang={lang}>{missing.label}</span>
           <span>{ABSENT}</span>
         </span>
-        <span lang={lang} className="type-small mt-0.5 line-clamp-3 text-[14px]! leading-[1.45]! text-foreground print:line-clamp-none">
-          <Shortened text={missing.note} limit={170} />
+        <span lang={lang} className="type-small mt-0.5 text-[14px]! leading-[1.45]! text-foreground">
+          <Shortened text={missing.note} limit={NOTE} />
         </span>
       </button>
     </>

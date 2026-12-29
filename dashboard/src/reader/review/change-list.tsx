@@ -63,7 +63,7 @@ export function ChangeList({ items, chosen, onChoose, className }: Props & { cla
               <span className="flex h-[1.375em] items-center">
                 <StandingGlyph value={item.standing} word />
               </span>
-              <span lang={item.lang} className="line-clamp-2 min-w-0">
+              <span lang={item.lang} className="min-w-0">
                 {item.title}
               </span>
             </a>
@@ -113,6 +113,7 @@ export function ChangePicker({ items, chosen, onChoose, className }: Props & { c
     <div className={cn("no-print flex items-end gap-2 border-b border-border p-3", className)}>
       <Select
         className="flex-1"
+        wrap
         label={`Change ${at + 1} of ${items.length}`}
         value={chosen}
         onChange={onChoose}

@@ -59,8 +59,8 @@ The workflow `checks` runs the unit tests and `pnpm build`, which ends with this
 
 ## The product in short
 
-- **Reader.** The default. A first screen with the conclusion, how well it is supported, what is uncertain and why it matters; then findings, disagreements, what review changed, other explanations, open questions, advice and method. A section is there only if the bundle has material for it.
-- **The digest.** The Reader speaks in the plain words of the bundle's digest, which a model wrote after the run and which is marked so. Without a digest it uses the run's own recorded text. The conclusion, its support and why it matters show their first lines; a longer text ends in "More", and paper has all of it. Beside the conclusion, and beside every part of which nothing was checked, stands whether a second model checked it; "How it was done" names everything that was not.
+- **Reader.** The default. A first screen with the conclusion, what it rests on, what is uncertain and why it matters; then what review changed, findings, disagreements, other explanations, open questions, advice and method. A section is there only if the bundle has material for it.
+- **The digest.** The Reader speaks in the plain words of the bundle's digest, which a model wrote after the run and which is marked so. Without a digest it uses the run's own recorded text. The conclusion, its support and why it matters show their first whole sentences; a longer text ends in "More", and paper has all of it. Beside the conclusion, and beside every part of which nothing was checked, stands whether a second model checked it; "How it was done" names everything that was not.
 - **Evidence panel.** The one small number behind a sentence opens the exact quotations of all of its sources, each inside its passage, beside the page, which makes room for it, or on narrower screens as a sheet. Closing it gives back the place and the focus.
 - **Research.** Evidence, argument, timeline, hypotheses, benchmark, decision study, reports and provenance, with the run chosen at the side.
 
@@ -105,6 +105,8 @@ To let the panel show a new kind of object, add it to `Resolved` in `src/lib/res
 - A challenge that a rewrite answered is "closed by the run's rule", never "settled" or "checked": nobody looked at the new wording.
 - The figure of the first screen does not say which passage speaks for the claim, because a bundle does not say it.
 - An empty list in a bundle means that nothing is listed there, not that there is nothing. Say the first.
+- A run that failed or stopped partway is "stopped" wherever its effort is shown, with the recorded reason (`src/lib/effort.ts`, `StoppedRuns`). What it used until then has a broken outline or no bar, and no multiple. A `Total` counts attempts, so its text says "attempts", never "calls".
+- A text of the Reader is shortened between sentences, never inside one: `Clamp`, `Shortened`, `wholeSentences`. No `line-clamp` there.
 - Scores and links keep who gave them: show every assessor and every review status, never one of several.
 - Bars that are compared with each other share one scale (`max`). Rows keep the order of the bundle.
 - Every object shows its layer by a small square and a word, a recommendation also by a double edge; its status by a shape and a word. Never by colour. A dashed edge around a card means that what should be there is missing.
@@ -138,13 +140,13 @@ A section is one file in `src/reader/sections/` with one named export. Their lar
 | Id | File | Export | In the rail | Material in `narrative.ts` and the digest |
 |---|---|---|---|---|
 | `summary` | `summary.tsx` | `Summary` | Summary | `digest.conclusion`, `.support`, `.pivot` (the hero figure), `.uncertain`, `.why_it_matters`; else `armAnswer`, `uncertainty` |
+| `changes` | `review-changes.tsx` | `ReviewChanges` | What review changed | `reviewChanges(run)`, titles from `digest.changed` by `change_ref` |
 | `findings` | `key-findings.tsx` | `KeyFindings` | Key findings | `digest.key_findings`; else `keyFindings(run)` |
 | `revealed` | `revealed.tsx` | `Revealed` | What it revealed | `digest.revealed`; else `run.blind_spots` |
 | `disagreements` | `disagreements.tsx` | `Disagreements` | Where they disagreed | `digest.disagreements`; else `disagreements(run)`, `agreements(run)` |
-| `changes` | `review-changes.tsx` | `ReviewChanges` | What review changed | `reviewChanges(run)`, titles from `digest.changed` by `change_ref` |
 | `interpretations` | `explanations.tsx` | `Explanations` | Other explanations | `bundle.analysis.hypotheses`; else `participants[].alternative_readings` |
 | `uncertainty` | `uncertainty.tsx` | `Uncertainty` | Still uncertain | `digest.uncertain` with `who_could_answer`; else `uncertainty(run)` |
-| `recommendation` | `recommendation.tsx` | `Recommendation` | Recommendation | `digest.recommendation` and `bundle.analysis.decision` |
+| `recommendation` | `recommendation.tsx` | `Recommendation` | Recommendation | `digest.recommendation` and `bundle.analysis.decision`: steps and conditions first, then two reasons, the others folded |
 | `method` | `method.tsx` | `Method` | How it was done | `digest.method`; `effortComparison(bundle)`, `run.limitations` |
 | `deeper` | `go-deeper.tsx` | `GoDeeper` | Go deeper | `TOOLS` |
 
@@ -206,7 +208,7 @@ open("C:F3");      // or open("F3", "C")
 
 For every kind of object it shows, in this order: the claim with its layer and status in words; the exact quotations inside their whole passages, with source and lines, or, where the object quotes nothing itself, those of what it is built on (`quotesBehind`), and under an open question what else stands behind the same sentence; the recorded wording; who said what against it. Links, history and identifiers stand behind "Record details", closed in the Reader and open in Research. `open(ref, arm, trail)` takes the ids of everything behind one sentence, which the panel then goes through ("Evidence 1 of 5"). "Follow it in Research" goes where `researchHref(target)` says. `close()` gives the focus back to the opener and, if that has left the screen, the scroll position. From 1340 px on the panel stands beside the page, which gives it its width (`html[data-panel]`), stays usable and keeps the claim that was clicked at its height in the window; from 768 px it is a sheet from the right, below that a sheet from below with a handle. In Research an object can be pinned. The element has `data-object="D:F3"`, which the tests use.
 
-The claim of the hero figure opens as `pivot:<lang>` (`pivotRef` in `src/lib/resolver.ts`): the whole claim, the passages about it and what the record does not have. The exporter accepts at most 120 characters, and the figure shows no more (`CLAIM_LIMIT`); a longer claim in an older bundle is cut between words for the eye only. No reference in a bundle can name it, so the search leaves it out.
+The claim of the hero figure opens as `pivot:<lang>` (`pivotRef` in `src/lib/resolver.ts`): the whole claim, the passages about it and what the record does not have. The exporter accepts at most 120 characters, and no more fit into the circle (`CLAIM_LIMIT`); a longer sentence in an older bundle is drawn whole on a card. No reference in a bundle can name it, so the search leaves it out.
 
 ### Citations
 
@@ -235,14 +237,15 @@ Keys: `⌘K` or `Ctrl K` everywhere; `J` and `K` for the next and the previous s
 | `Tabs`, `TabsList`, `TabsTrigger`, `TabsContent` | Parts of a tool |
 | `Tooltip`, `Kbd`, `EmptyState` | `<Tooltip text>` around one control; `<Kbd onButton>` on the main button; `<EmptyState title description actions help size>`: what is missing in plain words, one sentence, one way on; counts and exporter options go into `help` |
 | `Headline` (`shared/two-tone.tsx`) | The `h1`: first sentence, or what stands before a colon or semicolon, dimmed; the rest bright on its own line; smaller from 41 characters on, and again from 91 |
-| `Clamp`, `Statement` (`shared/clamp.tsx`) | A few lines, and "More" only where at least two would be hidden; a first sentence set large with the rest under it |
+| `Clamp`, `Shortened`, `Statement` (`shared/clamp.tsx`) | The whole sentences that fit into a few lines, and "More" only where at least two lines would be hidden; the same by characters inside a button, where "More" is a word; a first sentence set large with the rest under it |
 | `RecordedText` (`shared/recorded.tsx`) | A recorded sentence in Research, word for word, its identifiers as links |
 | `wayNames` (`lib/ways.ts`) | The one name of a way of asking, in both halves; `short` for narrow cells |
 | `LayerMark`, `LayerBlock`, `LayerObject`, `ViewLayer` (`shared/layer-mark.tsx`) | The layer as square and word, beside a passage of text, at the foot of one object, of a whole tool |
 | `ClassWord`, `StatusWord` | What a claim rests on (`plain` for the Reader), what became of it. `<StatusWord status="contested">Still stands</StatusWord>` |
 | `Participant` (`shared/participant.tsx`) | `<Participant id first>objected</Participant>`; `first` for the first participant of the run |
 | `DiffText`, `DiffLines` (`shared/diff.tsx`) | `<DiffText segments side>` for recorded wordings, in one text or one side at a time; one text where `diff.inline` is true, side by side where `diff.marked` is. `<DiffLines before after lang>` for the plain sentences of a digest: "Before" and "After", with marks only where the two are nearly the same |
-| `BarSet`, `UnitStrip` (`shared/charts.tsx`) | `bars: { name, value, text, marked? }[]`, `value: null` with the reason as `text`; `groups: { name, count, fill }[]` with `fill` solid, half, soft, open, dashed, marked. At most one marked bar |
+| `BarSet`, `UnitStrip` (`shared/charts.tsx`) | `bars: { name, value, text, marked? }[]`, `value: null` with the reason as `text`, `stopped` for a run that did not finish; `groups: { name, count, fill }[]` with `fill` solid, half, soft, open, dashed, marked. At most one marked bar |
+| `StoppedRuns` (`shared/stopped.tsx`) | Under a comparison of effort: which runs stopped, and why. Nothing when all finished |
 | `BarPanel`, `DataTable`, `Facts`, `Section` | A bar set with a heading; a table (`marked` for one row); name and value pairs; a part of a tool |
 | `QuoteList`, `QuoteBlock`, `Passage`, `Marked` (`shared/quote.tsx`) | Exact words. `whole` puts them into the whole passage |
 | `DisclosureSection`, `DisclosureLine`, `openDisclosure(id)` | Parts that open on demand; `lazy` for canvases. Closed parts are printed, except lazy ones |

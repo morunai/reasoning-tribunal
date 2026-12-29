@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { TribunalRun } from "../../src/lib/bundle-types";
-import { aheadOf, changedBy, choiceText, criterionName, groupArms, listed, multiple, multipleText, studySummary, tokenMultiple } from "../../src/views/benchmark/model";
-import { demo, full } from "../fixtures/bundles";
+import { aheadOf, changedBy, choiceText, criterionName, groupArms, listed, multiple, multipleText, studySummary, tokenMultiple, triedText } from "../../src/views/benchmark/model";
+import { demo, full, stopped } from "../fixtures/bundles";
 
 const run = (id: string, bundle = demo()): TribunalRun => bundle.arms.find((a) => a.id === id)!.tribunal!;
 const total = (sum: number | null, reported = 1, of = 1) => ({ sum, reported, of, from: "" });
@@ -41,9 +41,9 @@ describe("multiples of arm A", () => {
     expect([1, 6, 17.44, 101.53, 0.37, 0.01, 0, null].map(multipleText)).toEqual(["1×", "6×", "17.4×", "102×", "0.4×", "under 0.1×", "0×", "–"]);
     expect([multiple(null, 2), multiple(2, null), multiple(2, 0), multiple(6, 2)]).toEqual([null, null, null, 3]);
   });
-  it("say when a sum covers only some calls", () => {
-    expect(tokenMultiple(total(20, 5, 7), total(10))).toEqual({ value: 2, partial: "reported for 5 of 7 calls" });
-    expect(tokenMultiple(total(20), total(10, 1, 2)).partial).toBe("arm A reported for 1 of 2 calls");
+  it("say when a sum covers only some attempts", () => {
+    expect(tokenMultiple(total(20, 5, 7), total(10))).toEqual({ value: 2, partial: "reported for 5 of 7 attempts" });
+    expect(tokenMultiple(total(20), total(10, 1, 2)).partial).toBe("arm A reported for 1 of 2 attempts");
     expect(tokenMultiple(total(20), total(10))).toEqual({ value: 2, partial: null });
     expect(tokenMultiple(total(null, 0, 7), total(10))).toEqual({ value: null, partial: null });
   });
@@ -73,6 +73,16 @@ describe("the decision study", () => {
   });
   it("lists names", () => {
     expect([[], ["A"], ["A", "B"], ["A", "B", "C"]].map(listed)).toEqual(["", "A", "A and B", "A, B and C"]);
+  });
+});
+
+describe("how many ways were tried", () => {
+  it("says how many came to an end, and once each only where that is so", () => {
+    const { arms } = demo();
+    expect(triedText(arms)).toBe("6 ways of asking, tried on the same case, once each. All finished.");
+    expect(triedText(stopped().arms)).toBe("6 ways of asking, tried on the same case, once each. 4 finished.");
+    expect(triedText([...arms, arms[0]!])).toBe("7 ways of asking, tried on the same case. All finished.");
+    expect(triedText([{ status: "failed", base_id: "A" }])).toBe("1 way of asking, tried on the same case, once. None finished.");
   });
 });
 

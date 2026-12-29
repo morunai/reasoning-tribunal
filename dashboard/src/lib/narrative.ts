@@ -733,7 +733,7 @@ export function effortComparison(bundle: Bundle): EffortComparison {
 
 // ---------------------------------------------------------------- (f) outline
 
-export const READER_PARTS = ["summary", "findings", "revealed", "disagreements", "changes", "interpretations", "uncertainty", "recommendation", "method"] as const;
+export const READER_PARTS = ["summary", "changes", "findings", "revealed", "disagreements", "interpretations", "uncertainty", "recommendation", "method"] as const;
 export type ReaderPartId = (typeof READER_PARTS)[number];
 /** Where the material of a part comes from: the digest, the analysis written after the run, or the run itself. */
 export type ReaderSource = "digest" | "analysis" | "run";
@@ -832,10 +832,10 @@ export function digestCheck(digest: Digest): DigestCheck {
     one("the claim it turns on", digest.pivot),
     one("the statement on its support", digest.support),
     one("why it matters", digest.why_it_matters),
+    many(digest.changed, "the retold changes", "retold change", "retold changes"),
     many(digest.key_findings, "the key findings", "key finding", "key findings"),
     many(digest.revealed, "everything under What it revealed", "point under What it revealed", "points under What it revealed"),
     many(digest.disagreements, "the disagreements", "disagreement", "disagreements"),
-    many(digest.changed, "the retold changes", "retold change", "retold changes"),
     many(digest.uncertain, "the open questions", "open question", "open questions"),
     one("the recommendation", digest.recommendation),
     one("how it was done", digest.method),
