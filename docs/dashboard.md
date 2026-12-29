@@ -6,6 +6,14 @@ It is for following a claim back to the words it rests on. It does not tell you 
 
 <img src="assets/dashboard-overview.png" alt="The first screen of the Reader: the question, the conclusion, the passages it turns on with an empty slot for the answer nobody has, and panels for support, open questions and what is at stake" width="100%">
 
+## Appearances
+
+There are two appearances on one layout, each in light and dark. Mono is the default: black and white surfaces and one blue for the active state and links. Glow has blue-grey surfaces, a violet accent and a soft light behind the figure. Switch in the menu at the top right or in the command palette. The choice is stored in the browser as a preference; nothing from a bundle is stored with it.
+
+<img src="assets/dashboard-glow.png" alt="The first screen of the Reader in the Glow appearance" width="100%">
+
+<img src="assets/dashboard-review.png" alt="The section on what review changed, with one change shown before and after" width="100%">
+
 *All pictures on this page show the synthetic demonstration, an invented case.*
 
 ## Run the demonstration

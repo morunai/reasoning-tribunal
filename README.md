@@ -191,6 +191,14 @@ pnpm dev                     # http://127.0.0.1:5173
 
 <img src="docs/assets/dashboard-overview.png" alt="The first screen of the Reader with the synthetic demonstration: the conclusion, the passages it turns on, and what supports it" width="100%">
 
+What review changed is shown the way a code review is: the first wording, the objection, and the rewrite with the changed words marked.
+
+<img src="docs/assets/dashboard-review.png" alt="The section on what review changed: a list of changes on the left, and one change with its wording before and after, the reason in plain words, and the recorded texts side by side" width="100%">
+
+The page comes in two appearances, each in light and dark: Mono, the default, and Glow.
+
+<img src="docs/assets/dashboard-glow.png" alt="The same first screen in the Glow appearance, with a violet accent and a soft light behind the figure" width="100%">
+
 [docs/dashboard.md](docs/dashboard.md) explains both halves, how to open your own results and what protects them. A small [decision study](docs/decision-study.md) asked whether several model roles decide better from the same findings than one model does. Its pilot result, on two cases with one run per method, is negative for the multi-agent method and establishes nothing general.
 
 ## Development
