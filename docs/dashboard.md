@@ -74,13 +74,13 @@ The run is chosen at the side.
 
 ## Three layers
 
-Every object says which layer it belongs to, with a label and a line style:
+Every object says which layer it belongs to, with a label and the small square before it:
 
-| Layer | Line | What it is |
+| Layer | Square | What it is |
 |---|---|---|
-| Recorded by the run | solid | The input, findings, statements, challenges and audit objections, as the run stored them |
-| Written after the run | dashed | The digest and the hypotheses. A model read the finished record, retold it and proposed explanations. The experiment did not test them |
-| Recommendation | double | The decision and the decision study: conditional advice from models |
+| Recorded by the run | full | The input, findings, statements, challenges and audit objections, as the run stored them |
+| Written after the run | dashed outline | The digest and the hypotheses. A model read the finished record, retold it and proposed explanations. The experiment did not test them |
+| Recommendation | a square in a square, and a double edge around it | The decision and the decision study: conditional advice from models |
 
 The exporter sets the layer. A file that claims another one is refused.
 
@@ -104,7 +104,7 @@ So every link of a hypothesis carries the status of a review: `unreviewed`, `con
 
 ## Privacy
 
-- **In memory only.** The page does not store the bundle. It stores three settings: the theme, the motion switch and the switch for one-letter shortcuts. Page titles and addresses hold no text of the bundle, but addresses can hold references such as `D:F3`.
+- **In memory only.** The page does not store the bundle. It stores three settings: the theme, the motion switch and the switch for single-key shortcuts. Page titles and addresses hold no text of the bundle, but addresses can hold references such as `D:F3`.
 - **This machine only.** The servers listen on `127.0.0.1`. `pnpm private` also refuses requests that do not come from its own page.
 - **No network.** A content security policy allows the page its own origin and nothing else. Fonts and icons are part of the build. Links and pictures in model-written text are shown as text. The browser tests fail on any request that leaves the page's origin.
 - **Nothing private in the repository.** `pnpm check:public` fails if a file of data or a picture is not listed with its SHA-256 in `dashboard/public-allowlist.json`, if a bundle that is not marked synthetic is among the files Git would track, or if the build contains an unknown web address. Given a list of private terms, it searches for those as well. [The dashboard's README](../dashboard/README.md#checkpublic) has the full rules.
@@ -119,7 +119,7 @@ What this does not protect against:
 
 ## Accessibility
 
-- Navigation, search, the evidence panel, the list of changes, the argument and the switches of the decision work by keyboard, and browser tests cover these paths. Closing the panel returns the focus to where it was. One-letter shortcuts can be switched off.
+- Navigation, search, the evidence panel, the list of changes, the argument and the switches of the decision work by keyboard, and browser tests cover these paths. Closing the panel returns the focus to where it was. Single-key shortcuts can be switched off.
 - The argument has an outline with the same content as its map, the maps of hypotheses and options have the same content in words, and charts carry their numbers as text. On narrow screens the text form comes first.
 - Layers and the review of a link are shown by words and shapes, not by colour alone.
 - Colours for text have a contrast of at least 4.5 to 1 in both themes; a test computes it from the style sheet.

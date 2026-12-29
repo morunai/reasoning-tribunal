@@ -1168,6 +1168,14 @@ def complete_study(raw) -> dict:
 
 DIGEST_ITEMS = ("conclusion", "support", "pivot", "why_it_matters", "recommendation", "method")
 DIGEST_LISTS = ("uncertain", "key_findings", "revealed", "changed", "disagreements")
+# The dashboard sets the claim inside its first figure. It is not in the schema: older bundles load.
+CLAIM_LENGTH = 120
+# What the first screen shows at once. Longer texts are accepted and named: the dashboard folds the end of them.
+FIRST_SCREEN = {
+    "conclusion.body": (220, 220),
+    "support.statement": (110, 270),
+    "why_it_matters.text": (110, 200),
+}
 
 
 def complete_digest(raw, bundle: dict, name: str) -> dict:
@@ -1212,6 +1220,29 @@ def complete_digest(raw, bundle: dict, name: str) -> dict:
     return value
 
 
+def first_sentence(text: str) -> str:
+    for end in re.finditer(r"[.!?][\"”’)]?\s+[\"“‘(]?(\w)", text):
+        if end[1].isupper():
+            return text[: end.start() + 1]
+    return text
+
+
+def first_screen_notes(digests: list[dict]) -> list[str]:
+    """Texts of the first screen that are longer than it shows. Advice, not an error."""
+    notes = []
+    for index, value in enumerate(digests):
+        for path, (first, whole) in FIRST_SCREEN.items():
+            part, key = path.split(".")
+            text = value[part][key]
+            lead = first_sentence(text)
+            if len(lead) > first or len(text) > whole:
+                notes.append(
+                    f"digests[{index}].{path}: {len(lead)} characters in the first sentence and "
+                    f"{len(text)} in all; the first screen has room for {first} and {whole}"
+                )
+    return notes
+
+
 def recorded_status(item: dict, resolver: Resolver) -> str | None:
     """The status of the findings of one item. Of several, the weakest, so nothing is overstated."""
     refs = item.get("finding_refs")
@@ -1240,6 +1271,12 @@ def digest_errors(digests: list[dict], bundle: dict) -> list[str]:
             ref = item["change_ref"]
             if not resolver.is_change(ref):
                 errors.append(f"{name}.changed[{number}].change_ref: {ref} was not changed")
+        claim = (value["pivot"] or {}).get("claim", "")
+        if len(claim) > CLAIM_LENGTH:
+            errors.append(
+                f"{name}.pivot.claim: {len(claim)} characters, at most {CLAIM_LENGTH} are allowed."
+                " Write one short sentence"
+            )
         for number, source in enumerate((value["pivot"] or {}).get("sources", [])):
             path, ref = f"{name}.pivot.sources[{number}]", source["quote_ref"]
             if ref not in entries:
@@ -1546,6 +1583,8 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     kind = "synthetic" if options.synthetic else "PRIVATE"
     print(f"{options.out.name}: {size:,} bytes, {kind}\n{summary(bundle)}")
+    for note in first_screen_notes(bundle["digests"]):
+        print(f"Note: {note}", file=sys.stderr)
     return 0
 
 

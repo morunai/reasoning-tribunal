@@ -1017,7 +1017,7 @@ export interface DigestUncertainty {
 /** What sort of statement the case turns on. */
 export type DigestClaimKind = "prediction" | "assumption" | "report" | "interpretation" | "question";
 
-/** A passage of the input that the claim rests on. */
+/** A passage of the input about the claim. Nothing here says whether it speaks for or against it. */
 export interface DigestPivotSource {
   /** Two or three words. */
   label: string;
@@ -1034,10 +1034,10 @@ export interface DigestMissing {
   note: string;
 }
 
-/** The statement the case turns on, what it rests on, and what is missing. */
+/** The statement the case turns on, passages about it, and what is missing. */
 export interface DigestPivot {
   origin: "post_hoc_analysis";
-  /** The statement in plain words. */
+  /** The statement in one short sentence. The exporter refuses more than 120 characters. */
   claim: string;
   claim_kind: DigestClaimKind;
   sources: DigestPivotSource[];

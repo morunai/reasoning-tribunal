@@ -628,6 +628,25 @@ def test_what_a_digest_leaves_out_is_null(runs, built):
     assert digest["uncertain"][0]["who_could_answer"] == "The man himself."
 
 
+def test_a_claim_may_have_120_characters(runs, built):
+    # Characters, not bytes: Vietnamese has more bytes than letters.
+    for claim in ("x" * 120, "ế" * 120):
+        (digest,) = with_digest(runs, replaced(a_digest(built), "pivot.claim", claim))["digests"]
+        assert digest["pivot"]["claim"] == claim
+
+
+def test_a_long_first_screen_is_named_but_not_refused(runs, built):
+    assert export.first_screen_notes([a_digest(built)]) == []
+    long = "One sentence that goes on and on, " * 5 + "until it ends."
+    plain = replaced(a_digest(built), "support.statement", long)
+    (note,) = export.first_screen_notes(with_digest(runs, plain)["digests"])
+    assert note.startswith("digests[0].support.statement: ")
+    # Short first, then more than there is room for.
+    plain = replaced(a_digest(built), "conclusion.body", "Not settled. " + "It is open. " * 30)
+    (note,) = export.first_screen_notes(with_digest(runs, plain)["digests"])
+    assert "conclusion.body: 12 characters in the first sentence" in note
+
+
 def test_one_digest_per_language(runs, built):
     en, vi = a_digest(built), a_digest(built, lang="vi", title="Lời mời")
     bundle = with_digest(runs, en, vi)
@@ -678,6 +697,7 @@ def test_the_weakest_status_is_shown(bundle):
         ("pivot.refs", ["F99"], r"pivot\.refs: F99"),
         ("pivot.refs", [], "needs at least 1"),
         ("pivot.claim", "It would cost 48,613 a year.", r"pivot\.claim.*not in the bundle"),
+        ("pivot.claim", "x" * 121, r"pivot\.claim: 121 characters.*one short sentence"),
         ("pivot.claim_kind", "fact", "allowed values"),
         ("pivot.origin", "experiment", "must be post_hoc_analysis"),
         ("pivot.sources", [], "needs at least 1"),

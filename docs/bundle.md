@@ -28,7 +28,7 @@ The exporter writes nothing and exits with 1 if
 - the result does not match the schema
 - a reference leads nowhere; all of them are listed
 - a model-written part states a percentage or a probability that is not in the run
-- a digest does not agree with the record: see [The digest](#the-digest)
+- a digest does not agree with the record, or the claim of its pivot is too long: see [The digest](#the-digest)
 - the bundle is private and `--out` lies inside a Git work tree
 - `--synthetic` is given and the question and context never say "synthetic", or the bundle contains something shaped like an e-mail address, a home path or a credential
 
@@ -203,7 +203,7 @@ A digest retells the investigation for someone who has not seen the data. It is 
 | `provenance`, `lang`, `title`, `question` | Who wrote it, and the question in one sentence |
 | `conclusion` | `headline`, `body` |
 | `support` | `statement`: how well the conclusion is supported, in words |
-| `pivot` | `null`, or the statement the case turns on: `claim`, `claim_kind` (`prediction`, `assumption`, `report`, `interpretation`, `question`), `sources[]` (one to four) of `label`, `quote_ref`, `quote`; `missing`: `null`, or `label` and `note` |
+| `pivot` | `null`, or the statement the case turns on: `claim`, `claim_kind` (`prediction`, `assumption`, `report`, `interpretation`, `question`), `sources[]` (one to four passages about it, for or against) of `label`, `quote_ref`, `quote`; `missing`: `null`, or `label` and `note` |
 | `uncertain[]` | `text`, `who_could_answer` (`null` unless the record says who or what could settle it) |
 | `why_it_matters` | `text` |
 | `key_findings[]` | `title`, `text`, `finding_refs`, `status_word` |
@@ -218,10 +218,12 @@ Every item from `conclusion` down also has an `origin`, `refs` (`key_findings` h
 The exporter checks what can be checked without understanding the text:
 
 - No two digests have the same `lang`. Capital letters make no difference; `en` and `en-GB` do.
-- Every `quote` of the pivot stands character for character in the text of the entry that `quote_ref` names. That shows the words are there, not that they support the claim. `missing` names support that the record does not contain, such as the other person's own words; the exporter cannot check that it is missing.
+- The `claim` of the pivot has at most 120 characters. The Reader sets it inside a figure, so it has to be one short sentence. The schema does not know this limit: a bundle from before the rule still loads, and its claim is shortened in the figure only.
+- `conclusion.body`, `support.statement` and `why_it_matters.text` may have any length. The first screen has room for about 220, 270 and 200 characters, with a first sentence of at most 110 for the last two, which it sets large. The exporter names what is longer and exports it all the same; the Reader then shows the beginning and "More".
+- Every `quote` of the pivot stands character for character in the text of the entry that `quote_ref` names. That shows the words are there, not that they support the claim, and there is no field for which side a passage is on. `missing` names support that the record does not contain, such as the other person's own words; the exporter cannot check that it is missing.
 - `finding_refs` name findings, and `change_ref` names something in `changes`, such as `claude.S3`. If that was changed in several rounds, all of them are meant.
 - `status_word` is the recorded status of the findings; of several, the weakest in the order of `Floor`. Left out, it is filled in. It does not say whether a finding is contested; the finding does.
 - `recommendation` exists only if the bundle has a decision, and `chosen_option` is the option its verdict chose. Its `origin` is that of the retelling. What it retells is a recommendation and must be shown as one.
 - A number in digits occurs in the bundle: in a text, as a measurement of an arm (also rounded), or as a plain count such as the number of findings. This does not show that it is the right number for the sentence. Numbers in words, and small numbers that occur everywhere, get past it.
 
-Whether the plain words mean what the record means is a judgment. That is what `review` is for.
+Whether the plain words mean what the record means is a judgment. That is what `review` is for. One rule for the author: a headline that rests on what somebody reports has to say whose report it is. "By her own account, he has not said so" is on record; "he has never said so" is not.

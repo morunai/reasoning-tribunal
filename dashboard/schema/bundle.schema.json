@@ -4011,7 +4011,7 @@
       ]
     },
     "DigestPivotSource": {
-      "description": "A passage of the input that the claim rests on.",
+      "description": "A passage of the input about the claim. Nothing here says whether it speaks for or against it.",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -4057,7 +4057,7 @@
       }
     },
     "DigestPivot": {
-      "description": "The statement the case turns on, what it rests on, and what is missing.",
+      "description": "The statement the case turns on, passages about it, and what is missing.",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -4075,7 +4075,7 @@
           "const": "post_hoc_analysis"
         },
         "claim": {
-          "description": "The statement in plain words.",
+          "description": "The statement in one short sentence. The exporter refuses more than 120 characters.",
           "type": "string",
           "minLength": 1
         },
