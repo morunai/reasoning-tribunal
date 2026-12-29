@@ -10,7 +10,8 @@ import type { Arm, Total } from "@/lib/bundle-types";
 import { bytes, dollars, duration, integer, NONE } from "@/lib/format";
 import { ARM_STATUS } from "@/lib/labels";
 import { referenceArm } from "@/lib/selectors";
-import { armName, multiple, multipleText, tokenMultiple, type Multiple } from "./model";
+import { wayNames } from "@/lib/ways";
+import { multiple, multipleText, tokenMultiple, type Multiple } from "./model";
 
 interface Measure {
   id: string;
@@ -38,9 +39,9 @@ function barText(measure: Measure, arm: Arm): string {
   return [measure.format(value), partial(measure.total?.(arm))].filter(Boolean).join(" ");
 }
 
-export const ArmTitle = ({ arm }: { arm: Arm }) => (
+const ArmTitle = ({ arm, names }: { arm: Arm; names: ReadonlyMap<string, string> }) => (
   <>
-    {armName(arm)} <span className="machine ml-1 font-normal text-faint">{arm.id}</span>
+    {names.get(arm.id)} <span className="machine ml-1 font-normal text-faint">{arm.id}</span>
   </>
 );
 
@@ -49,6 +50,7 @@ export function Effort() {
   const { arms } = bundle;
   const [chosen, setChosen] = useState("time");
   const measure = MEASURES.find((m) => m.id === chosen)!;
+  const names = wayNames(arms);
   const main = arms.find((arm) => arm.id === bundle.bundle.primary_arm) ?? arms.at(-1)!;
   return (
     <section aria-labelledby="effort">
@@ -59,7 +61,7 @@ export function Effort() {
         <LayerMark origin="experiment">Measured by the run</LayerMark>
       </div>
       <div className="panel overflow-hidden p-0!">
-        <div role="group" aria-label="Measure" className="flex overflow-x-auto border-b border-border [scrollbar-width:none]">
+        <div role="group" aria-label="Measure" className="grid grid-cols-2 overflow-hidden border-b border-border @lg:grid-cols-6 @4xl:grid-cols-5">
           {MEASURES.map((m) => {
             const value = m.value(main);
             return (
@@ -67,15 +69,15 @@ export function Effort() {
                 key={m.id}
                 type="button"
                 aria-pressed={m.id === chosen}
-                onClick={(event) => {
-                  setChosen(m.id);
-                  event.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" });
-                }}
-                className="relative min-w-40 flex-1 px-5 py-4 text-left outline-offset-[-3px] transition-colors duration-(--dur-state) not-first:border-l not-first:border-border hover:bg-muted aria-pressed:bg-raise aria-pressed:after:absolute aria-pressed:after:inset-x-0 aria-pressed:after:bottom-0 aria-pressed:after:h-0.5 aria-pressed:after:bg-primary-fill @4xl:px-6 @4xl:py-5"
+                onClick={() => setChosen(m.id)}
+                // One row of five; narrower, three and two, on phones two by two with the last alone.
+                className="relative -mt-px -ml-px min-w-0 border-t border-l border-border px-5 py-4 text-left outline-offset-[-3px] transition-colors duration-(--dur-state) @max-lg:last:col-span-2 @lg:col-span-2 @lg:nth-[n+4]:col-span-3 @4xl:col-span-1 @4xl:nth-[n+4]:col-span-1 hover:bg-muted aria-pressed:bg-raise aria-pressed:after:absolute aria-pressed:after:inset-x-0 aria-pressed:after:bottom-0 aria-pressed:after:h-0.5 aria-pressed:after:bg-primary-fill @4xl:px-6 @4xl:py-5"
               >
                 <span className="label block text-muted-foreground">{m.label}</span>
-                <span className="mt-1.5 block text-[22px] leading-tight font-semibold tracking-[-0.035em] whitespace-nowrap text-strong @4xl:text-[25px]">{value === null ? NONE : m.format(value)}</span>
-                <span className="type-note mt-1 block text-faint">{armName(main)}</span>
+                <span className="mt-1.5 block text-[20px] leading-tight font-semibold tracking-[-0.03em] text-strong">{value === null ? NONE : m.format(value)}
+                  {partial(m.total?.(main)) && <span className="type-note ml-2 font-normal tracking-normal text-muted-foreground">{partial(m.total?.(main))}</span>}
+                </span>
+                <span className="type-note mt-1 block text-faint">{wayNames(arms, { short: true }).get(main.id)}</span>
               </button>
             );
           })}
@@ -85,7 +87,7 @@ export function Effort() {
             label={`${measure.label}, every way of asking`}
             nameWidth="15rem"
             className="gap-4"
-            bars={arms.map((arm) => ({ id: arm.id, name: <ArmTitle arm={arm} />, value: measure.value(arm), text: barText(measure, arm), marked: arm === main }))}
+            bars={arms.map((arm) => ({ id: arm.id, name: <ArmTitle arm={arm} names={names} />, value: measure.value(arm), text: barText(measure, arm), marked: arm === main }))}
           />
         </div>
         <p className="type-note border-t border-border px-5 py-3.5 text-muted-foreground @4xl:px-6">
@@ -109,6 +111,7 @@ const Times = ({ value, partial }: Multiple) =>
 /** Plain multiples of arm A, one measure per column. Never one number for all of them. */
 function Multiples() {
   const { arms } = useBundle().bundle;
+  const names = wayNames(arms);
   const reference = referenceArm(arms);
   if (!reference) return <p className="text-muted-foreground">Arm A has no complete result in this bundle, so there is nothing to compare with.</p>;
   return (
@@ -122,7 +125,7 @@ function Multiples() {
         rowKey={(arm) => arm.id}
         marked={(arm) => arm.kind === "tribunal"}
         columns={[
-          { id: "arm", header: "Way of asking", cell: (arm) => <ArmTitle arm={arm} />, className: "min-w-52" },
+          { id: "arm", header: "Way of asking", cell: (arm) => <ArmTitle arm={arm} names={names} />, className: "min-w-52" },
           { id: "calls", header: "Calls", numeric: true, cell: (arm) => multipleText(multiple(arm.calls, reference.calls)) },
           { id: "in", header: "Tokens read", numeric: true, cell: (arm) => <Times {...tokenMultiple(arm.input_tokens, reference.input_tokens)} /> },
           { id: "out", header: "Tokens written", numeric: true, cell: (arm) => <Times {...tokenMultiple(arm.output_tokens, reference.output_tokens)} /> },
@@ -144,7 +147,7 @@ export function EffortTables() {
       <DisclosureSection title="Every number" hint="models, status, tokens, attempts, rejections, cost" origin="experiment">
         <p className="measure type-note mb-3 text-muted-foreground">A sum covers only the calls for which the provider reported a value. Where that is not all of them, the table says how many.</p>
         <ArmsTable arms={arms} />
-        <h3 className="mt-8 mb-1 text-[15px] font-medium">Attempts and cost</h3>
+        <h3 className="mt-8 mb-1 text-[16px] font-medium">Attempts and cost</h3>
         <p className="measure type-note mb-3 text-muted-foreground">An attempt is rejected when the reply breaks a rule; the model is then asked again. A tribunal reply has more rules to break than a single model's reply.</p>
         <DataTable
           label="Attempts, rejections and cost"

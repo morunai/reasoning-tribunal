@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
-import { challengesOf, changesBeneath, changesInReply, historyOf, objectionsOf, standingText } from "../../src/evidence/dossier";
+import { challengesOf, changesBeneath, changesInReply, historyOf, objectionsOf, quotesBehind, quotesOf, standingText } from "../../src/evidence/dossier";
 import type { TribunalRun } from "../../src/lib/bundle-types";
+import { createResolver } from "../../src/lib/resolver";
 import { demo } from "../fixtures/bundles";
 
 const run = (): TribunalRun => demo().arms.find((arm) => arm.id === "D")!.tribunal!;
@@ -49,4 +50,17 @@ it("keeps apart objections to the present wording and to an earlier one", () => 
   expect(objectionsOf(all, "F13").earlier.map((o) => o.id)).toEqual(["audit1.O3"]);
   expect(objectionsOf(all, "synthesis").present.map((o) => o.id)).toEqual(["audit1.O1"]);
   expect(objectionsOf(all, "F1")).toEqual({ present: [], earlier: [] });
+});
+
+it("finds words of the input behind an object that quotes none itself", () => {
+  const resolver = createResolver(demo());
+  const resolve = (ref: string) => resolver.resolveRef(ref, "D");
+  const answer = resolve("answer")!;
+  expect(quotesOf(answer)).toEqual([]);
+  const behind = quotesBehind(answer, resolve);
+  expect(behind.length).toBeGreaterThan(3);
+  // In the order of what the answer names, each passage once, and always with the finding that quotes it.
+  expect(behind[0]!.of.ref).toBe(run().answer.basis[0]);
+  expect(new Set(behind.map(({ quote }) => `${quote.entry_ids.join()}|${quote.text}`)).size).toBe(behind.length);
+  for (const { of, quote } of behind) expect(quotesOf(of)).toContain(quote);
 });

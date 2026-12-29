@@ -14,7 +14,7 @@ import type { Objection, ObjectionOutcome, Source, TribunalRun } from "@/lib/bun
 import { bytes, duration, integer, NONE, plural, utc } from "@/lib/format";
 import { AUDIT_ISSUE, OBJECTION_OUTCOME, SEVERITY, SOURCE_KIND, SYNTHESIS } from "@/lib/labels";
 import { cn } from "@/lib/utils";
-import { callText, frozenFiles, rejections, writtenAfter, type Rejections } from "../provenance";
+import { alsoWrote, callText, frozenFiles, rejections, writtenAfter, type Rejections } from "../provenance";
 
 const Hash = ({ value }: { value: string | null }) => <span className="machine break-all text-muted-foreground">{value ?? NONE}</span>;
 
@@ -26,7 +26,7 @@ function Chain({ files, written }: { files: number; written: number }) {
     { name: "Frozen input", value: plural(files, "file"), note: "the same bytes for every run" },
     { name: "Run folders", value: plural(info.sources.length, "folder"), note: "each with the fingerprint of its plan" },
     { name: "Runs", value: plural(arms.reduce((sum, arm) => sum + arm.calls, 0), "model call"), note: `in ${plural(arms.length, "way")} of asking` },
-    { name: "Written after", value: plural(written, "text"), note: "not seen by the models that took part" },
+    { name: "Written after", value: plural(written, "text"), note: "none of it existed during the run" },
   ];
   return (
     <ol className="panel grid p-0! @2xl:grid-cols-2 @5xl:grid-cols-4">
@@ -36,7 +36,7 @@ function Chain({ files, written }: { files: number; written: number }) {
             <span className="machine mr-2 text-faint">{i + 1}</span>
             {name}
           </p>
-          <p className="mt-1.5 text-[21px] leading-tight font-semibold tracking-[-0.03em] text-strong">{value}</p>
+          <p className="mt-1.5 text-[20px] leading-tight font-semibold tracking-[-0.03em] text-strong">{value}</p>
           <p className="type-note mt-1 text-muted-foreground">{note}</p>
         </li>
       ))}
@@ -49,7 +49,7 @@ const hashes = (values: Record<string, string>) => Object.entries(values).map(([
 function Folder({ source }: { source: Source }) {
   return (
     <article className="panel" aria-label={`Run folder ${source.folder_name}`}>
-      <h3 className="machine text-[15px]! text-strong">{source.folder_name}</h3>
+      <h3 className="machine text-[14px]! text-strong">{source.folder_name}</h3>
       <Facts
         className="mt-4"
         items={[
@@ -237,7 +237,7 @@ function Rejected({ found: { arms, calls, none }, run }: { found: Rejections; ru
           ))}
           {!!run?.unrepeated_challenges.length && (
             <div>
-              <h3 className="mb-2 text-[15px] font-medium">{plural(run.unrepeated_challenges.length, "challenge")} lost to a formal correction</h3>
+              <h3 className="mb-2 text-[16px] font-medium">{plural(run.unrepeated_challenges.length, "challenge")} lost to a formal correction</h3>
               <p className="type-note mb-3 text-muted-foreground">They stood in a rejected reply and were not repeated in the accepted one. Nobody answered them.</p>
               <ul className="type-small measure space-y-3">
                 {run.unrepeated_challenges.map((c, i) => (
@@ -308,9 +308,9 @@ export function ProvenanceTool() {
       )}
       <Rejected found={rejections(bundle.arms, run)} run={run} />
 
-      <Section title="Written after the run" lead={written.length ? "None of this was seen by the models that took part in the run." : undefined}>
+      <Section title="Written after the run" lead={written.length ? ["None of this existed during the run.", ...alsoWrote(bundle)].join(" ") : undefined}>
         {written.length ? (
-          <ul data-origin="post_hoc_analysis" className="panel divide-y divide-dashed divide-dash p-0!">
+          <ul data-origin="post_hoc_analysis" className="panel divide-y divide-border p-0!">
             {written.map((w, i) => (
               <li key={i} className="grid gap-x-6 gap-y-1 px-5 py-4 @3xl:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] @4xl:px-6">
                 <span>
@@ -320,6 +320,7 @@ export function ProvenanceTool() {
                 <span className="type-small text-muted-foreground">
                   <span className="text-foreground">{w.by ?? "The author is not recorded"}</span>
                   {w.at && `, ${utc(w.at)}`}
+                  {w.checked && <span className="mt-0.5 block">{w.checked}</span>}
                   {w.from.length > 0 && <span className="type-note mt-0.5 block">From: {w.from.join(", ")}</span>}
                 </span>
               </li>

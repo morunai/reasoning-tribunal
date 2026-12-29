@@ -1,5 +1,5 @@
 /** What the list of passages says about each one, as pure functions. The filters themselves are in src/lib/evidence.ts. */
-import type { Entry, Quote, TribunalRun } from "@/lib/bundle-types";
+import type { Entry, LedgerKind, Quote, TribunalRun } from "@/lib/bundle-types";
 import type { Resolver } from "@/lib/resolver";
 
 export interface Cited {
@@ -70,6 +70,26 @@ export function pieces(text: string, quoted: readonly string[], term: string): P
     else result.push(piece);
   });
   return result;
+}
+
+export interface Reading {
+  /** The words that were read in different ways. */
+  text: string;
+  /** How each participant classed them, by the premise it wrote down. */
+  ways: { ref: string; by: string; kind: LedgerKind }[];
+}
+
+/** Passages that the readers classed differently, by entry. The run found them; nothing is inferred here. */
+export function readingsOf(run: TribunalRun, entries: readonly Entry[]): Map<string, Reading[]> {
+  const found = new Map<string, Reading[]>();
+  for (const { passages, premises } of run.reading_conflicts) {
+    const ways = premises.map(({ ref, kind }) => ({ ref, by: run.ledger.find((l) => l.ref === ref)?.author ?? ref.split(".")[0]!, kind }));
+    for (const { source, line, text } of passages) {
+      const entry = entries.find((e) => (e.source_kind === "document" ? e.document : e.source_kind) === source && e.first_line <= line && line <= e.last_line);
+      if (entry) found.set(entry.id, [...(found.get(entry.id) ?? []), { text, ways }]);
+    }
+  }
+  return found;
 }
 
 export type Order = "source" | "sent" | "quoted";

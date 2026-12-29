@@ -110,7 +110,7 @@ export function ArgumentOutline({ model, root, view, facts, quoted, selected, on
               )}
               {item ? (
                 <div className={cn("min-w-0 flex-1", isRoot ? "py-2.5" : "py-2")}>
-                  <p className="flex flex-wrap items-baseline gap-x-3 text-[12.5px] text-muted-foreground">
+                  <p className="flex flex-wrap items-baseline gap-x-3 text-[13px] text-muted-foreground">
                     <span>{item.name}</span>
                     {item.type !== "answer" && item.type !== "entry" && item.type !== "participant" && <span className="machine text-faint">{item.ref}</span>}
                   </p>
@@ -120,7 +120,7 @@ export function ArgumentOutline({ model, root, view, facts, quoted, selected, on
                       {words ? `“${words}”` : isRoot ? opening(item.text, 340) : claimLine(item.text, 220)}
                     </p>
                   )}
-                  <p className="mt-1 flex flex-wrap gap-x-3 text-[12px] text-muted-foreground empty:hidden">
+                  <p className="mt-1 flex flex-wrap gap-x-3 text-[13px] text-muted-foreground empty:hidden">
                     <State facts={item} />
                     {note && <span>{note}</span>}
                     {row.listed && <span>Opened further up. The right arrow key goes there.</span>}

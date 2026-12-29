@@ -19,7 +19,6 @@
   }
   html {
     font-size: 16px;
-    scroll-padding-top: calc(var(--bar-height) + 32px);
     scrollbar-color: var(--border-strong) transparent;
   }
   body {
@@ -51,6 +50,16 @@
   ::selection {
     background: var(--highlight);
     color: var(--strong);
+  }
+  /* Room under the bar, and below 1100 px above the button that floats at the bottom. On what is inside the page and not
+   * on the page itself: `scroll-padding` would count the bar as out of sight, and every step through it would scroll. */
+  main :is(section, [id], a, button, summary, input, [tabindex]) {
+    scroll-margin-top: calc(var(--bar-height) + 32px);
+  }
+  @media (max-width: 1099px) {
+    main :is(a, button, summary, input) {
+      scroll-margin-bottom: 80px;
+    }
   }
   :focus-visible {
     outline: 2px solid var(--primary);
@@ -84,6 +93,11 @@
     font-size: var(--type-hero-long);
     line-height: 1.12;
     letter-spacing: -0.042em;
+  }
+  .type-hero-longest {
+    font-size: var(--type-hero-longest);
+    line-height: 1.16;
+    letter-spacing: -0.036em;
   }
   .type-display {
     font-size: var(--type-display);
@@ -138,6 +152,33 @@
   .dimmed {
     color: var(--faint);
   }
+  /* The hero headline. Its bright half is the only text that a gradient may fill; in Mono all three stops are one colour. */
+  .type-hero .dimmed,
+  .type-hero-long .dimmed {
+    color: var(--headline-first);
+  }
+  .headline-turn {
+    display: block;
+    width: fit-content;
+    /* Room for the marks of Vietnamese capitals and for descenders, which the text box would cut. */
+    padding: 0.08em 0.06em 0.14em 0;
+    margin: -0.08em 0 -0.14em;
+    background: linear-gradient(96deg, var(--headline-from), var(--headline-via) 45%, var(--headline-to));
+    background-clip: text;
+    color: transparent;
+  }
+  @media (forced-colors: active) {
+    .headline-turn {
+      background: none;
+      color: var(--strong);
+    }
+  }
+  @media print {
+    .headline-turn {
+      background: none;
+      color: var(--strong);
+    }
+  }
   .label {
     font-family: var(--font-sans);
     font-size: var(--type-note);
@@ -147,22 +188,15 @@
   }
   .machine {
     font-family: var(--font-mono);
-    font-size: 0.92em;
     font-variant-numeric: tabular-nums;
     letter-spacing: -0.02em;
   }
+  /* A column of numbers. Mono is for identifiers. */
   .num {
     /* Also in header cells, which utilities align to the left. */
     text-align: right !important;
-    font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;
-    letter-spacing: -0.02em;
     white-space: nowrap;
-  }
-  /* The name of a column of numbers is language. */
-  th.num {
-    font-family: var(--font-sans);
-    letter-spacing: inherit;
   }
   .measure {
     max-width: var(--measure);
@@ -178,13 +212,18 @@
   }
 
   /* ---------------------------------------------------------------- Page */
+  @media not print {
+    [data-panel] body > #root > main {
+      padding-right: calc(var(--panel-width) + 12px);
+    }
+  }
   .page {
     width: min(var(--page), 100% - 2 * var(--gutter));
     margin-inline: auto;
   }
   /* Research is denser than the Reader. */
   .workspace {
-    --type-body: 0.9375rem;
+    --type-body: 0.875rem;
     font-size: var(--type-body);
   }
   .bento {
@@ -198,19 +237,34 @@
     min-width: 0;
     border: 1px solid var(--border);
     border-radius: var(--corner-panel);
-    background: var(--panel);
+    background: linear-gradient(var(--panel-top), var(--panel) 60%);
     box-shadow: var(--sheen);
     padding: var(--space-panel);
+  }
+  /* Around the window of changes: in Glow, light stands behind its upper edge. In Mono it is transparent. */
+  .lit-head {
+    position: relative;
+    isolation: isolate;
+  }
+  .lit-head::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: -80px 0 auto;
+    height: 220px;
+    opacity: 0.75;
+    background: radial-gradient(closest-side, var(--glow), transparent);
+    pointer-events: none;
   }
   .bento > .panel {
     grid-column: span 12;
   }
-  @media (min-width: 700px) {
+  @container reader (min-width: 700px) {
     .bento > .panel {
       grid-column: span var(--span-md, 6);
     }
   }
-  @media (min-width: 1100px) {
+  @container reader (min-width: 1100px) {
     .bento > .panel {
       grid-column: span var(--span, 12);
     }
@@ -223,7 +277,26 @@
       border-color var(--dur-state),
       background-color var(--dur-state);
   }
-  :is(a, button).panel:hover {
+  .panel[data-link] {
+    transition:
+      border-color var(--dur-state),
+      background-color var(--dur-state);
+  }
+  /* The title of a panel that leads on. Its link covers the panel. */
+  .panel-link::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+  }
+  .panel-link:focus-visible {
+    outline: none;
+  }
+  .panel:has(> * > .panel-link:focus-visible) {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+  :is(a, button, [data-link]).panel:hover {
     border-color: var(--border-strong);
     background: var(--raise);
   }
@@ -242,9 +315,10 @@
   }
 
   /* ---------------------------------------------------------------- Layers
-   * Where a thing comes from, told by its edge so that it reads in greyscale: solid for what the run recorded, dashed for
-   * what was written after it, a double edge for a recommendation. `layer-mark` is the same as a small square before the
-   * word. `object` is one object, `layer-block` a passage of text, `panel` with `data-origin` a cell. */
+   * Where a thing comes from, told by `layer-mark`: a word, and before it a square that is full for what the run recorded,
+   * broken for what was written after it, double for a recommendation. A recommendation has a double edge as well. A broken
+   * edge around a card means one thing only: what should be here is not on record. `object` is one object, `layer-block` a
+   * passage of text, `panel` with `data-origin` a cell. */
   .layer-mark {
     display: inline-flex;
     align-items: flex-start;
@@ -278,10 +352,6 @@
     background: var(--panel);
     padding: var(--space-panel);
   }
-  :is(.object, .panel)[data-origin="post_hoc_analysis"] {
-    border: 1px dashed var(--dash);
-    box-shadow: none;
-  }
   :is(.object, .panel)[data-origin="decision_recommendation"] {
     border-color: var(--border-strong);
     box-shadow:
@@ -296,12 +366,18 @@
     border-left: 1px solid var(--border-strong);
     padding-left: 1rem;
   }
-  .layer-block[data-origin="post_hoc_analysis"] {
-    border-left-style: dashed;
-    border-left-color: var(--dash);
-  }
   .layer-block[data-origin="decision_recommendation"] {
     border-left: 4px double var(--border-strong);
+  }
+
+  /* A few lines at first. See src/components/shared/clamp.tsx. */
+  @media not print {
+    .clamp {
+      display: -webkit-box;
+      overflow: hidden;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: var(--lines);
+    }
   }
 
   /* What became of a thing, or what it rests on: a shape and a word. */
@@ -335,15 +411,17 @@
     line-height: 1;
     letter-spacing: 0;
     vertical-align: 0.5em;
-    color: var(--primary);
+    /* Quiet at rest: the sentence is what is read. */
+    color: var(--faint);
     text-decoration: none;
+    transition: color var(--dur-state);
+  }
+  .cite-number:is(:hover, :focus-visible, [aria-pressed="true"]) {
+    color: var(--primary);
   }
   .cite-list {
     margin-left: 2px;
     white-space: nowrap;
-  }
-  .cite-list[data-all] {
-    white-space: normal;
   }
   .cite-list > button {
     position: relative;
@@ -355,6 +433,15 @@
     position: absolute;
     inset: -7px -3px;
     min-width: 100%;
+  }
+  /* A finger needs more: 36 by 36 pixels around the number, whatever its width. */
+  @media (pointer: coarse) {
+    .cite-list > button::after {
+      inset: 50% auto auto 50%;
+      width: max(36px, 100% + 12px);
+      height: 36px;
+      transform: translate(-50%, -50%);
+    }
   }
   .cite-phrase:hover,
   .cite-phrase[aria-pressed="true"] {
@@ -394,19 +481,20 @@
   }
   .diff-line {
     display: grid;
-    grid-template-columns: 2.25rem minmax(0, 1fr);
-    padding: 0.75rem 1rem 0.75rem 0;
+    grid-template-columns: 3.25rem minmax(0, 1fr);
+    align-items: baseline;
+    padding: 0.75rem 1rem;
+    color: var(--muted-foreground);
   }
   .diff-line > :first-child {
-    font-family: var(--font-mono);
-    text-align: center;
     color: var(--faint);
   }
   .diff-line[data-side="after"] {
-    background: var(--primary-soft);
+    background: var(--added);
+    color: var(--strong);
   }
   .diff-line[data-side="after"] > :first-child {
-    color: var(--primary);
+    color: var(--added-sign);
   }
 
   /* ---------------------------------------------------------------- Charts: a strip of units and a set of bars. */
@@ -419,10 +507,10 @@
     background: var(--chart-soft);
   }
   .unit[data-fill="solid"] {
-    background: var(--strong);
+    background: var(--unit);
   }
   .unit[data-fill="half"] {
-    background: linear-gradient(var(--strong) 50%, var(--chart-soft) 50%);
+    background: linear-gradient(var(--unit) 50%, var(--chart-soft) 50%);
   }
   .unit[data-fill="open"] {
     background: none;
@@ -432,41 +520,21 @@
     border: 1px dashed var(--control);
     background: none;
   }
+  /* Hatched, so that it is told from a solid unit without a colour. */
   .unit[data-fill="marked"] {
-    background: var(--primary-fill);
+    background: repeating-linear-gradient(135deg, var(--unit) 0 2px, transparent 2px 4.5px);
+    box-shadow: inset 0 0 0 1px var(--unit);
   }
   .bar-fill {
     display: block;
     height: 100%;
-    min-width: 2px;
-    border-radius: 0 3px 3px 0;
+    min-width: 8px;
     background: var(--chart);
     transition: width var(--dur-trace) var(--ease-reveal);
   }
-  [data-marked] > * > .bar-fill {
-    background: var(--primary-fill);
-  }
-
-  /* ---------------------------------------------------------------- Small titled blocks side by side */
-  .brief-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
-    gap: 1.5rem 2rem;
-  }
-  .brief {
-    min-width: 0;
-  }
-  .brief-items > li {
-    display: flex;
-    gap: 0.625rem;
-    padding: 0.5rem 0;
-  }
-  .brief-items > li + li {
-    border-top: 1px solid var(--border);
-  }
-  .brief-mark {
-    flex: none;
-    color: var(--faint);
+  [data-marked] .bar-fill,
+  .bar-marked {
+    background: var(--mark);
   }
 
   /* ---------------------------------------------------------------- What opens on demand. The marker turns, the content unfolds. */
@@ -576,7 +644,31 @@
     animation: found-once 900ms ease-out 1;
   }
   .is-chosen {
-    box-shadow: inset 2px 0 0 var(--primary-fill);
+    position: relative;
+  }
+  .is-chosen::before {
+    content: "";
+    position: absolute;
+    top: calc(50% - 9px);
+    left: -1px;
+    width: 2px;
+    height: 18px;
+    border-radius: 2px;
+    background: var(--primary-fill);
+  }
+
+  /* ---------------------------------------------------------------- Forced colours: marks of a chart keep their fill, and what is chosen has an edge. */
+  @media (forced-colors: active) {
+    .unit,
+    .bar-fill,
+    .bar-marked,
+    .is-chosen::before {
+      forced-color-adjust: none;
+    }
+    :is(button, a):is([aria-pressed="true"], [aria-selected="true"], [aria-current]:not([aria-current="false"])) {
+      outline: 1px solid Highlight;
+      outline-offset: -2px;
+    }
   }
 }
 

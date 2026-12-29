@@ -3,10 +3,11 @@ import type { Challenge, TribunalRun } from "@/lib/bundle-types";
 import {
   agreements,
   compareWording,
-  createCitations,
+  afterAudit,
+  citeKey,
+  createNumbers,
   diffWords,
   digestFor,
-  digestRefs,
   disagreements,
   effortComparison,
   keyFindings,
@@ -93,6 +94,14 @@ describe("word diff", () => {
     expect(result.segments.map((s) => s.kind)).toEqual(["kept", "removed", "added", "kept"]);
   });
 
+  it("marks words side by side where the texts share a stretch, and nowhere else", () => {
+    const changes = reviewChanges(d);
+    const marked = changes.filter((c) => c.diff.marked).map((c) => c.ref);
+    expect(marked).toEqual(expect.arrayContaining(["claude.S13", "answer"]));
+    expect(marked).not.toContain("claude.S3");
+    for (const c of changes) if (c.diff.inline) expect(c.diff.marked).toBe(true);
+  });
+
   it("says when the two are better shown side by side", () => {
     expect(compareWording("He will certainly leave her in the spring of this year.", "He will perhaps leave her in the spring of this year.").inline).toBe(true);
     expect(compareWording("He will leave.", "Nothing in the account settles this question.").inline).toBe(false);
@@ -127,8 +136,9 @@ describe("changes after review", () => {
     expect(item("claude.S4").quotes).toHaveLength(2);
     expect(item("claude.S14").stillStands).toBe(true);
     expect(item("codex.answer")).toMatchObject({ object: "participant_answer", before: { status: null } });
-    // Nothing in the record says why this one was changed.
-    expect(item("claude.S5")).toMatchObject({ motives: [], quotes: [], stillStands: null });
+    // The challenge was aimed at the answer. The recorded reply to it says that S5 was revised as well.
+    expect(item("claude.S5").motives).toMatchObject([{ ref: "claude.r1.X1", link: "reply", own: true }]);
+    expect(item("claude.S4").motives.every((m) => m.kind === "objection" || m.link === "target")).toBe(true);
   });
 
   it("does not credit a challenge that was defended in the same round", () => {
@@ -140,11 +150,11 @@ describe("changes after review", () => {
     expect(change.stillStands).toBe(false);
   });
 
-  it("links the corrected answer only to objections to the answer that were accepted", () => {
+  it("links the corrected answer only to accepted objections that were aimed at it or whose reply names it", () => {
     expect(item("answer")).toMatchObject({ by: { kind: "synthesizer" }, round: null, stillStands: true });
-    expect(item("answer").motives).toMatchObject([{ kind: "objection", ref: "audit1.O2", raisedBy: "auditor" }]);
-    // Run C was corrected after objections to the synthesis as a whole.
-    expect(reviewChanges(c)).toMatchObject([{ ref: "answer", motives: [], stillStands: null }]);
+    expect(item("answer").motives).toMatchObject([{ kind: "objection", ref: "audit1.O2", raisedBy: "auditor" }, { ref: "audit1.O3" }]);
+    // Run C was corrected after objections to the synthesis as a whole. One of the replies says that "the answer text" was changed.
+    expect(reviewChanges(c)).toMatchObject([{ ref: "answer", motives: [{ ref: "audit1.O1", link: "reply" }], stillStands: false }]);
   });
 
   it("leaves out withdrawals and answers that stayed the same", () => {
@@ -300,35 +310,50 @@ describe("digests", () => {
   });
 });
 
-describe("citations", () => {
-  const resolver = createResolver(full());
+describe("the numbers of the page", () => {
+  const { resolveRef } = createResolver(full());
+  const key = (...refs: string[]) => citeKey(refs.flatMap((ref) => resolveRef(ref) ?? []));
 
-  it("gives the same object the same number, however it is written", () => {
-    const page = createCitations(resolver, { refs: ["F3", "OQ1"] });
-    expect(page.cite(["E0002", "D:F3", "F3"]).map((x) => x.number)).toEqual([3, 1]);
-    expect(page.cite(["OQ1"])[0]).toMatchObject({ number: 2, ref: "OQ1", target: { id: "D:OQ1", kind: "open_question" } });
-    expect(page.cite(["C:F3"])[0]!.number).toBe(4);
-    expect(page.list().map((x) => [x.number, x.ref])).toEqual([[1, "F3"], [2, "OQ1"], [3, "E0002"], [4, "C:F3"]]);
+  it("gives the same sources the same number, however they are written and in whatever order", () => {
+    expect(key("D:F3", "OQ1")).toBe(key("OQ1", "F3", "F3"));
+    expect(key("F3")).not.toBe(key("C:F3"));
+    expect(key("F3")).not.toBe(key("F3", "OQ1"));
+    expect(key("F99")).toBe("");
   });
 
-  it("looks bare references up in the given run and keeps broken ones visible", () => {
-    const page = createCitations(resolver, { arm: "C" });
-    expect(page.cite(["F3", "F99", "F99"])).toMatchObject([{ number: 1, target: { id: "C:F3" } }, { number: 2, ref: "F99", target: null }]);
+  it("counts from 1 in the order given, and never changes a number", () => {
+    const numbers = createNumbers();
+    let told = 0;
+    numbers.subscribe(() => (told += 1));
+    numbers.add(["b", "a", "b"]);
+    numbers.add(["c", "a"]);
+    numbers.add(["a"]);
+    expect(["b", "a", "c", "d"].map(numbers.get)).toEqual([1, 2, 3, undefined]);
+    expect(told).toBe(2);
+  });
+});
+
+describe("what the audit changed besides the answer", () => {
+  const run = demo().arms.find((arm) => arm.id === "D")!.tribunal!;
+
+  it("is read from the first version of the summary", () => {
+    const audit = afterAudit(run)!;
+    expect(audit.answer).toBe(true);
+    expect(audit.reworded.map((f) => f.id)).toEqual(["F12", "F13"]);
+    expect(audit.contested.map((f) => f.id)).toEqual(["F15"]);
+    expect(audit.dissent.map((f) => f.id)).toEqual(["F16"]);
+    expect(audit.steps.map((s) => s.ref)).toEqual(["NS5"]);
+    expect(afterAudit({ ...run, earlier_synthesis: null })).toBeNull();
   });
 
-  it("numbers a digest in reading order", () => {
-    const value = digested();
-    const digest = value.digests[0];
-    const refs = digestRefs(digest);
-    const page = createCitations(createResolver(value), { refs });
-    expect(page.list().every((x) => x.target)).toBe(true);
-    expect(page.cite(["F1", "question:3", "context:7"]).map((x) => x.number)).toEqual([2, 3, 4]);
-    // Every reference in the digest is in the list, so nothing on the page changes the numbers later.
-    const count = page.list().length;
-    const all = JSON.stringify(digest).matchAll(/"(?:refs|finding_refs)":(\[[^\]]*\])|"(?:change_ref|quote_ref)":("[^"]*")/g);
-    for (const [, list, one] of all) page.cite(list ? (JSON.parse(list) as string[]) : [JSON.parse(one!) as string]);
-    expect(page.list()).toHaveLength(count);
-    digest.pivot = null;
-    expect(digestRefs(digest)).not.toContain("question:3");
+  it("goes by the words, because a corrected summary numbers its findings afresh", () => {
+    const moved = structuredClone(run);
+    moved.earlier_synthesis!.findings.forEach((f, i) => (f.id = `F${i + 50}`));
+    expect(afterAudit(moved)!.reworded.map((f) => f.id)).toEqual(["F12", "F13"]);
+  });
+
+  it("joins to the answer also the objection whose reply says that the answer was changed", () => {
+    const answer = reviewChanges(run).find((c) => c.ref === "answer")!;
+    expect(answer.motives.map((m) => [m.ref, m.link])).toEqual([["audit1.O2", "target"], ["audit1.O3", "reply"]]);
   });
 });

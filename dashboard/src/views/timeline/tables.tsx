@@ -62,7 +62,7 @@ export function Tables({
   return (
     <DisclosureSection title="The same data as tables" hint={`${plural(entries.length, "passage")}, ${plural(findings.length, "finding")}; they follow the period and the filters above`}>
       <LayerBlock origin="experiment">
-        <h3 className="mb-1 text-[15px] font-medium">What the author wrote</h3>
+        <h3 className="mb-1 text-[16px] font-medium">What the author wrote</h3>
         <p className="measure mb-2 type-note text-muted-foreground">Each passage as it stands in the input. The bundle does not record who wrote it; a supplied document can hold words of somebody else.</p>
         {entries.length ? (
           <DataTable
@@ -87,7 +87,7 @@ export function Tables({
             {all ? `Show the first ${FEW}` : `Show all ${plural(entries.length, "passage")}`}
           </Button>
         )}
-        <h3 className="mt-7 mb-1 text-[15px] font-medium">What the models made of it</h3>
+        <h3 className="mt-7 mb-1 text-[16px] font-medium">What the models made of it</h3>
         {findings.length ? (
           <DataTable label="Findings by date" rows={findings} rowKey={(p) => p.id} columns={placedColumns} />
         ) : (
@@ -97,7 +97,7 @@ export function Tables({
       {hypotheses && (
         <ArmScope arm={primary}>
           <LayerBlock origin="post_hoc_analysis" className="mt-7">
-            <h3 className="mb-1 text-[15px] font-medium">Candidate explanations</h3>
+            <h3 className="mb-1 text-[16px] font-medium">Candidate explanations</h3>
             {hypotheses.length ? (
               <DataTable label="Hypotheses by date" rows={hypotheses} rowKey={(p) => p.id} columns={placedColumns} />
             ) : (
@@ -108,7 +108,7 @@ export function Tables({
       )}
       {actions && (
         <LayerBlock origin="decision_recommendation" className="mt-7">
-          <h3 className="mb-1 text-[15px] font-medium">Decisions</h3>
+          <h3 className="mb-1 text-[16px] font-medium">Decisions</h3>
           {actions.length ? (
             <DataTable
               label="Recommended next actions by date"
@@ -129,7 +129,7 @@ export function Tables({
       )}
       {tensions.length > 0 && (
         <div className="mt-7">
-          <h3 className="mb-1 text-[15px] font-medium">Passages set against each other</h3>
+          <h3 className="mb-1 text-[16px] font-medium">Passages set against each other</h3>
           <DataTable
             label="Passages set against each other"
             rows={tensions}

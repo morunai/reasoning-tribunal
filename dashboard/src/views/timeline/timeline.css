@@ -6,7 +6,7 @@
   }
   .chronicle-title {
     margin-bottom: 1rem;
-    font-size: 1.1875rem;
+    font-size: var(--type-section);
     font-weight: 600;
     letter-spacing: -0.024em;
     color: var(--strong);

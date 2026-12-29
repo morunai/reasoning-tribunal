@@ -138,7 +138,7 @@ export function State({ facts }: { facts: Facts }) {
           </span>
         </span>
       )}
-      {status && <StatusWord status={status.value} className="text-[12px]">{status.word}</StatusWord>}
+      {status && <StatusWord status={status.value} className="text-[13px]">{status.word}</StatusWord>}
     </>
   );
 }

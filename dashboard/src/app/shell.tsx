@@ -1,12 +1,12 @@
 /** The frame around everything: the bar, the two halves, the evidence panel and the palette. */
-import { Activity, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Activity, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { EvidencePanel } from "@/evidence/evidence-panel";
 import { Reader } from "@/reader/reader";
 import { useReader } from "@/reader/reader-context";
 import { Workspace } from "@/research/workspace";
 import { useBundle } from "./bundle-context";
 import { Palette } from "./palette";
-import { href, KeptAddress, useLocation } from "./router";
+import { href, KeptAddress, useAddress, useLocation } from "./router";
 import { goToPart, useScroll } from "./scroll";
 import { useKeys } from "./settings";
 import { TOOLS, toolOf } from "./tools";
@@ -45,7 +45,36 @@ function useShortcuts(half: Half, places: Record<Half, string>, find: () => void
   }, [half, places, find, letters, sections]);
 }
 
-export function Shell() {
+/**
+ * Each half remembers what had the focus in it. When the half changes and the focus was on what is hidden now, it goes back
+ * there, or to the start of the page. A change made in the bar leaves it in the bar.
+ */
+function useFocusOfHalf(half: Half, main: RefObject<HTMLElement | null>) {
+  const kept = useRef<Partial<Record<Half, HTMLElement>>>({});
+  const shown = useRef(half);
+  useEffect(() => {
+    const keep = (event: FocusEvent) => {
+      if (event.target instanceof HTMLElement && event.target !== main.current && main.current?.contains(event.target)) kept.current[shown.current] = event.target;
+    };
+    document.addEventListener("focusin", keep);
+    return () => document.removeEventListener("focusin", keep);
+  }, [main]);
+  useLayoutEffect(() => {
+    if (shown.current === half) return;
+    shown.current = half;
+    // After the links and jumps that move the focus themselves have done so.
+    const frame = requestAnimationFrame(() => {
+      const now = document.activeElement;
+      if (now && now !== document.body && now !== main.current && now.checkVisibility()) return;
+      const last = kept.current[half];
+      (last?.isConnected && last.checkVisibility() ? last : main.current)?.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [half, main]);
+}
+
+/** `opened`: how many bundles have been opened, this one included. */
+export function Shell({ opened }: { opened: number }) {
   const { bundle } = useBundle();
   const { run } = useReader();
   const location = useLocation();
@@ -61,7 +90,8 @@ export function Shell() {
   const [finding, setFinding] = useState(false);
   const find = useRef(() => setFinding(true)).current;
   const main = useRef<HTMLElement>(null);
-  useScroll(hash);
+  useScroll(hash, useAddress());
+  useFocusOfHalf(half, main);
   useShortcuts(half, places, find);
 
   // Names the place only. Browsers keep titles in their history, and the title of a bundle can be private.
@@ -70,7 +100,14 @@ export function Shell() {
     document.title = `${name} | Reasoning Tribunal results`;
   }, [name]);
 
-  // Another tool is another page. A change of halves is not: the focus stays on the control that made it.
+  // A bundle that was opened by hand is a new page. The control that opened it is gone with the old one.
+  useEffect(() => {
+    if (opened < 2) return;
+    window.scrollTo({ top: 0, behavior: "instant" });
+    main.current?.focus({ preventScroll: true });
+  }, [opened]);
+
+  // Another tool is another page.
   const before = useRef(tool?.id);
   useEffect(() => {
     if (before.current !== undefined && tool && before.current !== tool.id) main.current?.focus({ preventScroll: true });

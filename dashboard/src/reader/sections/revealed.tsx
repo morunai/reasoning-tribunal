@@ -1,6 +1,7 @@
 /** What came to light beyond the answer: from the digest, otherwise what a participant says every reading had missed. */
 import { Cite } from "@/components/shared/citation";
 import { DisclosureLine } from "@/components/shared/disclosure";
+import { LayerMark } from "@/components/shared/layer-mark";
 import { splitLead } from "@/components/shared/long-text";
 import { Participant } from "@/components/shared/participant";
 import type { BlindSpot, TribunalRun } from "@/lib/bundle-types";
@@ -39,7 +40,7 @@ export function Revealed({ sources }: SectionProps) {
   const told = sources[0] === "digest" ? digest!.revealed : null;
   const spots = run?.blind_spots ?? [];
   return (
-    <ReaderSection id="revealed" origin={told ? "post_hoc_analysis" : "experiment"} layer={told ? RETOLD : "Recorded by the run, word for word"} aside={told ? `${plural(told.length, "point")} beside the answer itself.` : "What the models say every reading had missed."}>
+    <ReaderSection id="revealed" origin={told ? "post_hoc_analysis" : "experiment"} layer={told ? RETOLD : "Recorded by the run, word for word"} check={told ?? undefined} aside={told ? undefined : "What the models say every reading had missed."}>
       {told ? (
         <ul className={list}>
           {told.map((insight, i) => (
@@ -54,6 +55,16 @@ export function Revealed({ sources }: SectionProps) {
               <Disputed review={insight.review} />
             </li>
           ))}
+          {spots.length > 0 && (
+            <li className="md:col-span-2">
+              <DisclosureLine line={`What the models said every reading had missed (${spots.length}, word for word)`} className="border-t border-border pt-5 [&>div]:max-w-none [&>div]:pt-3 [&>div]:pl-0">
+                <LayerMark origin="experiment" className="mb-5">
+                  Recorded by the run, word for word
+                </LayerMark>
+                <Spots spots={spots} run={run!} />
+              </DisclosureLine>
+            </li>
+          )}
         </ul>
       ) : (
         <>

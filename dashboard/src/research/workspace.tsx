@@ -6,8 +6,6 @@ import { href, useLocation } from "@/app/router";
 import { toolOf, TOOLS, type Tool } from "@/app/tools";
 import { useMedia } from "@/app/use-media";
 import { Select } from "@/components/shared/select";
-import { useEvidence } from "@/evidence/evidence-context";
-import { PANEL_BESIDE } from "@/evidence/evidence-panel";
 import { cn } from "@/lib/utils";
 
 const GROUPS: Tool["group"][] = ["Follow", "Compare", "Check"];
@@ -28,12 +26,13 @@ function Link({ tool, current, empty, strip = false }: { tool: Tool; current: bo
       title={empty ? "Nothing in this bundle" : tool.hint}
       className={cn(
         "flex items-center rounded-control text-muted-foreground transition-colors duration-(--dur-state) hover:bg-muted hover:text-foreground aria-[current=page]:bg-accent aria-[current=page]:text-strong",
-        strip ? "h-9 gap-2 px-3 text-[13.5px] whitespace-nowrap pointer-coarse:h-11" : "gap-2.5 px-2.5 py-1.5 text-[14px]",
+        strip ? "h-9 gap-2 px-3 text-[14px] whitespace-nowrap pointer-coarse:h-11" : "gap-2.5 px-2.5 py-1.5 text-[14px]",
         empty && !current && "text-faint",
       )}
     >
       <Icon aria-hidden className={cn("size-4 flex-none", current && "text-primary")} strokeWidth={1.75} />
       {label}
+      {empty && <span className={cn("text-[11px] font-normal text-faint", !strip && "ml-auto")}>empty</span>}
     </a>
   );
 }
@@ -90,14 +89,12 @@ function Strip({ current }: { current: Tool }) {
 
 export function Workspace() {
   const tool = toolOf(useLocation().path) ?? TOOLS[0]!;
-  const wide = useMedia(PANEL_BESIDE);
-  const { current, pinned } = useEvidence();
+  const wide = useMedia("(min-width: 1100px)");
   const View = tool.view;
   return (
     <div className="workspace min-h-[calc(100dvh-var(--bar-height))] min-[1100px]:flex">
       {wide ? <Sidebar current={tool} /> : <Strip current={tool} />}
-      {/* The panel floats, so a tool makes room for it: a table or a canvas is no use when it is half covered. */}
-      <div className={cn("min-w-0 flex-1 px-(--gutter) pt-6 pb-20 min-[1100px]:px-9 min-[1100px]:pt-7", wide && (current || pinned) && "pr-[calc(var(--panel-width)+36px)]!")}>
+      <div className="min-w-0 flex-1 px-(--gutter) pt-6 pb-20 min-[1100px]:px-9 min-[1100px]:pt-7">
         {!wide && <RunPicker className="no-print mb-5" />}
         <div className="@container max-w-[96rem]">
           <Suspense fallback={<p className="text-muted-foreground">Loading</p>}>

@@ -2,28 +2,30 @@
 import { useMemo } from "react";
 import { DisclosureLine } from "@/components/shared/disclosure";
 import { Panel } from "@/components/ui/panel";
+import type { TribunalRun } from "@/lib/bundle-types";
 import type { SectionProps } from "../parts";
+import { AuditChanges } from "../review/audit-changes";
 import { useReader } from "../reader-context";
 import { useChosenChange } from "../review/address";
 import { ChangeList, ChangePicker } from "../review/change-list";
-import { countMeaning, firstShown, reviewItems, rewordedSentence, type ReviewItem } from "../review/model";
+import { firstShown, reviewItems, rewordedSentence, type ReviewItem } from "../review/model";
 import { ReviewWindow } from "../review/review-window";
 import { ReaderSection } from "../section";
 
 export function ReviewChanges(_: SectionProps) {
   const { run, digest, arm } = useReader();
   const items = useMemo(() => (run ? reviewItems(run, digest, arm?.id ?? null) : []), [run, digest, arm]);
-  return items.length ? <Changes items={items} first={run!.participants[0]?.id} /> : null;
+  return items.length ? <Changes items={items} run={run!} /> : null;
 }
 
-function Changes({ items, first }: { items: ReviewItem[]; first?: string }) {
+function Changes({ items, run }: { items: ReviewItem[]; run: TribunalRun }) {
   const keys = useMemo(() => items.map((i) => i.key), [items]);
   const { chosen, choose } = useChosenChange(keys, firstShown(items)?.key);
   const item = items.find((i) => i.key === chosen) ?? items[0]!;
   const one = items.length === 1;
   return (
-    <ReaderSection id="changes" origin="experiment" aside={rewordedSentence(items) ?? undefined} lead={countMeaning(items)}>
-      <div className="@container">
+    <ReaderSection id="changes" origin="experiment" meta={rewordedSentence(items, run)}>
+      <div className="lit-head @container">
         <Panel className={one ? "overflow-hidden p-0" : "overflow-hidden p-0 @4xl:grid @4xl:grid-cols-[16.5rem_minmax(0,1fr)]"}>
           {!one && (
             <>
@@ -31,16 +33,17 @@ function Changes({ items, first }: { items: ReviewItem[]; first?: string }) {
               <ChangeList items={items} chosen={item.key} onChoose={choose} className="hidden border-r border-border @4xl:block" />
             </>
           )}
-          <ReviewWindow key={item.key} item={item} first={first} />
+          <ReviewWindow key={item.key} item={item} first={run.participants[0]?.id} />
         </Panel>
       </div>
+      <AuditChanges run={run} />
       <DisclosureLine line="How to read this" className="mt-4">
         <p>
-          A full circle: the run counts the challenge as settled, because the claim was made more careful or taken back, or because the challenge was a minor one. A half circle: a
-          challenge still stands, most often because nobody looked at the new wording again. That does not make the challenge right. A broken circle: the record links no challenge to the
-          change.
+          A full circle: nothing stands against the change any more. For a challenge that is what the run's own rule says, because the claim was made more careful or taken back, or because the challenge was a
+          minor one; nobody checked the new wording. A half circle: something still stands. That does not make it right. A broken circle: the record links no challenge to the change.
         </p>
-        <p className="mt-2">The words are compared by a program. Where too little of the first text is left, both stand whole.</p>
+        <p className="mt-2">The words are compared by a program. Where too little of the first text is left, nothing is marked.</p>
+        <p className="mt-2">A rewrite is not proof that the first wording was wrong.</p>
       </DisclosureLine>
     </ReaderSection>
   );

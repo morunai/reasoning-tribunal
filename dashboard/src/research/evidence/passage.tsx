@@ -5,7 +5,9 @@ import { RefLink } from "@/components/shared/ref-link";
 import type { Entry } from "@/lib/bundle-types";
 import { plural, sentTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { pieces, type Cited } from "./model";
+import { LEDGER } from "@/lib/labels";
+import { participantName } from "@/components/shared/participant";
+import { pieces, type Cited, type Reading } from "./model";
 
 /** So many references stand beside a passage before the rest is a number. */
 const FIRST = 6;
@@ -34,9 +36,34 @@ function CitedBy({ cited, arm }: { cited: Cited; arm: string | null }) {
   );
 }
 
-export const PassageRow = memo(function PassageRow({ entry, cited, arm, quoted, strong, term, current, found, onOpen }: {
+/** Where the readers put the same words into different classes. */
+function ReadDifferently({ readings }: { readings: readonly Reading[] }) {
+  if (!readings.length) return null;
+  return (
+    <div className="mt-4 space-y-2.5 border-t border-border pt-3">
+      <p className="type-note text-muted-foreground">The readers classed these words differently</p>
+      {readings.map(({ text, ways }, i) => (
+        <div key={i} className="type-note">
+          <p>“{text}”</p>
+          <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-muted-foreground">
+            {ways.map(({ ref, by, kind }) => (
+              <li key={ref}>
+                {participantName(by)}: {LEDGER[kind]} <RefLink to={ref} />
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+const NONE: readonly Reading[] = [];
+
+export const PassageRow = memo(function PassageRow({ entry, cited, readings = NONE, arm, quoted, strong, term, current, found, onOpen }: {
   entry: Entry;
   cited: Cited;
+  readings?: readonly Reading[];
   arm: string | null;
   /** The words of this passage that are quoted. */
   quoted: readonly string[];
@@ -71,21 +98,24 @@ export const PassageRow = memo(function PassageRow({ entry, cited, arm, quoted, 
         {thread && <p>{thread}</p>}
         {flags.length > 0 && <p>{flags.join(", ")}</p>}
       </div>
-      <p className="measure line-clamp-12 text-[16px] leading-[1.65] whitespace-pre-line @3xl:-mt-0.5">
-        {pieces(entry.text, quoted, term).map((piece, i) =>
-          piece.hit || (piece.quoted && strong) ? (
-            <mark key={i} className="quoted">
-              {piece.text}
-            </mark>
-          ) : piece.quoted ? (
-            <span key={i} className="underline decoration-border-strong decoration-1 underline-offset-[5px]">
-              {piece.text}
-            </span>
-          ) : (
-            piece.text
-          ),
-        )}
-      </p>
+      <div className="min-w-0 @3xl:-mt-0.5">
+        <p className="measure line-clamp-12 text-[16px] leading-[1.65] whitespace-pre-line">
+          {pieces(entry.text, quoted, term).map((piece, i) =>
+            piece.hit || (piece.quoted && strong) ? (
+              <mark key={i} className="quoted">
+                {piece.text}
+              </mark>
+            ) : piece.quoted ? (
+              <span key={i} className="underline decoration-border-strong decoration-1 underline-offset-[5px]">
+                {piece.text}
+              </span>
+            ) : (
+              piece.text
+            ),
+          )}
+        </p>
+        <ReadDifferently readings={readings} />
+      </div>
       <div className="@3xl:col-start-2 @5xl:col-start-3">
         <CitedBy cited={cited} arm={arm} />
       </div>

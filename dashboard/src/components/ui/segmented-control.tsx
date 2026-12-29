@@ -34,14 +34,14 @@ export function SegmentedControl<Value extends string>({
   const Group = places ? "nav" : "div";
   const look = (on: boolean) =>
     cn(
-      "flex items-center justify-center rounded-[6px] font-medium whitespace-nowrap text-muted-foreground transition-colors duration-(--dur-state) hover:text-foreground",
-      size === "sm" ? "h-7 px-2.5 text-[12.5px]" : "h-7 px-3.5 text-[13px]",
+      "flex items-center justify-center rounded-segment font-medium whitespace-nowrap text-muted-foreground transition-colors duration-(--dur-state) hover:text-foreground",
+      size === "sm" ? "h-7 px-2.5 text-[13px]" : "h-7 px-3.5 text-[13px]",
       "pointer-coarse:h-9",
       fill && "flex-1",
-      on && "bg-panel text-strong shadow-[0_0_0_1px_var(--border-strong)] dark:bg-accent",
+      on && "bg-segment text-strong shadow-[0_0_0_1px_var(--border-strong)]",
     );
   return (
-    <Group role={places ? undefined : "group"} aria-label={label} className={cn("inline-flex rounded-[9px] border border-border bg-muted p-[3px]", fill && "flex w-full", className)}>
+    <Group role={places ? undefined : "group"} aria-label={label} className={cn("inline-flex rounded-track border border-border bg-muted p-[3px]", fill && "flex w-full", className)}>
       {segments.map((segment) => {
         const on = segment.value === value;
         return segment.href ? (

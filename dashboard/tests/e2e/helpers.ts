@@ -38,5 +38,6 @@ export const openFile = async (page: Page, bundle = full()) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await page.locator("input[type=file]").first().setInputFiles({ name: "full.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(bundle)) });
-  await expect(page.getByText(bundle.bundle.title).first()).toBeVisible();
+  // The bar has the name that the account gives the case, or else the title of the file.
+  await expect(page.getByRole("banner").getByText(bundle.digests?.[0]?.title ?? bundle.bundle.title)).toBeVisible();
 };

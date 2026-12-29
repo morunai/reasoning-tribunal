@@ -11,25 +11,25 @@ import { expect, fits, openFile as openFull, shows, test } from "./helpers";
 const VIEWS = [
   ["evidence", "Evidence", "13 passages in all"],
   ["argument", "Argument", "No line means that one thing caused another"],
-  ["timeline", "Timeline", "Source order is available. It is not chronological order."],
+  ["timeline", "Timeline", "No passage here has a date"],
   ["hypotheses", "Hypotheses", "What this does not explain"],
   ["hypotheses?layout=board&h=H2", "Hypotheses", "Back to H2 in the comparison"],
-  ["decision-study", "Decision", "Verdict, a conditional recommendation"],
+  ["decision-study", "Decision study", "Recommendation, written by a model after the run"],
   ["decision-study?tab=study", "Decision study", "What each one recommended"],
   ["benchmark", "Benchmark", "What each way took"],
   ["benchmark?tab=record", "Benchmark", "26 still stand, 6 of them after a revision that nobody checked again"],
   ["benchmark?tab=answers", "Benchmark", "The neutral copy made for scoring"],
-  ["reports?report=research", "Research report", "Reproducibility"],
+  ["reports?report=research", "Reports", "Reproducibility"],
   ["provenance", "Provenance", "The frozen input"],
 ] as const;
 
 /** What the tools say when a bundle holds the runs alone. */
 const BARE_VIEWS = [
-  ["timeline", "Timeline", "Source order is available. It is not chronological order."],
-  ["hypotheses", "Hypotheses", "No analysis was written for this bundle"],
-  ["decision-study", "Decision", "This bundle has no analysis"],
-  ["decision-study?tab=study", "Decision study", "This bundle has no decision study"],
-  ["reports?report=reader", "Written account", "This bundle has no reader report"],
+  ["timeline", "Timeline", "No passage here has a date"],
+  ["hypotheses", "Hypotheses", "Nobody has proposed other explanations"],
+  ["decision-study", "Decision study", "No recommendation was written"],
+  ["decision-study?tab=study", "Decision study", "Nobody has compared ways of deciding"],
+  ["reports?report=reader", "Reports", "Nobody has written an account of this bundle"],
 ] as const;
 
 /** The same for the bundle of `full()`, in the tools that need an analysis or dated passages. */
@@ -40,7 +40,7 @@ const FULL_VIEWS = [
   ["hypotheses", "Hypotheses", "They are not findings of the experiment"],
   ["hypotheses?layout=matrix", "Hypotheses", "Cited in support of competing explanations: H1 and H2"],
   ["hypotheses?layout=map", "Hypotheses", "each names the other as an alternative"],
-  ["decision-study", "Decision", "Verdict, a conditional recommendation"],
+  ["decision-study", "Decision study", "Recommendation, written by a model after the run"],
 ] as const;
 
 const showsView = async (page: Page, [path, title, text]: readonly [string, string, string]) => {
@@ -173,6 +173,7 @@ test("only confirmed links: the filter works by keyboard", async ({ page }) => {
 });
 
 test("passages read as conflicting are compared, and typed dates set the period", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
   await openFull(page, dated());
   await page.goto("/#/research/timeline?view=detailed");
   await page.getByRole("button", { name: /read as conflicting by claude\.X1/ }).click();
@@ -205,7 +206,7 @@ test("passages read as conflicting are compared, and typed dates set the period"
 
 test("the run selector by keyboard, and the choice shows everywhere", async ({ page }) => {
   await page.goto("/#/research/evidence");
-  const run = page.getByRole("combobox", { name: "Run" });
+  const run = page.getByRole("combobox", { name: "Run", exact: true });
   await run.focus();
   await page.keyboard.press("ArrowDown");
   await expect(page.getByRole("option", { name: "D with review" })).toHaveAttribute("aria-selected", "true");
@@ -279,19 +280,23 @@ test("controls that remove themselves do not lose the focus", async ({ page }) =
   await page.getByRole("button", { name: "Clear filters" }).last().focus();
   await page.keyboard.press("Enter");
   await expect(field).toBeFocused();
-  await press("Next");
-  await press("Next");
-  await expect(page.getByText(/^Page 3 of 3, passages 201 to /)).toBeAttached();
   const passages = page.getByRole("region", { name: "Passages" });
-  await expect(passages).toBeFocused();
+  // The focus moves to the passages with the next frame. The next step starts from there.
+  for (const at of [/^Page 2 of 3, passages 101 to /, /^Page 3 of 3, passages 201 to /]) {
+    await press("Next");
+    await expect(page.getByText(at)).toBeAttached();
+    await expect(passages).toBeFocused();
+  }
   await expect(passages.locator("[data-entry]").first()).toBeInViewport();
 
   await page.goto("/#/research/evidence?show=context%3A7");
-  await page.getByRole("button", { name: "Input passage context:7" }).first().click();
+  const opener = page.getByRole("button", { name: "Input passage context:7" }).first();
+  await opener.click();
   const evidence = page.getByRole("complementary", { name: "Evidence" });
   await press("Pin this object");
   await expect(evidence.getByRole("heading", { level: 2 })).toBeFocused();
   await page.keyboard.press("Escape");
+  await expect(opener).toBeFocused();
   await press("Unpin");
   await expect(page.locator("main")).toBeFocused();
 
@@ -382,15 +387,19 @@ for (const [width, height] of [[390, 844], [1440, 900]] as const) {
     await page.setViewportSize({ width, height });
     await page.goto("/#/research/decision-study");
     const main = page.getByRole("main");
-    await expect(page.locator("#verdict")).toHaveText("Time-boxed inquiry with a fixed decision date and her own rule written down beforehand");
+    await expect(page.locator("#verdict")).toHaveText("Don't say yes or no yet: set a reply date, find out, then answer.");
     await expect(page.locator("#verdict")).toBeInViewport({ ratio: 1 });
     await expect(page.locator("[data-verdict-lead]").filter({ hasText: /^Do not decline now, do not accept now, and do not let the deadline pass\.$/ })).toBeInViewport({ ratio: 1 });
-    await expect(main.getByText(/^Verdict, a conditional recommendation \(model-written, not a finding\)/)).toBeInViewport({ ratio: 1 });
+    await expect(main.getByText("Recommendation, written by a model after the run").filter({ visible: true })).toBeInViewport({ ratio: 1 });
     await expect(main.getByText(/^This is the verdict of S3 .*, one of 3 methods\. How it was selected/)).toBeInViewport({ ratio: 1 });
-    await expect(main.getByText(/^Holds only while/).first()).toBeInViewport({ ratio: 1 });
-    await expect(page.getByRole("region", { name: "Rationale" }).getByRole("listitem").first()).toBeInViewport({ ratio: 1 });
-    if (width > 1000) for (const name of ["Rationale", "Unresolved", "Next actions"]) await expect(page.getByRole("region", { name })).toBeInViewport({ ratio: 1 });
-    expect(await main.evaluate((element) => element.scrollTop)).toBe(0);
+    await expect(main.getByText(/^On record as the option “Time-boxed inquiry/)).toBeInViewport();
+    if (width > 1000) await expect(page.getByRole("region", { name: "Why", exact: true }).getByRole("listitem").first()).toBeInViewport({ ratio: 1 });
+    // Every condition has its state in a word.
+    const conditions = page.getByRole("region", { name: "It holds only if" });
+    await expect(conditions.getByText("Not established", { exact: true })).toHaveCount(1);
+    await expect(conditions.getByText("Assumed", { exact: true })).toHaveCount(3);
+    await expect(conditions.getByText(/^(?:on|off)$/)).toHaveCount(0);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
   });
 }
 
@@ -402,9 +411,9 @@ test("the parts of the decision are closed, in a fixed order, and open by keyboa
   await page.keyboard.press("Enter");
   await expect(page.getByRole("switch", { name: /^P1 / })).toBeVisible();
   await expect(page.getByText(/^Yours to set\./)).toBeVisible();
-  const actions = page.getByRole("region", { name: "Next actions" });
-  await actions.getByText("All 8 actions in full; 4 cannot be undone").click();
-  await expect(actions.getByText("Cannot be undone").first()).toBeVisible();
+  const actions = page.getByRole("region", { name: "What to do, in order" });
+  await actions.getByText("All 8 steps in full; 4 cannot be undone").click();
+  await expect(actions.getByText(/Cannot be undone\.$/).last()).toBeVisible();
 });
 
 test("the dossier shows the wording before and after a revision", async ({ page }) => {
@@ -463,10 +472,33 @@ test("the timeline as known on a day, and its zoom levels", async ({ page }) => 
   await expect(page.locator('button[data-item="E0001"]')).toBeFocused();
 });
 
-test("a case without dates gets an inventory", async ({ page }) => {
+test("the toolbar never says that nobody challenged the answer, and leads to who did", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/#/research/argument");
+  const challenges = page.getByRole("button", { name: /^Challenges/ });
+  await expect(challenges).toHaveText(/none here, 8 serious further down/);
+  await challenges.click();
+  await expect(page.getByRole("status").filter({ hasText: "Opened the way to " })).toBeAttached();
+  await expect(page.locator('[data-graph-node^="challenge:"]').first()).toBeVisible();
+});
+
+test("nothing sticks out at 320 px, which is 400% zoom", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  for (const path of ["reader", "research/decision-study", "research/decision-study?tab=study", "research/benchmark", "research/reports?report=research"]) {
+    await page.goto(`/#/${path}`);
+    await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
+    await fits(page, path);
+  }
+  const ids = await page.locator("main [id]").evaluateAll((all) => all.map((e) => e.id));
+  expect(ids.filter((id, i) => ids.indexOf(id) !== i)).toEqual([]);
+});
+
+test("a case without dates says so, and leads to the passages", async ({ page }) => {
   await page.goto("/#/research/timeline");
-  await expect(page.getByRole("heading", { name: "Chronology unavailable" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "See the passages in source order in Evidence" })).toBeVisible();
+  await expect(page.getByText("No passage here has a date")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Read the passages in source order" })).toHaveAttribute("href", "#/research/evidence");
+  await page.getByRole("main").getByText("How to read this").filter({ visible: true }).click();
+  await expect(page.getByText(/^13 passages without a date/)).toBeVisible();
 });
 
 test("the benchmark compares effort, then the record, then what did not help", async ({ page }) => {
@@ -474,16 +506,18 @@ test("the benchmark compares effort, then the record, then what did not help", a
   await page.goto("/#/research/benchmark");
   const measure = page.getByRole("group", { name: "Measure" });
   await expect(measure.getByRole("button", { name: /^Time taken/ })).toHaveAttribute("aria-pressed", "true");
+  await expect(measure.getByRole("button", { name: /^Cost reported/ })).toContainText("for 5 of 10 calls");
   await measure.getByRole("button", { name: /^Cost reported/ }).click();
   const bars = page.getByRole("list", { name: "Cost reported, every way of asking" }).getByRole("listitem");
   await expect(bars).toHaveCount(6);
   await expect(bars.filter({ hasText: "Codex, one call" })).toContainText("not reported");
-  await expect(bars.filter({ hasText: "Two models, with review" })).toContainText("$3.23 for 5 of 10 calls");
+  await expect(bars.filter({ hasText: "Claude and Codex, with review" })).toContainText("$3.23 for 5 of 10 calls");
   await expect(page.getByText("More findings, challenges or rewrites do not mean better quality.")).toBeVisible();
-  await expect(page.getByRole("article", { name: "What run D recorded" })).toContainText("6 of them still stand: nobody checked the new wording");
+  await expect(page.getByRole("article", { name: "What run D recorded" })).toContainText("9 closed by the run's rule, 6 still stand. Nobody checked the new wording of either.");
+  expect(await page.getByRole("main").textContent()).not.toContain("not_put_to");
   await expect(page.getByRole("heading", { name: /^What did not help\./ })).toBeVisible();
   const study = page.getByRole("article", { name: "What the decision study chose" });
-  await expect(study).toContainText("S1, S2 and S3 chose the same option.");
+  await expect(study).toContainText("All three methods came to the same kind of option.");
   await expect(study).toContainText("Marked as a negative result by the study's own rule");
   await expect(page.getByRole("region", { name: "Where S3 scored above S1 and S2" })).toContainText("2 of 8");
   await open(page, "Compared with one call");
@@ -501,7 +535,7 @@ test("the chronology opens a passage and leads to the detailed view", async ({ p
   await expect(item.getByRole("button", { name: "Finding F4" })).toBeVisible();
   await expect(item).toContainText("one of several places where the quoted words occur");
   await item.getByRole("button", { name: "Compare the passages" }).click();
-  await expect(page.getByRole("button", { name: "Detailed view" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("tab", { name: "Detailed view" })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("region", { name: /^Read as conflicting by/ }).getByRole("figure")).toHaveCount(2);
 });
 
@@ -511,4 +545,71 @@ test("provenance shows an objection as an exchange", async ({ page }) => {
   await audit.locator("summary").click();
   await expect(audit.getByText(/^The objection is right\./)).toBeVisible();
   await expect(page.getByText("None on record.")).toBeVisible();
+});
+
+test("the decision in the record's own words, with its references", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/#/research/decision-study");
+  const actions = page.getByRole("region", { name: "What to do, in order" });
+  await actions.getByText(/^All 8 steps in full/).click();
+  // The identifier is a word of the recorded sentence, and opens what it names.
+  await expect(actions).toContainText("Privately answer NS5 one condition at a time");
+  await actions.getByRole("button", { name: "Suggested step NS5" }).last().click();
+  await shows(page.getByRole("complementary", { name: "Evidence" }), "D:NS5");
+});
+
+test("the study says that scores were added for one purpose, and shows the note that tells how", async ({ page }) => {
+  await page.goto("/#/research/decision-study?tab=study");
+  const scores = page.locator("section", { has: page.getByRole("heading", { name: "How the verdicts were assessed" }) });
+  await expect(scores).toContainText("This table does not add the scores up. Whether the author did, to choose which verdict to show, is in the author's note above.");
+  await expect(scores).toContainText("How far the blinding held is in the study's own notes, below.");
+  await expect(page.getByText(/The margin is half a point on a scale of twelve/)).toBeVisible();
+});
+
+test("words that were read in different ways are marked at their passage", async ({ page }) => {
+  await page.goto("/#/research/evidence");
+  const row = page.locator('[data-entry="context:9"]');
+  await expect(row).toContainText("The readers classed these words differently");
+  await expect(row).toContainText("Claude: reported event");
+  await expect(row).toContainText("Codex: stated belief");
+  await expect(page.getByText("The readers classed these words differently")).toHaveCount(4);
+});
+
+test("an address of a hypothesis that does not exist says so, and can be cleared", async ({ page }) => {
+  await page.goto("/#/research/hypotheses?h=H99");
+  const notice = page.getByRole("status").filter({ hasText: "H99 leads to nothing here." });
+  await expect(notice).toBeVisible();
+  await notice.getByRole("button", { name: "Clear it" }).click();
+  await expect(notice).toHaveCount(0);
+  await expect(page.locator("#view-title")).toBeFocused();
+  expect(await page.evaluate(() => window.location.hash)).not.toContain("H99");
+});
+
+test("one first heading on every page, no level left out, and every tab leads to its panel", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openFull(page, dated());
+  for (const path of ["reader", ...VIEWS.map(([path]) => `research/${path}`), "research/reports?report=reader", "research/timeline?view=detailed"]) {
+    await page.goto(`/#/${path}`);
+    await expect(page.locator("main h1:visible").first()).toBeVisible();
+    await expect(page.getByText("Loading", { exact: true })).toHaveCount(0);
+    const levels = await page.locator("main").evaluate((main) => [...main.querySelectorAll("h1, h2, h3, h4, h5, h6")].filter((h) => h.checkVisibility()).map((h) => Number(h.tagName[1])));
+    expect(levels.filter((l) => l === 1), path).toHaveLength(1);
+    levels.forEach((level, i) => expect(level - (levels[i - 1] ?? 0), `${path}, heading ${i + 1} of ${levels.join(" ")}`).toBeLessThanOrEqual(1));
+    const lost = await page.locator('[role="tab"][aria-selected="true"]:visible').evaluateAll((tabs) => tabs.filter((t) => !document.getElementById(t.getAttribute("aria-controls") ?? "")).map((t) => t.textContent));
+    expect(lost, path).toEqual([]);
+  }
+});
+
+test("tablet: every measure of the benchmark is in sight", async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await page.goto("/#/research/benchmark");
+  const measure = page.getByRole("group", { name: "Measure" });
+  await expect(measure.getByRole("button")).toHaveCount(5);
+  expect(await measure.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(1);
+  const box = (await measure.boundingBox())!;
+  for (const tile of await measure.getByRole("button").all()) {
+    const own = (await tile.boundingBox())!;
+    expect(own.x + own.width).toBeLessThanOrEqual(box.x + box.width + 1);
+    expect(await tile.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
+  }
 });

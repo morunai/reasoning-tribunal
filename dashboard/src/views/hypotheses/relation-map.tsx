@@ -68,13 +68,13 @@ function MapButton({ id, to, label, className, children }: { id: string; to: str
 function HypothesisBox({ data: { hypothesis: h, count } }: NodeProps<HypothesisNode>) {
   return (
     <>
-      <MapButton id={h.id} to={h.id} label={`Hypothesis ${h.id}: ${h.title}. ${count.replace("\n", " ")}`} className="flex size-full flex-col gap-2 border-dashed px-3.5 py-2.5">
+      <MapButton id={h.id} to={h.id} label={`Hypothesis ${h.id}: ${h.title}. ${count.replace("\n", " ")}`} className="flex size-full flex-col gap-2 px-3.5 py-2.5">
         <span className="flex items-center gap-2.5">
           <span className="machine font-medium text-strong">{h.id}</span>
           <StatedStatus status={h.epistemic_status} />
         </span>
         <span className="line-clamp-2 text-[14px] leading-snug font-semibold">{h.title}</span>
-        <span className="mt-auto text-[11.5px] leading-[1.4] whitespace-pre-line text-muted-foreground tabular-nums">{count}</span>
+        <span className="mt-auto text-[11px] leading-[1.4] whitespace-pre-line text-muted-foreground tabular-nums">{count}</span>
       </MapButton>
       <Ends />
     </>
@@ -94,7 +94,7 @@ function ItemBoxNode({ data: { item, target } }: NodeProps<ItemNode>) {
           <span
             key={i}
             title={`${p.hypothesis}: ${SIDE[p.side]}, ${REVIEW[p.link.review.status]}`}
-            className="absolute inset-x-0 flex items-center gap-1.5 bg-background pl-0.5 text-[12px] font-medium whitespace-nowrap text-muted-foreground"
+            className="absolute inset-x-0 flex items-center gap-1.5 bg-background pl-0.5 text-[11px] font-medium whitespace-nowrap text-muted-foreground"
             style={{ top: p.offset - SIZE.port.height / 2, height: SIZE.port.height }}
           >
             <SideGlyph side={p.side} />
@@ -104,11 +104,11 @@ function ItemBoxNode({ data: { item, target } }: NodeProps<ItemNode>) {
         ))}
       </div>
       <MapButton id={item.id} to={item.row.ref} label={`${name}: ${links}`} className="flex min-w-0 flex-1 flex-col justify-center gap-0.5 px-3.5">
-        <span className="flex items-center gap-1.5 machine text-[12px]! text-strong">
+        <span className="flex items-center gap-1.5 machine text-[11px]! text-strong">
           {target && <KindGlyph target={target} />}
           {label}
         </span>
-        <span className="line-clamp-2 text-[12px] leading-[1.35]">{target?.text ?? "leads to nothing in the bundle"}</span>
+        <span className="line-clamp-2 text-[11px] leading-[1.35]">{target?.text ?? "leads to nothing in the bundle"}</span>
       </MapButton>
       <Ends />
     </div>
@@ -202,7 +202,7 @@ function Canvas({ layout, hypotheses, confirmedOnly }: { layout: MapLayout; hypo
   return (
     <Dimmed value={nodes.some((node) => node.id === current?.id)}>
       {/* As high as the map needs: the page scrolls, and the names stay readable. */}
-      <div className="overflow-hidden rounded-panel border border-dashed border-dash" style={{ height: Math.min(1200, Math.max(380, layout.height + 110)) }}>
+      <div className="overflow-hidden rounded-panel border border-border" style={{ height: Math.min(1200, Math.max(380, layout.height + 110)) }}>
         <ReactFlow
           aria-label="Relation map of the hypotheses"
           style={THEME}

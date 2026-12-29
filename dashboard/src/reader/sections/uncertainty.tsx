@@ -4,7 +4,7 @@ import { Cite } from "@/components/shared/citation";
 import { ClassGlyph } from "@/components/shared/glyph";
 import { LayerMark } from "@/components/shared/layer-mark";
 import { splitLead } from "@/components/shared/long-text";
-import { plural } from "@/lib/format";
+import { langOf, plural } from "@/lib/format";
 import { uncertainty, type NamedText } from "@/lib/narrative";
 import { cn } from "@/lib/utils";
 import type { SectionProps } from "../parts";
@@ -56,7 +56,7 @@ export function Uncertainty({ sources }: SectionProps) {
           <ClassGlyph value="unresolved" className="mt-[0.4em] size-3.5 text-muted-foreground" />
           <div className={cn("min-w-0 flex-1", asked && "min-[700px]:grid min-[700px]:grid-cols-[minmax(0,1fr)_14rem] min-[700px]:gap-x-10")}>
             <div className="min-w-0">
-              <p className={asked ? "text-[17px] leading-normal font-medium tracking-[-0.014em] text-strong" : "text-foreground"}>
+              <p lang={told ? undefined : langOf(item.text)} className={asked ? "text-[17px] leading-normal font-medium tracking-[-0.014em] text-strong" : "text-foreground"}>
                 {item.text}
                 <Cite refs={item.refs} />
               </p>
@@ -83,7 +83,9 @@ export function Uncertainty({ sources }: SectionProps) {
       id="uncertainty"
       origin={told ? "post_hoc_analysis" : "experiment"}
       layer={told ? RETOLD : undefined}
-      aside={from === "findings" ? "What the material does not settle." : items.length ? `${plural(items.length, "question")} the record cannot answer.` : "What could change the answer."}
+      check={told?.uncertain}
+      aside={from === "findings" ? "What the material does not settle." : items.length ? undefined : "What could change the answer."}
+      meta={from !== "findings" && items.length > 0 ? `${plural(items.length, "question")} the record cannot answer.` : undefined}
     >
       {asked && (
         <div aria-hidden className="label mb-2.5 hidden grid-cols-[minmax(0,1fr)_14rem] gap-x-10 pl-7 text-muted-foreground min-[700px]:grid">

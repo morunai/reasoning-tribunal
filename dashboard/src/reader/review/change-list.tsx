@@ -8,12 +8,24 @@ import { plural } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { changeHref } from "./address";
 import type { ReviewItem } from "./model";
-import { StandingGlyph } from "./parts";
+import { Fate, StandingGlyph } from "./parts";
 
 interface Props {
   items: readonly ReviewItem[];
   chosen: string;
   onChoose: (key: string) => void;
+}
+
+/** What the circles before the titles mean, for those that the list has. */
+export function CircleKey({ items, className }: { items: readonly ReviewItem[]; className?: string }) {
+  const has = (value: ReviewItem["standing"]) => items.some((i) => i.standing === value);
+  return (
+    <div className={cn("space-y-1", className)}>
+      {has("settled") && <Fate value="settled">Closed by the run's rule or by the auditor</Fate>}
+      {has("unchecked") && <Fate value="unchecked">Something still stands against it</Fate>}
+      {has("unlinked") && <Fate value="unlinked">No challenge is linked</Fate>}
+    </div>
+  );
 }
 
 /** So many others are listed at first. */
@@ -44,12 +56,12 @@ export function ChangeList({ items, chosen, onChoose, className }: Props & { cla
                 onChoose(item.key);
               }}
               className={cn(
-                "flex items-start gap-2.5 rounded-control px-3 py-2 text-[13.5px] leading-snug text-muted-foreground transition-colors duration-(--dur-state) hover:bg-muted hover:text-foreground",
+                "flex items-start gap-2.5 rounded-control px-3 py-2 text-[14px] leading-snug text-muted-foreground transition-colors duration-(--dur-state) hover:bg-muted hover:text-foreground",
                 on && "is-chosen bg-accent text-strong hover:bg-accent hover:text-strong",
               )}
             >
               <span className="flex h-[1.375em] items-center">
-                <StandingGlyph value={item.standing} />
+                <StandingGlyph value={item.standing} word />
               </span>
               <span lang={item.lang} className="line-clamp-2 min-w-0">
                 {item.title}
@@ -88,6 +100,7 @@ export function ChangeList({ items, chosen, onChoose, className }: Props & { cla
           Show all {others.length}
         </Button>
       )}
+      <CircleKey items={items} className="mt-5 border-t border-border px-3 pt-4 pb-2" />
     </nav>
   );
 }
@@ -105,8 +118,12 @@ export function ChangePicker({ items, chosen, onChoose, className }: Props & { c
         onChange={onChoose}
         choices={items.map((i) => ({ value: i.key, label: i.title, group: groups ? (i.told ? "In plain words" : "All other recorded changes") : undefined }))}
       />
-      <Button variant="secondary" icon={<ChevronLeft />} aria-label="Previous change" disabled={at <= 0} onClick={() => go(-1)} className="w-9 px-0 pointer-coarse:w-11" />
-      <Button variant="secondary" icon={<ChevronRight />} aria-label="Next change" disabled={at >= items.length - 1} onClick={() => go(1)} className="w-9 px-0 pointer-coarse:w-11" />
+      {/* Never disabled: a button that is disabled while it has the focus loses it. */}
+      <Button variant="secondary" icon={<ChevronLeft />} aria-label="Previous change" aria-disabled={at <= 0} onClick={() => go(-1)} className="w-9 px-0 aria-disabled:opacity-45 pointer-coarse:w-11" />
+      <Button variant="secondary" icon={<ChevronRight />} aria-label="Next change" aria-disabled={at >= items.length - 1} onClick={() => go(1)} className="w-9 px-0 aria-disabled:opacity-45 pointer-coarse:w-11" />
+      <p role="status" className="sr-only">
+        Change {at + 1} of {items.length}: {items[at]?.title}
+      </p>
     </div>
   );
 }

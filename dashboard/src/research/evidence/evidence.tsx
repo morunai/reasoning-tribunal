@@ -17,7 +17,7 @@ import { citedBy, filterEntries, NO_FILTERS, type EntryFilters } from "@/lib/evi
 import { bytes, integer, NONE, plural } from "@/lib/format";
 import { SOURCE_KIND } from "@/lib/labels";
 import { evidenceSize } from "@/lib/selectors";
-import { citedIn, grouped, ordered, quotedWords, wordsOfRun, type Order } from "./model";
+import { citedIn, grouped, ordered, quotedWords, readingsOf, wordsOfRun, type Order } from "./model";
 import { PassageRow } from "./passage";
 
 const PAGE = 100;
@@ -76,6 +76,7 @@ export function EvidenceTool() {
   }, [show]);
 
   const citations = useMemo(() => new Map(entries.map((entry) => [entry.id, citedIn(resolver, entry.id, arm)])), [entries, resolver, arm]);
+  const readings = useMemo(() => (run ? readingsOf(run, entries) : null), [run, entries]);
   const target = resolver.resolveRef(cited, arm);
   /** One object whose own words are marked. A participant quotes too much for that. */
   const single = target?.kind === "finding" || target?.kind === "statement" || target?.kind === "ledger_item" || target?.kind === "challenge" ? target : null;
@@ -164,7 +165,7 @@ export function EvidenceTool() {
             <legend className="label mb-1 text-muted-foreground">From</legend>
             <div className="flex min-h-[34px] flex-wrap items-center gap-x-5 gap-y-1">
               {kinds.map((kind) => (
-                <label key={kind} className="flex cursor-pointer items-center gap-2 text-[13.5px] pointer-coarse:py-2">
+                <label key={kind} className="flex cursor-pointer items-center gap-2 text-[14px] pointer-coarse:py-2">
                   <input type="checkbox" className="check" checked={filters.kinds[kind]} onChange={(event) => change({ kinds: { ...filters.kinds, [kind]: event.target.checked } })} />
                   {SOURCE_KIND[kind]} <span className="machine text-faint">{size.passages[kind]}</span>
                 </label>
@@ -226,6 +227,7 @@ export function EvidenceTool() {
                     entry={entry}
                     arm={arm}
                     cited={citations.get(entry.id)!}
+                    readings={readings?.get(entry.id)}
                     quoted={words.get(entry.id) ?? NO_WORDS}
                     strong={single !== null}
                     term={text}
@@ -284,7 +286,7 @@ export function EvidenceTool() {
               <li key={d.name} className="flex flex-wrap items-baseline gap-x-5 gap-y-0.5 py-2.5">
                 <span className="font-medium">{d.name}</span>
                 <span className="machine text-muted-foreground">{bytes(d.bytes)}</span>
-                <span className="machine min-w-0 text-[12px] break-all text-faint">SHA-256 {d.sha256}</span>
+                <span className="machine min-w-0 text-[13px] break-all text-faint">SHA-256 {d.sha256}</span>
               </li>
             ))}
           </ul>

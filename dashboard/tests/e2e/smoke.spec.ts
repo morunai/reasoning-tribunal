@@ -11,14 +11,18 @@ for (const [width, height] of [[390, 844], [768, 1024], [1440, 900], [1920, 1080
 
       test("the app opens on the Reader, and nothing sticks out in either half", async ({ page }) => {
         await page.goto("/");
-        await expect(page.getByRole("heading", { level: 1 })).toHaveText("She does not know he will leave; he has never said so.");
+        await expect(page.getByRole("heading", { level: 1 })).toHaveText("She does not know he will leave; by her own account, he has not said so.");
         await expect(page.getByText("Invented example", { exact: true }).first()).toBeVisible();
         await expect(page.getByRole("link", { name: "Reader", exact: true })).toHaveAttribute("aria-current", "page");
         expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe(colorScheme === "dark" ? "rgb(0, 0, 0)" : "rgb(255, 255, 255)");
         // Sections and their order; the rail beside them, or the button that opens the same list.
         await expect(page.locator("main section[id]")).toHaveCount(10);
         await expect(page.getByRole("navigation", { name: "Parts of this page" })).toHaveCount(width >= 1100 ? 1 : 0);
-        await expect(page.getByRole("button", { name: /^Contents\./ })).toHaveCount(width >= 1100 ? 0 : 1);
+        // It comes once the first screen, with buttons of its own, is left.
+        const contents = page.getByRole("button", { name: /^Contents\./ });
+        await expect(contents).toHaveCount(0);
+        await page.evaluate(() => window.scrollTo(0, window.innerHeight));
+        await expect(contents).toHaveCount(width >= 1100 ? 0 : 1);
         await fits(page, "the Reader");
         for (const tool of TOOLS) {
           await page.goto(`/#/research/${tool}`);
@@ -57,6 +61,70 @@ for (const [width, height] of [[390, 844], [768, 1024], [1440, 900], [1920, 1080
   }
 }
 
+const KEY = "tribunal-dashboard:appearance";
+const GROUND = { "mono-light": "rgb(255, 255, 255)", "mono-dark": "rgb(0, 0, 0)", "glow-light": "rgb(247, 247, 251)", "glow-dark": "rgb(8, 9, 13)" };
+
+for (const appearance of ["mono", "glow"] as const) {
+  for (const colorScheme of ["light", "dark"] as const) {
+    for (const [width, height] of [[1440, 900], [390, 844]] as const) {
+      test(`${appearance}, ${colorScheme}, ${width}: the first screen and a tool of Research`, async ({ page }) => {
+        await page.setViewportSize({ width, height });
+        await page.emulateMedia({ colorScheme });
+        await page.addInitScript(([key, value]) => value === "glow" && localStorage.setItem(key!, value), [KEY, appearance]);
+        await page.goto("/");
+        const claim = page.locator(".claim");
+        await expect(claim).toHaveAttribute("data-shape", appearance === "mono" ? "circle" : "card");
+        await expect(page.locator("html")).toHaveAttribute("data-appearance", appearance);
+        expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe(GROUND[`${appearance}-${colorScheme}`]);
+        // The one gradient in text. In Mono all of its stops are one colour.
+        const stops = await page.locator(".headline-turn").evaluate((e) => new Set(getComputedStyle(e).backgroundImage.match(/rgba?\([^)]*\)/g)).size);
+        expect(stops).toBe(appearance === "mono" ? 1 : 3);
+        await fits(page, "the Reader");
+        await page.goto("/#/research/benchmark");
+        await expect(page.getByRole("heading", { level: 1, name: "Benchmark" })).toBeVisible();
+        await fits(page, "the benchmark");
+      });
+    }
+  }
+}
+
+test("the appearance: chosen in the menu or the palette, kept on reload, and nothing else is stored", async ({ page }) => {
+  await openFile(page, digested());
+  const root = page.locator("html");
+  await expect(root).toHaveAttribute("data-appearance", "mono");
+  await page.getByRole("button", { name: "Settings" }).click();
+  const choice = page.getByRole("group", { name: "Appearance" });
+  await choice.getByRole("button", { name: "Glow" }).click();
+  await expect(choice.getByRole("button", { name: "Glow" })).toHaveAttribute("aria-pressed", "true");
+  await expect(root).toHaveAttribute("data-appearance", "glow");
+  await page.keyboard.press("Escape");
+  const stored = () => page.evaluate(() => ({ local: { ...localStorage }, session: { ...sessionStorage } }));
+  expect(await stored()).toEqual({ local: { [KEY]: "glow" }, session: {} });
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(root).toHaveAttribute("data-appearance", "glow");
+  await page.keyboard.press("ControlOrMeta+k");
+  await page.keyboard.type("switch to mono");
+  await expect(page.getByRole("dialog", { name: "Find" }).getByRole("option").first()).toContainText("Switch to Mono");
+  await page.keyboard.press("Enter");
+  await expect(root).toHaveAttribute("data-appearance", "mono");
+  // The default is not stored.
+  expect(await stored()).toEqual({ local: {}, session: {} });
+});
+
+test("forced colours: the words of the headline are seen, and charts keep their marks", async ({ page }) => {
+  await page.addInitScript((key) => localStorage.setItem(key, "glow"), KEY);
+  await page.emulateMedia({ forcedColors: "active" });
+  await page.goto("/");
+  const turn = page.locator(".headline-turn");
+  await expect(turn).toBeVisible();
+  const look = await turn.evaluate((e) => ({ color: getComputedStyle(e).color, image: getComputedStyle(e).backgroundImage }));
+  expect(look.image).toBe("none");
+  expect(look.color).not.toMatch(/^rgba\(.*, 0\)$/);
+  const [unit, ground] = await page.evaluate(() => [getComputedStyle(document.querySelector('.unit[data-fill="solid"]')!).backgroundColor, getComputedStyle(document.body).backgroundColor]);
+  expect(unit).not.toBe(ground);
+});
+
 test("the halves keep their places: scroll, filters and open parts", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
@@ -84,6 +152,28 @@ test("the halves keep their places: scroll, filters and open parts", async ({ pa
   await page.goBack();
   await expect(page.locator("#uncertainty-title")).toBeInViewport();
   expect(await page.evaluate(() => window.scrollY)).toBe(place);
+});
+
+test("R keeps the keyboard's place in each half", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  const cite = page.locator("#summary .cite-number").nth(2);
+  await cite.focus();
+  await page.keyboard.press("r");
+  await expect(page.getByRole("heading", { level: 1, name: "Argument" })).toBeVisible();
+  await expect(page.locator("main")).toBeFocused();
+  const card = page.locator('[data-graph-node="finding:F2"]');
+  await card.focus();
+  await page.keyboard.press("r");
+  await expect(cite).toBeFocused();
+  await page.keyboard.press("r");
+  await expect(card).toBeFocused();
+  // A change made in the bar leaves the focus there.
+  const reader = page.getByRole("link", { name: "Reader", exact: true });
+  await reader.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#summary")).toBeVisible();
+  await expect(reader).toBeFocused();
 });
 
 test("the argument survives being hidden", async ({ page }) => {
@@ -159,7 +249,7 @@ test("old addresses lead to their new homes, and the way back does not trap", as
     ["graph", "#/research/argument", "Argument"],
     ["timeline", "#/research/timeline", "Timeline"],
     ["hypotheses?layout=board&h=H2", "#/research/hypotheses?layout=board&h=H2", "Hypotheses"],
-    ["decision", "#/research/decision-study?tab=recommendation", "Decision"],
+    ["decision", "#/research/decision-study?tab=recommendation", "Decision study"],
     ["benchmark?tab=record", "#/research/benchmark?tab=record", "Benchmark"],
     ["benchmark?tab=study", "#/research/decision-study?tab=study", "Decision study"],
   ] as const) {
@@ -208,7 +298,7 @@ test("J and K go through the parts, and the letters can be switched off", async 
   await page.keyboard.press("k");
   await expect(page.locator("#findings")).toBeFocused();
   await page.getByRole("button", { name: "Settings" }).click();
-  await page.getByRole("switch", { name: "Shortcuts of one letter" }).click();
+  await page.getByRole("switch", { name: "Single-key shortcuts" }).click();
   await page.keyboard.press("Escape");
   await page.keyboard.press("r");
   await expect(page.locator("#findings")).toBeVisible();
@@ -237,8 +327,9 @@ test("phone: the bar, the contents and the menu", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  await expect(page.getByRole("banner").getByText("Crossroads (synthetic example)")).toBeVisible();
-  await page.getByRole("button", { name: /^Contents\. You are at Summary/ }).click();
+  await expect(page.getByRole("banner").getByText("The job, the bench and the man at the gate")).toBeVisible();
+  await page.locator("#findings").evaluate((e) => window.scrollTo(0, e.getBoundingClientRect().top + window.scrollY - 700));
+  await page.getByRole("button", { name: /^Contents\. You are at / }).click();
   const contents = page.getByRole("dialog", { name: "Contents" });
   await contents.getByRole("link", { name: "What review changed" }).click();
   await expect(contents).toBeHidden();
@@ -274,7 +365,9 @@ test("a bundle without an account, an analysis or a study still reads", async ({
   await openFile(page, bare());
   await expect(page.locator("main section[id]")).toHaveCount(9);
   await expect(page.locator("#recommendation")).toHaveCount(0);
-  await expect(page.locator("#deeper").getByRole("link", { name: /^Hypotheses/ })).toContainText("Nothing in this bundle");
+  // A tool without material is no way deeper. Research still has it, and says that it is empty.
+  await expect(page.locator("#deeper").getByRole("link", { name: /^Evidence/ })).toBeVisible();
+  await expect(page.locator("#deeper").getByRole("link", { name: /^Hypotheses/ })).toHaveCount(0);
 });
 
 test("a bundle with an account speaks in its words and in its languages", async ({ page }) => {
@@ -290,14 +383,71 @@ test("a bundle with an account speaks in its words and in its languages", async 
   await fits(page, "the Vietnamese account");
 });
 
+test("the claim in the panel follows the language of the account", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const bundle = digested();
+  await openFile(page, bundle);
+  await page.locator(".claim-text").click();
+  await shows(panel(page), "pivot:en");
+  await page.getByRole("group", { name: "Language of the account" }).getByRole("button").last().click();
+  await shows(panel(page), "pivot:vi");
+  await expect(panel(page).getByRole("heading", { level: 2 })).toContainText(bundle.digests[1].pivot!.claim);
+});
+
+for (const width of [1440, 390]) {
+  test(`at ${width}: going through the bar by keyboard does not move the page`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await page.locator("#uncertainty-title").scrollIntoViewIfNeeded();
+    const place = await page.evaluate(() => window.scrollY);
+    expect(place).toBeGreaterThan(1000);
+    const bar = page.getByRole("banner");
+    await bar.getByRole("link", { name: "Reader", exact: true }).focus();
+    const reached = new Set<string>();
+    while (await bar.locator(":focus").count()) {
+      reached.add(await bar.locator(":focus").evaluate((e) => e.getAttribute("aria-label") ?? e.textContent!));
+      expect(await page.evaluate(() => window.scrollY)).toBe(place);
+      await page.keyboard.press("Tab");
+    }
+    expect(reached.size).toBeGreaterThanOrEqual(3);
+  });
+}
+
+test("what a sentence rests on: exact words first, identifiers behind the record details", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  await page.locator("#summary .cite-number").first().click();
+  const box = panel(page);
+  await expect(box).toContainText(/Evidence 1 of \d/);
+  await expect(box.locator("mark").first()).toBeInViewport();
+  const details = box.locator("details", { hasText: "Record details" }).first();
+  await expect(details).not.toHaveAttribute("open");
+  expect(await box.locator("[data-object]").innerText()).not.toMatch(/\b(?:F|OQ)\d+\b|claude\.|codex\./);
+  await details.locator("summary").first().click();
+  await expect(details).toContainText("On record as");
+});
+
 test("a file that does not match the format is explained", async ({ page }) => {
+  // So that the part opened below has its full height at once.
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  // The open bundle stays as it is behind the message: its place, its open parts, and the control that was used.
+  await page.locator("#findings details summary").first().click();
+  await page.locator("#uncertainty-title").scrollIntoViewIfNeeded();
+  const place = await page.evaluate(() => window.scrollY);
+  const opener = page.getByRole("button", { name: "Open bundle" });
+  await opener.focus();
   await page.locator("input[type=file]").first().setInputFiles({ name: "x.json", mimeType: "application/json", buffer: Buffer.from('{"schema_version":"1.0","bundle":{}}') });
-  await expect(page.getByRole("heading", { name: "The bundle could not be opened" })).toBeVisible();
-  await expect(page.getByText("must have required property 'arms'")).toBeVisible();
-  await page.getByRole("button", { name: "Back to the open bundle" }).click();
-  await expect(page.locator("#summary")).toBeVisible();
+  const message = page.getByRole("alertdialog", { name: "The bundle could not be opened" });
+  await expect(message.getByRole("heading", { name: "The bundle could not be opened" })).toBeFocused();
+  await expect(message.getByText("must have required property 'arms'")).toBeVisible();
+  await message.getByRole("button", { name: "Back to the open bundle" }).click();
+  await expect(message).toBeHidden();
+  await expect(opener).toBeFocused();
+  expect(await page.evaluate(() => window.scrollY)).toBe(place);
+  await expect(page.locator("#findings details").first()).toHaveAttribute("open");
 });
 
 test("a dropped private bundle is labelled, and nothing of it is stored", async ({ page, context }) => {

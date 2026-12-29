@@ -9,11 +9,13 @@ import { lineText, Marked, sourceName } from "@/components/shared/quote";
 import { Button } from "@/components/ui/button";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import type { DigestChange } from "@/lib/bundle-types";
+import { langOf } from "@/lib/format";
 import type { Motive, Wording } from "@/lib/narrative";
 import { cn } from "@/lib/utils";
 import { RETOLD } from "../section";
+import { condense } from "../summary/model";
 import { CLASS_OF, itemFate, motiveFate, muchLonger, shownQuotes, type ReviewItem } from "./model";
-import { Disputed } from "../disputed";
+import { CheckNote, Disputed } from "../disputed";
 import { Fate, Opens, QUIET_MORE } from "./parts";
 
 /** Above this many characters both texts are shown in part at first, so that the objection stays in sight. */
@@ -22,6 +24,9 @@ const LONG = 900;
 type View = "before" | "objection" | "after";
 
 const authorOf = (item: ReviewItem) => (item.by?.kind === "participant" ? item.by.id : "synthesizer");
+
+/** What was struck and what is new, where the two texts share enough for that to help. */
+const marksOf = (item: ReviewItem) => (item.reworded && item.diff?.marked ? item.diff.segments : null);
 
 function heading(item: ReviewItem): string {
   if (item.told || item.object !== "statement" || !item.by) return item.title;
@@ -32,16 +37,17 @@ function heading(item: ReviewItem): string {
 function Told({ told, lang }: { told: DigestChange; lang: string }) {
   return (
     <div className="border-b border-border p-(--space-panel)">
-      <DiffLines before={told.plain_before} after={told.plain_after} lang={lang} className="[&_.diff-line]:text-[15px]" />
-      <p className="mt-4 text-[15px]">
+      <DiffLines before={told.plain_before} after={told.plain_after} lang={lang} className="[&_.diff-line]:text-[16px]" />
+      <p className="mt-4 text-[16px]">
         <span className="font-medium text-strong">Why. </span>
         <span lang={lang}>{told.why}</span>
         <Cite refs={told.refs} />
       </p>
       <Disputed review={told.review} />
-      <LayerMark origin="post_hoc_analysis" className="mt-4">
-        {RETOLD}
-      </LayerMark>
+      <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1">
+        <LayerMark origin="post_hoc_analysis">{RETOLD}</LayerMark>
+        <CheckNote review={told.review} />
+      </div>
     </div>
   );
 }
@@ -49,17 +55,24 @@ function Told({ told, lang }: { told: DigestChange; lang: string }) {
 function Side({ item, side, first, clipped, className }: { item: ReviewItem; side: "before" | "after"; first?: string; clipped: boolean; className?: string }) {
   const wording: Wording | null = item[side];
   const author = authorOf(item);
+  const marks = marksOf(item);
+  // Without its long unchanged stretches a comparison is often short enough to stand whole.
+  const tall = clipped && (!marks || condense(marks).filter((s) => s.kind !== (side === "before" ? "added" : "removed")).reduce((sum, s) => sum + s.text.length, 0) > LONG);
   return (
     <div className={cn("flex min-w-0 flex-col p-(--space-panel)", className)}>
       <Participant id={author} first={author === first}>
         {side === "before" ? "wrote at first" : "wrote after review"}
       </Participant>
       {wording ? (
-        <p className={cn("mt-3 text-[15px] leading-[1.7] whitespace-pre-line", side === "before" && "text-muted-foreground", clipped && "max-h-96 overflow-hidden mask-b-from-60%")}>
-          {item.reworded && item.diff?.inline ? <DiffText segments={item.diff.segments} side={side} /> : wording.text}
-        </p>
+        <>
+          <p lang={langOf(wording.text)} className={cn("mt-3 text-[16px] leading-[1.7] whitespace-pre-line", side === "before" && "text-muted-foreground", clipped && "print:hidden", tall && "max-h-96 overflow-hidden mask-b-from-60%")}>
+            {marks && clipped ? <DiffText segments={condense(marks)} side={side} /> : marks ? <DiffText segments={marks} side={side} /> : wording.text}
+          </p>
+          {/* Paper has no button that opens the rest. */}
+          {clipped && <p className="mt-3 hidden text-[16px] leading-[1.7] whitespace-pre-line print:block">{marks ? <DiffText segments={marks} side={side} /> : wording.text}</p>}
+        </>
       ) : (
-        <p className="mt-3 text-[15px] text-muted-foreground">Taken back. No new wording took its place.</p>
+        <p className="mt-3 text-[16px] text-muted-foreground">Taken back. No new wording took its place.</p>
       )}
       {wording?.status && <ClassWord value={CLASS_OF[wording.status]} plain className="mt-4" />}
     </div>
@@ -71,7 +84,7 @@ function Passages({ motive }: { motive: Motive }) {
     return motive.evidence.length ? (
       <p className="type-small text-muted-foreground">
         It points to other parts of the record
-        <Cite refs={motive.evidence} max={6} />
+        <Cite refs={motive.evidence} />
       </p>
     ) : null;
   }
@@ -107,7 +120,12 @@ function Objection({ motive, author, first, fate }: { motive: Motive; author: st
           {motive.own ? "questioned its own wording" : "objected"}
           <Cite refs={[motive.ref]} />
         </Participant>
-        <LongText text={motive.text} rest="Read the whole objection" className={cn("mt-2.5 text-[15px]", QUIET_MORE)} />
+        {motive.link !== "target" && (
+          <p className="type-note mt-1 text-muted-foreground">
+            {motive.kind === "objection" ? "Aimed at another part of the summary. The reply names the answer as changed too." : motive.link === "reply" ? "Aimed at another text of the same author. The reply names this change." : "Linked by the later account. The record does not join the two."}
+          </p>
+        )}
+        <LongText text={motive.text} rest="Read the whole objection" className={cn("type-small mt-2.5", QUIET_MORE)} />
       </div>
       {passages > 0 && (
         <div className="min-w-0 @2xl:col-start-2 @2xl:row-span-2 @2xl:row-start-1">
@@ -144,7 +162,7 @@ export function ReviewWindow({ item, first }: { item: ReviewItem; first?: string
   const wide = item.before !== null && item.after !== null && muchLonger(item.before.text, item.after.text);
   // Below the width for two columns one pane is shown at a time. Paper has them all.
   const pane = (...names: View[]) => (names.includes(view) ? undefined : "not-print:@max-2xl:hidden");
-  const hint = !item.after ? null : !item.reworded ? "The words stayed as they were. Only the label or the sources changed." : item.diff?.inline ? "Struck words went. Marked words are new." : "Too little was kept to compare word by word.";
+  const hint = !item.after ? null : !item.reworded ? "The words stayed as they were. Only the label or the sources changed." : marksOf(item) ? "Struck words went. Marked words are new." : null;
   const segments: { value: View; label: ReactNode }[] = [
     { value: "before", label: "Before" },
     { value: "objection", label: item.motives.length > 1 ? "Objections" : "Objection" },
@@ -179,7 +197,7 @@ export function ReviewWindow({ item, first }: { item: ReviewItem; first?: string
               {item.motives.map((motive) => (
                 <Objection key={motive.ref} motive={motive} author={authorOf(item)} first={first} fate={mixed ? motiveFate(motive) : null} />
               ))}
-              {!item.motives.length && <p className="type-small p-(--space-panel) text-muted-foreground">The record links no challenge to this change, so it gives no reason for it.</p>}
+              {!item.motives.length && <p className="type-small p-(--space-panel) text-muted-foreground">No challenge is linked to this change.</p>}
             </div>
             <Side item={item} side="after" first={first} clipped={clipped} className={cn("@2xl:col-start-2 @2xl:row-start-1 @2xl:border-l @2xl:border-border", pane("after"))} />
             {long && (

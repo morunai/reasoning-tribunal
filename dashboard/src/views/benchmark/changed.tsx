@@ -10,7 +10,8 @@ import { integer, plural } from "@/lib/format";
 import { METHOD, OUTCOME } from "@/lib/labels";
 import { negativeText, studyOptions } from "@/lib/selectors";
 import { cn } from "@/lib/utils";
-import { aheadOf, armName, changedBy, choiceText, criterionName, groupArms, listed, studySummary, type Ahead, type Changed } from "./model";
+import { wayNames } from "@/lib/ways";
+import { aheadOf, changedBy, choiceText, countWord, criterionName, groupArms, listed, studySummary, type Ahead, type Changed } from "./model";
 
 type RunArm = Arm & { tribunal: TribunalRun };
 
@@ -26,7 +27,7 @@ function Count({ value, name, note, swatch }: { value: number; name: string; not
         )}
         {name}
       </dt>
-      <dd className={cn("num", swatch ? "text-[13px]" : "text-[15px] text-strong")}>{integer(value)}</dd>
+      <dd className={cn("num", swatch ? "text-[13px]" : "text-[16px] text-strong")}>{integer(value)}</dd>
       {note && <dd className="type-note col-span-2 text-muted-foreground">{note}</dd>}
     </div>
   );
@@ -43,29 +44,29 @@ const FILL: Record<ChallengeOutcome, UnitFill> = {
   not_put_to_a_participant: "open",
 };
 
-/** One unit per challenge. Those that were reworded and never looked at again are half filled. */
+/** One unit per challenge. Rewrites that the run's rule did not close are half filled. Nobody checked the wording of the others either. */
 function unitsOf({ outcomes, revisedStanding }: Changed): UnitGroup[] {
   return outcomes.flatMap(({ outcome, count }): UnitGroup[] =>
     outcome === "answered_by_revision"
       ? [
-          { name: "checked", count: count - revisedStanding, fill: "solid" },
-          { name: "not checked", count: revisedStanding, fill: "half" },
+          { name: "closed by the run's rule", count: count - revisedStanding, fill: "solid" },
+          { name: "reworded, still standing", count: revisedStanding, fill: "half" },
         ]
-      : [{ name: outcome, count, fill: FILL[outcome] }],
+      : [{ name: OUTCOME[outcome].label.toLowerCase(), count, fill: FILL[outcome] }],
   );
 }
 
-function RunRecord({ arm, most }: { arm: RunArm; /** Challenges of the run with the most, so that equal lengths are equal counts. */ most: number }) {
+function RunRecord({ arm, names, most }: { arm: RunArm; names: ReadonlyMap<string, string>; /** Challenges of the run with the most, so that equal lengths are equal counts. */ most: number }) {
   const c = changedBy(arm.tribunal);
   const replies = arm.tribunal.rounds > 0;
   return (
     <LayerObject origin="experiment" label={false} aria-label={`What run ${arm.id} recorded`} className="flex flex-col">
       <h3 className="text-[17px] font-semibold tracking-[-0.02em]">
-        {armName(arm)} <span className="machine ml-1 font-normal text-faint">{arm.id}</span>
+        {names.get(arm.id)} <span className="machine ml-1 font-normal text-faint">{arm.id}</span>
       </h3>
       <p className="type-note mt-0.5 text-muted-foreground">{arm.label}</p>
       <dl className="mt-5 grid gap-4">
-        <Count name="Findings" value={c.findings} note={c.contested ? `${integer(c.contested)} marked as disputed between the participants` : "none marked as disputed between the participants"} />
+        <Count name="Findings" value={c.findings} note={c.contested ? `${integer(c.contested)} marked as contested` : "none marked as contested"} />
         <div className="grid gap-2 border-t border-border pt-4">
           <Count
             name="Challenges raised"
@@ -78,7 +79,7 @@ function RunRecord({ arm, most }: { arm: RunArm; /** Challenges of the run with 
             </div>
           )}
           {c.outcomes.map(({ outcome, count }) => (
-            <Count key={outcome} swatch={FILL[outcome]} name={OUTCOME[outcome].label} value={count} note={outcome === "answered_by_revision" && c.revisedStanding ? <span className="flex items-baseline gap-2.5"><span aria-hidden className="flex size-2.5 flex-none self-center"><span className="unit" data-fill="half" /></span>{integer(c.revisedStanding)} of them still stand: nobody checked the new wording</span> : undefined} />
+            <Count key={outcome} swatch={FILL[outcome]} name={OUTCOME[outcome].label} value={count} note={outcome === "answered_by_revision" && c.revisedStanding ? <span className="flex items-baseline gap-2.5"><span aria-hidden className="flex size-2.5 flex-none self-center"><span className="unit" data-fill="half" /></span><span>{integer(count - c.revisedStanding)} closed by the run's rule, {integer(c.revisedStanding)} still {c.revisedStanding === 1 ? "stands" : "stand"}. Nobody checked the new wording of either.</span></span> : undefined} />
           ))}
         </div>
         <div className="grid gap-3 border-t border-border pt-4">
@@ -100,6 +101,7 @@ function RunRecord({ arm, most }: { arm: RunArm; /** Challenges of the run with 
 export function Recorded() {
   const { arms } = useBundle().bundle;
   const { single, tribunal, empty } = groupArms(arms);
+  const names = wayNames(arms);
   const most = Math.max(1, ...tribunal.map((arm) => arm.tribunal.challenges.length));
   return (
     <section className="mt-16" aria-labelledby="recorded">
@@ -111,16 +113,16 @@ export function Recorded() {
       </div>
       <p className="measure mb-5 text-muted-foreground">
         {tribunal.length ? <span className="text-foreground">More findings, challenges or rewrites do not mean better quality.</span> : "No tribunal run has a result, so nothing was recorded that could be counted."}{" "}
-        {single.length > 0 && `${listed(single.map((a) => a.id))} ${single.length === 1 ? "leaves" : "leave"} an answer and no separate findings, so there is nothing to count there.`}
+        {single.length > 0 && `The ${single.length === 1 ? "way" : `${countWord(single.length)} ways`} with a single model ${single.length === 1 ? "leaves" : "leave"} an answer and no separate findings, so there is nothing to count there.`}
       </p>
       {tribunal.length > 0 && (
         <div className="grid gap-3 @3xl:grid-cols-2">
           {tribunal.map((arm) => (
-            <RunRecord key={arm.id} arm={arm} most={most} />
+            <RunRecord key={arm.id} arm={arm} names={names} most={most} />
           ))}
         </div>
       )}
-      {empty.length > 0 && <p className="type-note mt-3 text-muted-foreground">Without a result: {listed(empty.map((a) => a.id))}. “Every number” below says why.</p>}
+      {empty.length > 0 && <p className="type-note mt-3 text-muted-foreground">Without a result: {listed(empty.map((a) => names.get(a.id)!))}. “Every number” below says why.</p>}
       {tribunal.length > 0 && (
         <p className="type-note mt-3">
           <a className="link" href={href("research/benchmark", { tab: "record" })}>
@@ -140,7 +142,7 @@ function AheadTable({ ahead: { arm, others, rows, counts } }: { ahead: Ahead }) 
   const count = (above: number) => `${above} of ${rows.length}`;
   return (
     <div role="region" aria-label={`Where ${arm} scored above ${listed(others)}`} tabIndex={0} className="overflow-x-auto">
-      <table className="w-full border-collapse text-[13.5px]">
+      <table className="w-full border-collapse text-[13px]">
         <caption className="mb-3 text-left font-medium">
           Did {arm} score above {others.length === 2 ? `both ${listed(others)}` : listed(others)}?
         </caption>
@@ -220,7 +222,7 @@ function StudyResult({ study }: { study: DecisionStudy }) {
       </div>
       <div className="grid border-t border-border @4xl:grid-cols-2">
         <div className="p-(--space-panel) @4xl:p-8">
-          <h4 className="mb-4 text-[13.5px] font-medium">Model calls each one used</h4>
+          <h3 className="mb-4 text-[14px] font-medium">Model calls each one used</h3>
           <BarSet label="Model calls of each way of deciding" nameWidth="13rem" bars={study.arms.map((arm) => ({ id: arm.id, name: <><span className="machine text-faint">{arm.id}</span> {METHOD[arm.method]}</>, value: arm.calls, text: integer(arm.calls) }))} />
           {assessment?.negative_result != null && (
             <div className="mt-7 border-t border-border pt-5">
@@ -256,7 +258,7 @@ function LeftOpen({ arm }: { arm: RunArm }) {
   const items = [
     { value: c.standing, of: c.challenges, text: "challenges still stand at the end. That does not make them right." },
     { value: unasked, of: c.challenges, text: "challenges were put to nobody, because they are aimed at a premise or at the question." },
-    { value: c.revisedStanding, of: c.challenges, text: "challenges led to a new wording that nobody checked." },
+    { value: c.revisedStanding, of: c.challenges, text: "challenges led to a new wording and still stand, because nobody checked whether it meets the point." },
   ].filter((item) => item.value > 0);
   if (!items.length) return null;
   return (
@@ -270,8 +272,8 @@ function LeftOpen({ arm }: { arm: RunArm }) {
       <ul className="grid @3xl:auto-cols-fr @3xl:grid-flow-col">
         {items.map(({ value, of, text }) => (
           <li key={text} className="px-(--space-panel) py-5 not-first:border-t not-first:border-border @3xl:not-first:border-t-0 @3xl:not-first:border-l @4xl:px-8">
-            <p className="text-[25px] leading-tight font-semibold tracking-[-0.035em] text-strong">
-              {integer(value)} <span className="text-[15px] font-normal tracking-normal text-faint">of {integer(of)}</span>
+            <p className="text-[20px] leading-tight font-semibold tracking-[-0.035em] text-strong">
+              {integer(value)} <span className="text-[14px] font-normal tracking-normal text-faint">of {integer(of)}</span>
             </p>
             <p className="type-small mt-1.5 max-w-[36ch] text-muted-foreground">{text}</p>
           </li>

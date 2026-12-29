@@ -7,7 +7,7 @@ import { splitLead } from "@/components/shared/long-text";
 import { Participant } from "@/components/shared/participant";
 import { StatusWord } from "@/components/shared/status";
 import type { EpistemicClass, TribunalRun } from "@/lib/bundle-types";
-import { plural } from "@/lib/format";
+import { langOf, plural } from "@/lib/format";
 import { keyFindings, type KeyFinding } from "@/lib/narrative";
 import type { SectionProps } from "../parts";
 import { useReader } from "../reader-context";
@@ -19,19 +19,21 @@ import { CLASS_OF, recordedFindings } from "../summary/model";
 const SHOWN = 6;
 const CHALLENGES = 3;
 
-/** Challenges and objections that stand against one finding, the first few in full. */
-function Standing({ item, run }: { item: KeyFinding; run: TribunalRun }) {
-  const against = [
-    ...run.objections.filter((o) => item.standingObjectionRefs.includes(o.id)).map((o) => ({ ref: o.id, by: "auditor", text: o.text })),
-    ...run.challenges.filter((c) => item.standingChallengeRefs.includes(c.ref)).map((c) => ({ ref: c.ref, by: c.raised_by, text: c.text })),
-  ];
-  if (!against.length) return null;
+interface Point {
+  ref: string;
+  by: string;
+  text: string;
+}
+
+/** Points of one kind, the first few in full. */
+function Points({ title, meaning, points, item, run }: { title: string; meaning: string; points: readonly Point[]; item: KeyFinding; run: TribunalRun }) {
+  if (!points.length) return null;
   return (
     <div>
-      <h4 className="label text-foreground">{plural(against.length, "point")} still standing against it</h4>
-      <p className="text-muted-foreground">Standing means not settled in the run, not that the point is right.</p>
+      <h4 className="label text-foreground">{title}</h4>
+      <p className="text-muted-foreground">{meaning}</p>
       <ul className="mt-2.5 space-y-3">
-        {against.slice(0, CHALLENGES).map(({ ref, by, text }) => (
+        {points.slice(0, CHALLENGES).map(({ ref, by, text }) => (
           <li key={ref}>
             <Participant id={by} first={by === run.participants[0]?.id} />
             <p className="mt-1 text-muted-foreground">
@@ -41,22 +43,40 @@ function Standing({ item, run }: { item: KeyFinding; run: TribunalRun }) {
           </li>
         ))}
       </ul>
-      {against.length > CHALLENGES && (
+      {points.length > CHALLENGES && (
         <a className="link mt-3 inline-block" href={href("research/argument", { focus: item.ref })}>
-          All {against.length} in Research
+          All {points.length} in Research
         </a>
       )}
     </div>
   );
 }
 
-const against = (items: readonly KeyFinding[]) => new Set(items.flatMap((i) => [...i.standingChallengeRefs, ...i.standingObjectionRefs])).size;
+/** What stands against a finding, and apart from it what disputes a premise in the input that the finding grew from. */
+const againstIt = (i: KeyFinding) => [...i.standingObjectionRefs, ...i.standingChallengeRefs.filter((ref) => !i.premiseChallengeRefs.includes(ref))];
+const against = (items: readonly KeyFinding[]) => new Set(items.flatMap(againstIt)).size;
+const onPremises = (items: readonly KeyFinding[]) => new Set(items.flatMap((i) => i.premiseChallengeRefs)).size;
+
+function Standing({ item, run }: { item: KeyFinding; run: TribunalRun }) {
+  const pointsOf = (refs: readonly string[]): Point[] => [
+    ...run.objections.filter((o) => refs.includes(o.id)).map((o) => ({ ref: o.id, by: "auditor", text: o.text })),
+    ...run.challenges.filter((c) => refs.includes(c.ref)).map((c) => ({ ref: c.ref, by: c.raised_by, text: c.text })),
+  ];
+  const [own, premises] = [pointsOf(againstIt(item)), pointsOf(item.premiseChallengeRefs)];
+  return (
+    <>
+      <Points title={`${plural(own.length, "point")} still standing against it`} meaning="Standing means not settled in the run, not that the point is right." points={own} item={item} run={run} />
+      <Points title={`${plural(premises.length, "doubt")} about a premise behind it`} meaning="Aimed at something the case takes for granted, not at this finding." points={premises} item={item} run={run} />
+    </>
+  );
+}
 
 function Recorded({ items, run, wording }: { items: readonly KeyFinding[]; run: TribunalRun; wording: boolean }) {
   const dissents = items.filter((i) => i.dissent).length;
   const points = against(items);
-  if (!wording && !dissents && !points) return null;
-  const inside = [wording && "The recorded wording", dissents > 0 && plural(dissents, "dissent"), points > 0 && `${plural(points, "point")} still standing`].filter(Boolean).join(", ");
+  const doubts = onPremises(items);
+  if (!wording && !dissents && !points && !doubts) return null;
+  const inside = [wording && "The recorded wording", dissents > 0 && plural(dissents, "dissent"), points > 0 && `${plural(points, "point")} still standing`, doubts > 0 && `${plural(doubts, "doubt")} about a premise`].filter(Boolean).join(", ");
   return (
     <DisclosureLine line={inside} className="mt-3">
       <div className="space-y-6 pt-1">
@@ -65,7 +85,9 @@ function Recorded({ items, run, wording }: { items: readonly KeyFinding[]; run: 
             {wording && (
               <div>
                 <LayerMark origin="experiment">Recorded by the run, word for word</LayerMark>
-                <p className="type-small mt-1.5">{item.text}</p>
+                <p lang={langOf(item.text)} className="type-small mt-1.5">
+                  {item.text}
+                </p>
               </div>
             )}
             {item.dissent && (
@@ -96,7 +118,7 @@ export function KeyFindings({ sources }: SectionProps) {
   const own = run ? keyFindings(run) : [];
   const told = sources[0] === "digest" ? digest!.key_findings : null;
   return (
-    <ReaderSection id="findings" origin={told ? "post_hoc_analysis" : "experiment"} layer={told ? RETOLD : "Recorded by the run, word for word"} aside={own.length ? `${plural(own.length, "finding")} on record.` : undefined}>
+    <ReaderSection id="findings" origin={told ? "post_hoc_analysis" : "experiment"} layer={told ? RETOLD : "Recorded by the run, word for word"} check={told ?? undefined} meta={own.length ? `${told ? `${plural(told.length, "point")}, from ` : ""}${plural(own.length, "finding")} on record.` : undefined}>
       <div>
         {told
           ? told.map((item, i) => {
@@ -123,9 +145,9 @@ export function KeyFindings({ sources }: SectionProps) {
           : own.slice(0, SHOWN).map((item) => {
               const [title, rest] = splitLead(item.text);
               // A finding of one sentence with nothing against it has the whole width.
-              const alone = !rest && !item.dissent && !against([item]);
+              const alone = !rest && !item.dissent && !against([item]) && !onPremises([item]);
               return (
-                <article key={item.ref} className={row}>
+                <article key={item.ref} lang={langOf(item.text)} className={row}>
                   <div className={alone ? "measure md:col-span-2" : undefined}>
                     <h3 className="type-section">
                       {title}

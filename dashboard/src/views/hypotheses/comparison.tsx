@@ -64,7 +64,7 @@ function Row({ hypothesis: h, author, confirmedOnly }: { hypothesis: Hypothesis;
   const repeated = sourcesOf(h, useTrace(), confirmedOnly);
   const [next, ...others] = unexplained.unknowns;
   return (
-    <article aria-labelledby={`hypothesis-${h.id}`} className={cn("grid gap-y-5 border-t border-dashed border-dash px-(--space-panel) py-6 first:border-t-0 @4xl:py-7", GRID, current?.id === h.id && "is-chosen bg-raise")}>
+    <article aria-labelledby={`hypothesis-${h.id}`} className={cn("grid gap-y-5 border-t border-border px-(--space-panel) py-6 first:border-t-0 @4xl:py-7", GRID, current?.id === h.id && "is-chosen bg-raise")}>
       <div className="min-w-0">
         <h2 id={`hypothesis-${h.id}`} className="text-[17px] leading-snug font-semibold tracking-[-0.02em] text-strong">
           {h.title}
@@ -145,7 +145,7 @@ export function Comparison({ hypotheses, matrix, confirmedOnly, author, chosen, 
   return (
     <>
       <div data-origin="post_hoc_analysis" className="panel p-0!">
-        <div aria-hidden className={cn("label hidden border-b border-dashed border-dash px-(--space-panel) py-3 text-faint", GRID)}>
+        <div aria-hidden className={cn("label hidden border-b border-border px-(--space-panel) py-3 text-faint", GRID)}>
           <span>Explanation</span>
           {(["supporting", "counter", "open"] as const).map((column) => (
             <span key={column}>{COLUMNS[column].short}</span>

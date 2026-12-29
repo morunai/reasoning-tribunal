@@ -1,8 +1,9 @@
 /** The frame of a section of the Reader: its layer, its title in two tones, one line of introduction, its content. */
 import type { ReactNode } from "react";
 import { LayerMark } from "@/components/shared/layer-mark";
-import type { Origin } from "@/lib/bundle-types";
+import type { DigestReview, Origin } from "@/lib/bundle-types";
 import { cn } from "@/lib/utils";
+import { Unchecked } from "./disputed";
 import { sectionLabel, type SectionId } from "./parts";
 
 /** The layer of a section that speaks in the words of a digest: what was recorded, but not the recorded words. */
@@ -14,6 +15,8 @@ export function ReaderSection({
   layer,
   title,
   aside,
+  meta,
+  check,
   lead,
   lang,
   children,
@@ -26,8 +29,12 @@ export function ReaderSection({
   layer?: string;
   /** Default: the label of the section in `parts.ts`, with a full stop when an aside follows. */
   title?: string;
-  /** The dimmed second line of the title. From the bundle, or a plain count with its noun. */
+  /** The dimmed second line of the title. Only where it says something: a count goes into `meta`. */
   aside?: string;
+  /** What there is, in numbers: one quiet line under the title. */
+  meta?: ReactNode;
+  /** The retold items of the section. When a second model checked none of them, that stands beside the layer. */
+  check?: readonly { review: DigestReview }[];
   lead?: ReactNode;
   /** The language of `aside`, when it comes from a digest. */
   lang?: string;
@@ -39,18 +46,23 @@ export function ReaderSection({
     <section id={id} tabIndex={-1} aria-labelledby={`${id}-title`} className={cn("reader-section", className)}>
       <header className="mb-(--space-head)">
         {origin && (
-          <LayerMark origin={origin} className="mb-3">
-            {layer}
-          </LayerMark>
+          <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1">
+            <LayerMark origin={origin}>{layer}</LayerMark>
+            {check && <Unchecked items={check} />}
+          </div>
         )}
         <h2 id={`${id}-title`} className="type-display">
           {aside && !/[.?!]$/.test(name) ? `${name}.` : name}
           {aside && (
-            <span lang={lang} className="dimmed block">
-              {aside}
-            </span>
+            <>
+              {" "}
+              <span lang={lang} className="dimmed block">
+                {aside}
+              </span>
+            </>
           )}
         </h2>
+        {meta && <p className="type-small mt-3 text-muted-foreground">{meta}</p>}
         {lead && <div className="type-lead measure mt-4 text-muted-foreground">{lead}</div>}
       </header>
       {children}

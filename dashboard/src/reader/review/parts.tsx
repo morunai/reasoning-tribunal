@@ -23,17 +23,19 @@ export function Opens({ to, children, className }: { to: string; children: React
 /** For `LongText`: the line that opens the rest is no louder than the text it belongs to. */
 export const QUIET_MORE = "[&_summary]:text-[13px] [&_summary]:text-muted-foreground [&_summary:hover]:text-foreground";
 
-const WORD: Record<Standing, string> = { settled: "Settled", unchecked: "Still open", unlinked: "No challenge linked" };
+/** `open`: a topic of the account that was not settled at all. */
+type Mark = Standing | "open";
+const WORD: Record<Mark, string> = { settled: "Closed", unchecked: "Still stands", unlinked: "No challenge linked", open: "Still open" };
 
-/** Full, half, broken: whether anything stands against the change. The word is there for those who cannot see it. */
-export function StandingGlyph({ value, wordHidden = true, className }: { value: Standing; wordHidden?: boolean; className?: string }) {
+/** Full, half, empty, broken: what stands against it. `word` says it to those who cannot see it; leave it out where the word stands beside it. */
+export function StandingGlyph({ value, word = false, className }: { value: Mark; word?: boolean; className?: string }) {
   return (
     <>
       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden className={cn("size-3 flex-none", className)}>
         <circle cx="8" cy="8" r="6.25" strokeDasharray={value === "unlinked" ? "3 2.6" : undefined} fill={value === "settled" ? "currentColor" : "none"} />
         {value === "unchecked" && <path d="M8 1.75a6.25 6.25 0 0 0 0 12.5z" fill="currentColor" stroke="none" />}
       </svg>
-      {wordHidden && <span className="sr-only">{WORD[value]}: </span>}
+      {word && <span className="sr-only">{WORD[value]}: </span>}
     </>
   );
 }
@@ -43,7 +45,7 @@ export function Fate({ value, children, className }: { value: Standing; children
   return (
     <p className={cn("type-note flex gap-2 text-muted-foreground", className)}>
       <span className="flex h-[1.5em] flex-none items-center text-foreground">
-        <StandingGlyph value={value} wordHidden={false} />
+        <StandingGlyph value={value} />
       </span>
       <span>{children}</span>
     </p>

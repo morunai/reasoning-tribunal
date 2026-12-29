@@ -1,17 +1,17 @@
 /** What the first screen counts and picks. Pure functions of the bundle: every number is a count of recorded things. */
-import type { Arm, ArmKind, Bundle, ChallengeOutcome, Digest, DigestClaimKind, Entry, EpistemicClass, Finding, Status, TribunalRun } from "@/lib/bundle-types";
+import type { Bundle, Digest, Entry, EpistemicClass, Finding, Status, TribunalRun } from "@/lib/bundle-types";
 import { duration, integer } from "@/lib/format";
-import { reviewChanges, type DiffSegment, type KeyFinding, type ReviewChange } from "@/lib/narrative";
+import { disagreements, reviewChanges, type DiffSegment, type KeyFinding, type ReviewChange } from "@/lib/narrative";
 import { splitLead } from "@/components/shared/long-text";
-import { participantName } from "@/components/shared/participant";
+import { wayNames } from "@/lib/ways";
 import type { UnitGroup } from "@/components/shared/charts";
 
 // ---------------------------------------------------------------- What the findings rest on
 
 const RESTS_ON: { name: string; fill: UnitGroup["fill"]; classes: EpistemicClass[] }[] = [
-  { name: "quoted from a document", fill: "solid", classes: ["direct_evidence"] },
-  { name: "the person's own account", fill: "half", classes: ["self_report"] },
-  { name: "reasoned by the models", fill: "soft", classes: ["inference"] },
+  { name: "from a document", fill: "solid", classes: ["direct_evidence"] },
+  { name: "the person's account", fill: "half", classes: ["self_report"] },
+  { name: "reasoned", fill: "soft", classes: ["inference"] },
   { name: "open or a judgement", fill: "dashed", classes: ["hypothesis", "normative", "unresolved"] },
 ];
 
@@ -38,40 +38,45 @@ export const CLASS_OF: Record<Status, EpistemicClass> = {
   unresolved: "unresolved",
 };
 
-export const CLAIM_KIND: Record<DigestClaimKind, string> = {
-  prediction: "A prediction",
-  assumption: "An assumption",
-  report: "A report",
-  interpretation: "An interpretation",
-  question: "An open question",
-};
+/** The most characters of a claim that the figure shows, and that the exporter accepts. Of a longer one in an older bundle the evidence panel has all. */
+export const CLAIM_LIMIT = 120;
 
-// ---------------------------------------------------------------- What became of the challenges
-
-const kept: ChallengeOutcome[] = ["defended", "qualified", "reinstated"];
-const taken: ChallengeOutcome[] = ["answered_by_withdrawal", "challenge_withdrawn"];
-
-/** Every recorded challenge once. A rewrite that nobody looked at again is kept apart from one that settled the point. */
-export function challengeGroups(run: TribunalRun): UnitGroup[] {
-  const count = (test: (outcome: ChallengeOutcome, standing: boolean) => boolean) => run.challenges.filter((c) => test(c.outcome, c.standing)).length;
-  return [
-    { name: "settled by a rewrite", fill: "solid", count: count((o, standing) => o === "answered_by_revision" && !standing) },
-    { name: "rewritten, not checked again", fill: "marked", count: count((o, standing) => o === "answered_by_revision" && standing) },
-    { name: "ended with one side taking its words back", fill: "soft", count: count((o) => taken.includes(o)) },
-    { name: "met by keeping the wording", fill: "half", count: count((o) => kept.includes(o)) },
-    { name: "put to a model, no reply", fill: "dashed", count: count((o) => o === "unanswered") },
-    { name: "about the question or a premise, put to no model", fill: "open", count: count((o) => o === "not_put_to_a_participant") },
-  ];
+/** Whole words up to the limit, with a mark where the others were. */
+export function clampWords(text: string, limit = CLAIM_LIMIT): string {
+  if (text.length <= limit) return text;
+  const cut = text.slice(0, limit - 1);
+  // A word that ends exactly at the cut is whole.
+  const whole = /\s/.test(text[limit - 1]!) ? cut : cut.replace(/\s+\S*$/, "");
+  return `${whole.replace(/[\s,;:.]+$/, "")}\u2026`;
 }
 
-// ---------------------------------------------------------------- What it cost
+/** Sets the size of the type and of the circle around it, so that a claim is wide rather than tall. */
+export const claimLength = (text: string): "short" | "medium" | "long" | "longest" => (text.length <= 24 ? "short" : text.length <= 52 ? "medium" : text.length <= 84 ? "long" : "longest");
 
-const WAY: Record<ArmKind, string> = {
-  single: "One call",
-  self_critique: "Self-review",
-  tribunal_no_review: "No review",
-  tribunal: "With review",
-};
+// ---------------------------------------------------------------- Where the models disagreed
+
+export interface DisputeSummary {
+  /** Challenges from one participant to another. Only these are a disagreement between the models. */
+  between: number;
+  open: number;
+  groups: UnitGroup[];
+}
+
+export function disputeSummary(run: TribunalRun): DisputeSummary {
+  const { betweenParticipants } = disagreements(run);
+  const open = betweenParticipants.filter((d) => d.standing).length;
+  const between = betweenParticipants.length;
+  return {
+    between,
+    open,
+    groups: [
+      { name: "closed by the run's rule", fill: "solid", count: between - open },
+      { name: "still standing", fill: "marked", count: open },
+    ],
+  };
+}
+
+// ---------------------------------------------------------------- What it took
 
 export interface CostRow {
   arm: string;
@@ -81,24 +86,10 @@ export interface CostRow {
   tokens: number | null;
 }
 
-/** `claude:fable` is the participant claude. */
-const several = (names: string[]) => names.map((name) => participantName(name.split(":")[0]!)).join(" + ");
-
-/** Arms of one kind are told apart by who took part or, if that is no difference either, by their id in the bundle. */
+/** Under the same names as everywhere, in their short form. */
 export function costRows(bundle: Bundle): CostRow[] {
-  const suffix = (arm: Arm): string => {
-    const same = bundle.arms.filter((a) => a.kind === arm.kind);
-    if (same.length < 2) return "";
-    const who = same.map((a) => several(a.participants));
-    return `, ${who.every(Boolean) && new Set(who).size === same.length ? several(arm.participants) : arm.id}`;
-  };
-  return bundle.arms.map((arm) => ({ arm: arm.id, name: WAY[arm.kind] + suffix(arm), seconds: arm.wall_seconds, tokens: arm.output_tokens.sum }));
-}
-
-/** 375.8 becomes 6:16. For a column; in a sentence use `duration`. */
-export function clock(seconds: number): string {
-  const total = Math.round(seconds);
-  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
+  const names = wayNames(bundle.arms, { short: true });
+  return bundle.arms.map((arm) => ({ arm: arm.id, name: names.get(arm.id)!, seconds: arm.wall_seconds, tokens: arm.output_tokens.sum }));
 }
 
 export const costWords = ({ seconds, tokens }: CostRow) =>
@@ -186,6 +177,20 @@ export function changePreview(run: TribunalRun, digest: Digest | null): ChangePr
 /** Words at the start or the end of a kept stretch, with a mark where the others were. */
 const startOf = (text: string, length: number) => (text.length <= length ? text : `${text.slice(0, length).replace(/\s+\S*$/, "")} …`);
 const endOf = (text: string, length: number) => (text.length <= length ? text : `… ${text.slice(-length).replace(/^\S*\s+/, "")}`);
+
+/**
+ * A long comparison without its long unchanged stretches: a few words on each side of a change stay, the others give way to
+ * a mark. No changed word is left out.
+ */
+export function condense(segments: readonly DiffSegment[], context = 90): DiffSegment[] {
+  return segments.map((segment, i) => {
+    if (segment.kind !== "kept" || segment.text.length <= context * 2.5) return segment;
+    const [first, last] = [i === 0, i === segments.length - 1];
+    if (first && last) return segment;
+    const text = first ? endOf(segment.text, context) : last ? startOf(segment.text, context) : `${startOf(segment.text, context)} ${endOf(segment.text, context)}`.replace("… …", "…");
+    return { kind: "kept", text };
+  });
+}
 
 /** A comparison around its first change, up to about `limit` characters. Only unchanged words are left out, and marked. */
 export function excerpt(segments: readonly DiffSegment[], limit = 280, context = 48): DiffSegment[] {

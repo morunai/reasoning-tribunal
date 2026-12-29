@@ -17,6 +17,7 @@ import type {
   ChangeValue,
   Concession,
   Digest,
+  DigestReview,
   EpistemicClass,
   Finding,
   IssueType,
@@ -28,7 +29,7 @@ import type {
   Total,
   TribunalRun,
 } from "./bundle-types";
-import { tribunalArms, type Resolved, type Resolver } from "./resolver";
+import { tribunalArms, type Resolved } from "./resolver";
 import { armAnswer, outcomeCounts, revisedStanding } from "./selectors";
 
 // ---------------------------------------------------------------- (a) key findings
@@ -46,6 +47,11 @@ export interface KeyFinding {
   /** Challenges that still stand against the finding or anything it rests on. That one stands does not make it right. */
   standingChallenges: number;
   standingChallengeRefs: string[];
+  /**
+   * Those of them that dispute a premise in the input, such as what the person takes for granted. The finding often grew
+   * out of the same doubt, so they are no objection to it.
+   */
+  premiseChallengeRefs: string[];
   /** Objections of the auditor to the present wording that still stand, remarks included. */
   standingObjectionRefs: string[];
 }
@@ -54,6 +60,8 @@ export interface KeyFinding {
 export function keyFindings(run: TribunalRun): KeyFinding[] {
   const basis = new Set(run.answer.basis);
   const standing = new Set(run.challenges.filter((c) => c.standing).map((c) => c.ref));
+  const premises = new Set(run.ledger.map((l) => l.ref));
+  const onPremise = new Set(run.challenges.filter((c) => premises.has(c.target) || c.outcome === "not_put_to_a_participant").map((c) => c.ref));
   const items = run.findings.map((finding): KeyFinding => {
     const refs = finding.trace.challenges.filter((ref) => standing.has(ref));
     return {
@@ -67,6 +75,7 @@ export function keyFindings(run: TribunalRun): KeyFinding[] {
       dissent: finding.dissent,
       standingChallenges: refs.length,
       standingChallengeRefs: refs,
+      premiseChallengeRefs: refs.filter((ref) => onPremise.has(ref)),
       standingObjectionRefs: run.objections.filter((o) => o.standing && o.target_ref === finding.id).map((o) => o.id),
     };
   });
@@ -186,18 +195,27 @@ export interface WordDiff {
   segments: DiffSegment[];
   /** False: too little is left of the first text, or it is cut up too much. Show the two side by side. */
   inline: boolean;
+  /** Whether marks help where the two stand side by side: they share a stretch of words, and not only here and there. */
+  marked: boolean;
 }
 
-/** The difference and whether it reads well inside one text: half of the words are kept, with five or more words to each change. */
+/** So many words in a row, and such a part of the text, make it the same text reworded and not another one. */
+const [STRETCH, SHARE] = [5, 0.2];
+
+/**
+ * The difference, whether it reads well inside one text (half of the words are kept, with five or more words to each
+ * change), and whether it is worth marking side by side.
+ */
 export function compareWording(before: string, after: string): WordDiff {
   const segments = diffWords(before, after);
-  const words = (kind: DiffSegment["kind"]) =>
-    segments.filter((s) => s.kind === kind).reduce((sum, s) => sum + tokens(s.text).filter((t) => WORD.test(t.core)).length, 0);
+  const size = (s: DiffSegment) => tokens(s.text).filter((t) => WORD.test(t.core)).length;
+  const words = (kind: DiffSegment["kind"]) => segments.filter((s) => s.kind === kind).reduce((sum, s) => sum + size(s), 0);
   const kept = words("kept");
   /** The average length of the two texts. */
   const length = kept + (words("removed") + words("added")) / 2;
   const places = segments.filter((s, i) => s.kind !== "kept" && s.text.trim() && (i === 0 || segments[i - 1]!.kind === "kept")).length;
-  return { segments, inline: length === 0 || (kept * 2 >= length && length >= places * 5) };
+  const inline = length === 0 || (kept * 2 >= length && length >= places * 5);
+  return { segments, inline, marked: inline || (kept >= length * SHARE && segments.some((s) => s.kind === "kept" && size(s) >= STRETCH)) };
 }
 
 export interface Wording {
@@ -215,6 +233,8 @@ export type Motive =
       raisedBy: string;
       /** The participant challenged its own statement. */
       own: boolean;
+      /** `target`: aimed at what was changed. `reply`: aimed at something else, and its reply names the change. `account`: only the later account joins the two. */
+      link: "target" | "reply" | "account";
       text: string;
       issue: IssueType;
       severity: Severity;
@@ -228,6 +248,8 @@ export type Motive =
   | {
       kind: "objection";
       ref: string;
+      /** `target`: aimed at the answer. `reply`: aimed at something else, and its accepted reply names the answer. */
+      link: "target" | "reply";
       raisedBy: "auditor";
       own: false;
       text: string;
@@ -277,8 +299,26 @@ const wording = (value: ChangeValue | string): Wording => (typeof value === "str
 export const challengesAnswered = (run: TribunalRun, change: Change): Challenge[] =>
   run.challenges.filter((c) => c.target === change.ref && c.round === change.round && (c.reply_action === "revise" || c.reply_action === "retract"));
 
-export const challengeMotive = (c: Challenge, by: string): Motive => ({
+/** Challenges aimed at something else of the same participant whose recorded reply names this statement as changed: "I have revised S5". */
+export const challengesNaming = (run: TribunalRun, change: Change): Challenge[] => {
+  const name = change.ref.slice(change.ref.lastIndexOf(".") + 1);
+  // Only a number names a statement; "answer" is an ordinary word.
+  if (!/^[A-Z]+\d+$/.test(name)) return [];
+  const named = new RegExp(`(?<![\\w.])(?:${change.participant}\\.)?${name}(?!\\w)`);
+  return run.challenges.filter(
+    (c) => c.target !== change.ref && c.target.startsWith(`${change.participant}.`) && c.round === change.round && (c.reply_action === "revise" || c.reply_action === "retract") && c.reply !== null && named.test(c.reply),
+  );
+};
+
+/** Every challenge that the record joins to a change, those aimed at it first. */
+export const motivesOf = (run: TribunalRun, change: Change): Motive[] => [
+  ...challengesAnswered(run, change).map((c) => challengeMotive(c, change.participant)),
+  ...challengesNaming(run, change).map((c) => challengeMotive(c, change.participant, "reply")),
+];
+
+export const challengeMotive = (c: Challenge, by: string, link: "target" | "reply" | "account" = "target"): Motive => ({
   kind: "challenge",
+  link,
   ref: c.ref,
   raisedBy: c.raised_by,
   own: c.raised_by === by,
@@ -294,6 +334,7 @@ export const challengeMotive = (c: Challenge, by: string): Motive => ({
 
 const objectionMotive = (o: Objection): Motive => ({
   kind: "objection",
+  link: o.target === "answer" ? "target" : "reply",
   ref: o.id,
   raisedBy: "auditor",
   own: false,
@@ -346,14 +387,15 @@ export function reviewChanges(run: TribunalRun): ReviewChange[] {
         },
         wording(change.before),
         wording(change.after),
-        challengesAnswered(run, change).map((c) => challengeMotive(c, change.participant)),
+        motivesOf(run, change),
       ),
     ];
   });
   const [before, after] = [run.earlier_synthesis?.answer, run.answer.text];
   if (before && after && before !== after) {
-    // An objection to the synthesis as a whole may have led to this too, but the record does not say so.
-    const accepted = run.objections.filter((o) => o.version === "first" && o.target === "answer" && o.response?.action === "accept");
+    // Those aimed at the answer, and those whose reply says that it was changed. Any other may have led to this too, but
+    // the record does not say so.
+    const accepted = run.objections.filter((o) => o.version === "first" && o.response?.action === "accept" && (o.target === "answer" || /\bthe answer\b/i.test(o.response.text)));
     items.push(
       item(
         { id: "answer@audit", ref: "answer", object: "answer", by: { kind: "synthesizer" }, round: null, action: "revised", concession: null },
@@ -364,6 +406,35 @@ export function reviewChanges(run: TribunalRun): ReviewChange[] {
     );
   }
   return items;
+}
+
+export interface AfterAudit {
+  /** The final answer has a new wording. */
+  answer: boolean;
+  /** Findings whose words the first version did not have. Which earlier finding each replaced is not recorded. */
+  reworded: Finding[];
+  /** The same words as before, and marked as contested only since the audit. */
+  contested: Finding[];
+  /** The same words as before, with another dissent. */
+  dissent: Finding[];
+  /** Suggested steps with words that the first version did not have. */
+  steps: { ref: string; text: string }[];
+}
+
+/** What the corrected synthesis has that the first one had not. Null when it was never corrected or nothing differs. */
+export function afterAudit(run: TribunalRun): AfterAudit | null {
+  const first = run.earlier_synthesis;
+  if (!first) return null;
+  const earlier = (finding: Finding) => first.findings.find((f) => f.id === finding.id && f.text === finding.text) ?? first.findings.find((f) => f.text === finding.text);
+  const result: AfterAudit = { answer: Boolean(first.answer && run.answer.text && first.answer !== run.answer.text), reworded: [], contested: [], dissent: [], steps: [] };
+  for (const finding of run.findings) {
+    const before = earlier(finding);
+    if (!before) result.reworded.push(finding);
+    else if (finding.contested && !before.contested) result.contested.push(finding);
+    else if (finding.dissent !== before.dissent) result.dissent.push(finding);
+  }
+  result.steps = run.next_steps.flatMap(({ text }, i) => (first.next_steps.includes(text) ? [] : [{ ref: `NS${i + 1}`, text }]));
+  return result.answer || result.reworded.length || result.contested.length || result.dissent.length || result.steps.length ? result : null;
 }
 
 // ---------------------------------------------------------------- (c) disagreement and agreement
@@ -736,60 +807,79 @@ export function readerOutline(bundle: Bundle, lang?: string): ReaderOutline {
   };
 }
 
-// ---------------------------------------------------------------- (g) citations
+// ---------------------------------------------------------------- (g) what a second model made of the digest
 
-export interface Citation {
-  /** From 1, in the order of first mention on the page. */
-  number: number;
-  /** As first written. */
-  ref: string;
-  /** Null: the reference leads nowhere. Show that; do not drop it. */
-  target: Resolved | null;
+export interface DigestCheck {
+  /** Items that a second model looked at, whatever it found. */
+  checked: number;
+  disputed: number;
+  total: number;
+  /** Everything that nobody checked, in reading order: single statements by name, lists by how much of them. */
+  unchecked: string[];
 }
 
-export interface Citations {
-  /** The citations of one sentence, each once. The same object always has the same number, however it is written. */
-  cite(refs: readonly string[]): Citation[];
-  /** Every citation of the page so far, by number. */
-  list(): Citation[];
-}
-
-/**
- * Numbers for one page. Keep the result for as long as the page is shown (`useMemo` on the bundle). Give `refs` in
- * reading order, folded parts included: then no number depends on what is opened first. `arm` is where a reference
- * without a prefix is looked up; default is the primary arm.
- */
-export function createCitations(resolver: Resolver, { refs = [], arm }: { refs?: readonly string[]; arm?: string } = {}): Citations {
-  const known = new Map<string, Citation>();
-  const one = (ref: string): Citation => {
-    const target = resolver.resolveRef(ref, arm);
-    const key = target ? `=${target.id}` : `?${ref}`;
-    let citation = known.get(key);
-    if (!citation) known.set(key, (citation = { number: known.size + 1, ref, target }));
-    return citation;
-  };
-  const cite = (wanted: readonly string[]) => [...new Set(wanted.map(one))];
-  cite(refs);
-  return { cite, list: () => [...known.values()] };
-}
-
-/**
- * Every reference of a digest in the order of the page, for `createCitations`. The first screen has the conclusion, the
- * pivot, the support, what is uncertain and why it matters.
- */
-export function digestRefs(digest: Digest): string[] {
-  const all = (items: { refs: string[] }[]) => items.flatMap((item) => item.refs);
-  return [
-    ...digest.conclusion.refs,
-    ...(digest.pivot ? [...digest.pivot.sources.map((s) => s.quote_ref), ...digest.pivot.refs] : []),
-    ...digest.support.refs,
-    ...all(digest.uncertain),
-    ...digest.why_it_matters.refs,
-    ...digest.key_findings.flatMap((f) => f.finding_refs),
-    ...all(digest.revealed),
-    ...digest.disagreements.flatMap((d) => [...all(d.sides), ...d.refs]),
-    ...digest.changed.flatMap((c) => [c.change_ref, ...c.refs]),
-    ...(digest.recommendation?.refs ?? []),
-    ...digest.method.refs,
+/** Every item of a digest that can have a review, counted. A note or a name without the status `confirmed` or `disputed` is no check. */
+export function digestCheck(digest: Digest): DigestCheck {
+  type Item = { review: DigestReview };
+  const one = (name: string, item: Item | null) => ({ items: item ? [item] : [], missing: () => name });
+  /** `whole`: when nobody checked any of them. */
+  const many = (items: readonly Item[], whole: string, noun: string, nouns: string) => ({
+    items,
+    missing: (open: number) => (open === items.length ? whole : `${open} of the ${items.length} ${items.length === 1 ? noun : nouns}`),
+  });
+  const parts = [
+    one("the conclusion", digest.conclusion),
+    one("the claim it turns on", digest.pivot),
+    one("the statement on its support", digest.support),
+    one("why it matters", digest.why_it_matters),
+    many(digest.key_findings, "the key findings", "key finding", "key findings"),
+    many(digest.revealed, "everything under What it revealed", "point under What it revealed", "points under What it revealed"),
+    many(digest.disagreements, "the disagreements", "disagreement", "disagreements"),
+    many(digest.changed, "the retold changes", "retold change", "retold changes"),
+    many(digest.uncertain, "the open questions", "open question", "open questions"),
+    one("the recommendation", digest.recommendation),
+    one("how it was done", digest.method),
   ];
+  const items = parts.flatMap((part) => part.items);
+  const count = (all: readonly Item[], status: DigestReview["status"]) => all.filter((item) => item.review.status === status).length;
+  return {
+    checked: items.length - count(items, "unreviewed"),
+    disputed: count(items, "disputed"),
+    total: items.length,
+    unchecked: parts.flatMap((part) => {
+      const open = count(part.items, "unreviewed");
+      return open ? [part.missing(open)] : [];
+    }),
+  };
+}
+
+// ---------------------------------------------------------------- (h) citations
+
+/** What one marker stands for: the same sources, the same key. */
+export const citeKey = (found: readonly Resolved[]) => [...new Set(found.map((target) => target.id))].sort().join(" ");
+
+export interface CiteNumbers {
+  /** From 1. Undefined until the marker has been met on the page. */
+  get(key: string): number | undefined;
+  /** Gives the next numbers to those that have none, in this order. A number never changes. */
+  add(keys: readonly string[]): void;
+  subscribe(notify: () => void): () => void;
+}
+
+/** The numbers of one page. `CitationNumbers` in src/components/shared/citation.tsx hands them out in reading order. */
+export function createNumbers(): CiteNumbers {
+  const known = new Map<string, number>();
+  const listeners = new Set<() => void>();
+  return {
+    get: (key) => known.get(key),
+    add(keys) {
+      const before = known.size;
+      for (const key of keys) if (!known.has(key)) known.set(key, known.size + 1);
+      if (known.size > before) for (const notify of listeners) notify();
+    },
+    subscribe(notify) {
+      listeners.add(notify);
+      return () => listeners.delete(notify);
+    },
+  };
 }

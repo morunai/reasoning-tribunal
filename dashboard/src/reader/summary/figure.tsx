@@ -1,145 +1,215 @@
 /**
- * The figure of the first screen: passages at the left, what they feed at the right, and an empty slot for support that
- * the record does not have. The words are text, so they wrap, translate and can be read aloud; only the lines are drawn.
+ * The figure of the first screen: the claim the case turns on at the right, passages about it at the left, and an empty
+ * slot for what the record does not have. A bundle does not say whether a passage speaks for or against the claim, so the
+ * lines are all alike, end side by side and carry nothing towards it. It is the one component that the two appearances draw
+ * in their own way: Mono as a circle with a rim of light, Glow as a lit card. Data, order and words are the same. The words are text, so they wrap,
+ * translate and can be read aloud; only the lines are drawn.
  */
 import { X } from "lucide-react";
-import type { ReactNode } from "react";
+import { useAppearance } from "@/app/settings";
 import { Cite } from "@/components/shared/citation";
+import { splitLead } from "@/components/shared/long-text";
 import { sourceName } from "@/components/shared/quote";
 import { useEvidence } from "@/evidence/evidence-context";
-import type { DigestPivot, TribunalRun } from "@/lib/bundle-types";
+import type { DigestPivot, DigestReview, TribunalRun } from "@/lib/bundle-types";
 import { plural } from "@/lib/format";
-import { Told } from "../told";
+import { CLAIM_KIND } from "@/lib/labels";
+import { pivotRef } from "@/lib/resolver";
+import { cn } from "@/lib/utils";
 import { Disputed } from "../disputed";
-import { CLAIM_KIND, type AnswerPassage } from "./model";
+import { CLAIM_LIMIT, claimLength, clampWords, type AnswerPassage } from "./model";
 
-interface Source {
-  ref: string;
-  label: string;
-  quote: string;
+interface FigureProps {
+  /** What the figure shows, above it. */
+  caption: string;
+  /** What else a screen reader should know at once. */
+  aside?: string;
+  sources: readonly { ref: string; label: string; quote: string }[];
+  /** Language of the labels, of the claim and of the missing support. Quotations keep their own. */
+  lang?: string;
+  claim: {
+    /** What the claim is to the case: "It turns on this". */
+    role: string;
+    text: string;
+    kind?: string;
+    refs: readonly string[];
+    /** What the evidence panel shows for it: the whole claim. */
+    opens?: string;
+  };
+  missing?: DigestPivot["missing"];
+  review?: DigestReview;
+  note?: string;
 }
 
-/** The lines meet the claim close together, in the order of the passages. All rows have one height, so nothing is measured. */
-function Lines({ count }: { count: number }) {
-  const from = (i: number) => ((i + 0.5) / count) * 100;
-  const to = (i: number) => 50 + (from(i) - 50) * 0.16;
+/** Where line `i` of `count` leaves its passage, in percent. All rows have one height, so nothing is measured. */
+const leaves = (i: number, count: number) => ((i + 0.5) / count) * 100;
+
+/** From each passage to its own place at the edge of the claim. `reach`: how far the lines go on behind it, for a round edge. */
+function Wires({ count, reach }: { count: number; reach: number }) {
+  const arrives = (i: number) => 50 + (leaves(i, count) - 50) * 0.32;
+  const all = Array.from({ length: count }, (_, i) => i);
   return (
-    <div aria-hidden className="relative max-sm:hidden">
-      <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible" fill="none" stroke="var(--primary-fill)" strokeWidth="1.5">
-        {Array.from({ length: count }, (_, i) => (
-          <path key={i} d={`M0 ${from(i)} C 55 ${from(i)} 45 ${to(i)} 100 ${to(i)}`} vectorEffect="non-scaling-stroke" opacity="0.75" />
+    <div aria-hidden className="wires relative max-sm:hidden">
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible" fill="none" stroke="var(--wire)" strokeWidth="1.25">
+        {all.map((i) => (
+          <path key={i} d={`M0 ${leaves(i, count)} C 55 ${leaves(i, count)} 45 ${arrives(i)} 100 ${arrives(i)} H ${100 + reach}`} vectorEffect="non-scaling-stroke" />
         ))}
       </svg>
-      {Array.from({ length: count }, (_, i) => (
-        <span key={i} className="absolute -left-[3px] size-[6px] -translate-y-1/2 rounded-full bg-primary-fill" style={{ top: `${from(i)}%` }} />
+      {all.map((i) => (
+        <span key={i} className="absolute -left-[2.5px] size-[5px] -translate-y-1/2 rounded-full bg-(--wire)" style={{ top: `${leaves(i, count)}%` }} />
       ))}
     </div>
   );
 }
 
 /** On phones the figure is a stack, and one short line leads from part to part. */
-const Down = () => (
-  <svg aria-hidden viewBox="0 0 2 24" className="mx-auto h-6 w-0.5 sm:hidden" stroke="var(--primary-fill)" strokeWidth="1.5">
-    <path d="M1 0v24" />
-  </svg>
+const Down = () => <span aria-hidden className="mx-auto block h-6 w-px bg-(--wire) sm:hidden" />;
+
+/** The line that would lead from the empty slot to the claim, broken off. */
+const BrokenOff = ({ className }: { className?: string }) => (
+  <span aria-hidden className={cn("flex flex-col items-center gap-1 text-muted-foreground", className)}>
+    <span className="w-0 flex-1 border-l-[1.5px] border-dashed border-control" />
+    <X className="size-3.5 flex-none" strokeWidth={1.75} />
+    <span className="w-0 flex-1 border-l-[1.5px] border-dashed border-control" />
+  </span>
 );
 
-const Broken = () => <span className="w-0 flex-1 border-l-[1.5px] border-dashed border-control" />;
-
-function Figure({ sources, sourceLang, caption, claim, missing }: { sources: readonly Source[]; sourceLang?: string; caption: string; claim: ReactNode; missing?: ReactNode }) {
-  const { open, current } = useEvidence();
+/** Cut for the eye only: paper, the evidence panel and whoever listens have all of it. A first sentence that fits is not cut. */
+function Shortened({ text, limit }: { text: string; limit: number }) {
+  const [lead] = splitLead(text);
+  const shown = lead.length <= limit ? lead : clampWords(text, limit);
+  if (shown === text) return text;
   return (
-    <figure className="hero-figure">
-      <figcaption className="sr-only">{caption}</figcaption>
-      <div className="sm:grid sm:grid-cols-[minmax(0,1.3fr)_3.25rem_minmax(0,1fr)]">
-        <ul className="grid auto-rows-fr max-sm:gap-2">
-          {sources.map((source, i) => (
-            <li key={i} className="flex sm:py-[3px]">
-              <button
-                type="button"
-                onClick={() => open(source.ref)}
-                aria-pressed={current?.id === source.ref}
-                className="w-full rounded-panel border border-border bg-panel px-3.5 py-2 text-left transition-colors duration-(--dur-state) hover:border-border-strong hover:bg-raise aria-pressed:border-primary-fill"
-              >
-                <span lang={sourceLang} className="type-note block text-muted-foreground">
-                  {source.label}
-                </span>
-                <q className="type-small line-clamp-3 leading-[1.4]! text-strong max-sm:line-clamp-2">{source.quote}</q>
-              </button>
-            </li>
-          ))}
-        </ul>
-        <Lines count={sources.length} />
+    <>
+      <span aria-hidden className="print:hidden">
+        {shown}
+      </span>
+      <span className="sr-only print:not-sr-only">{text}</span>
+    </>
+  );
+}
+
+const ABSENT = "Not in the record";
+
+function Figure({ caption, aside, sources, lang, claim, missing, review, note }: FigureProps) {
+  const [appearance] = useAppearance();
+  const { open, current } = useEvidence();
+  const circle = appearance === "mono";
+  const length = claimLength(claim.text);
+
+  const passages = (
+    <ul className="grid gap-2 sm:auto-rows-fr">
+      {sources.map((source, i) => (
+        <li key={i} className="flex min-w-0">
+          <button type="button" onClick={() => open(source.ref, undefined, sources.map((s) => s.ref))} aria-pressed={current?.id === source.ref} className="figure-card">
+            <span lang={lang} className="type-note leading-[1.4]! text-muted-foreground">
+              {source.label}
+            </span>
+            <q className="type-small line-clamp-3 text-[14px]! leading-[1.42]! text-strong">{source.quote}</q>
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+
+  const statement = claim.opens ? (
+    <button type="button" lang={lang} onClick={() => open(claim.opens!)} aria-pressed={current?.id === claim.opens} className="claim-text">
+      <Shortened text={claim.text} limit={CLAIM_LIMIT} />
+    </button>
+  ) : (
+    <p className="claim-text">{claim.text}</p>
+  );
+  const cites = <Cite refs={claim.refs} />;
+
+  const slot = missing && (
+    <>
+      <BrokenOff className="h-10 sm:hidden" />
+      <button type="button" onClick={() => claim.opens && open(claim.opens)} className="figure-card sm:mt-2.5" data-empty>
+        <span className="type-note flex flex-wrap items-baseline justify-between gap-x-4 leading-[1.4]! text-muted-foreground">
+          <span lang={lang}>{missing.label}</span>
+          <span>{ABSENT}</span>
+        </span>
+        <span lang={lang} className="type-small mt-0.5 line-clamp-3 text-[14px]! leading-[1.45]! text-foreground print:line-clamp-none">
+          <Shortened text={missing.note} limit={170} />
+        </span>
+      </button>
+    </>
+  );
+  const broken = missing && <BrokenOff className="min-h-8 w-full max-sm:hidden sm:row-start-3 sm:-mb-2.5" />;
+
+  return (
+    <figure className="hero-figure" data-drawn={circle ? "circle" : "card"}>
+      <figcaption className="type-note mb-3 text-muted-foreground">
+        {caption}
+        {aside && <span className="sr-only"> {aside}</span>}
+      </figcaption>
+      <div className={cn("sm:grid", circle ? "sm:grid-cols-[minmax(0,1fr)_minmax(2.5rem,0.3fr)_auto]" : "sm:grid-cols-[minmax(0,1.15fr)_minmax(2.5rem,0.28fr)_minmax(0,1fr)]")}>
+        {passages}
+        <Wires count={sources.length} reach={circle ? 60 : 0} />
         <Down />
-        <div className="grid grid-rows-[1fr_auto_1fr]">
-          <div className="row-start-2 rounded-panel border border-primary-fill bg-panel p-4 shadow-[0_0_44px_var(--glow)]">{claim}</div>
-          {/* The line that would lead here from the empty slot, broken off. */}
-          {missing && (
-            <div aria-hidden className="row-start-3 -mb-3 flex min-h-10 flex-col items-center gap-1 text-muted-foreground max-sm:my-0 max-sm:min-h-14">
-              <Broken />
-              <X className="size-3.5 flex-none" strokeWidth={1.75} />
-              <Broken />
+        <div className="grid justify-items-center sm:grid-rows-[1fr_auto_1fr]">
+          {circle ? (
+            <div className="claim sm:row-start-2" data-shape="circle" data-length={length}>
+              <p className="sr-only">{claim.role}</p>
+              {statement}
+              <p className="type-note mt-1.5 text-muted-foreground">
+                {claim.kind ?? claim.role}
+                {cites}
+              </p>
+            </div>
+          ) : (
+            <div className="claim w-full sm:row-start-2" data-shape="card" data-length={length}>
+              <p className="type-note text-muted-foreground">{claim.role}</p>
+              <div className="mt-1">
+                {statement}
+                {!claim.kind && cites}
+              </div>
+              {claim.kind && (
+                <p className="label mt-3 flex items-center gap-1.5 text-primary">
+                  <svg aria-hidden viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="size-3.5 flex-none">
+                    <path d="M3.5 2.5V5L8 9.5M12.5 2.5V5L8 9.5v4" />
+                  </svg>
+                  <span>
+                    {claim.kind}
+                    {cites}
+                  </span>
+                </p>
+              )}
             </div>
           )}
+          {broken}
         </div>
       </div>
-      {missing}
+      {slot}
+      <Disputed review={review} />
+      {note && <p className="type-note mt-3 text-muted-foreground">{note}</p>}
     </figure>
   );
 }
 
 /** The statement the case turns on, from the digest. */
 export function PivotFigure({ pivot, lang }: { pivot: DigestPivot; lang: string }) {
-  const { missing } = pivot;
-  const kind = CLAIM_KIND[pivot.claim_kind];
   return (
     <Figure
-      sources={pivot.sources.map((s) => ({ ref: s.quote_ref, label: s.label, quote: s.quote }))}
-      sourceLang={lang}
-      caption={`What the case turns on, and ${plural(pivot.sources.length, "passage")} it is drawn from.${missing ? " One source of support is missing." : ""}`}
-      claim={
-        <>
-          <p className="type-note text-muted-foreground">It turns on this</p>
-          <p lang={lang} className="type-section mt-1 text-strong">
-            {pivot.claim}
-            <Cite refs={pivot.refs} />
-          </p>
-          <p className="label mt-3 text-primary">{kind}</p>
-          <Disputed review={pivot.review} />
-        </>
-      }
-      missing={
-        missing && (
-          <div className="rounded-panel border border-dashed border-control px-3.5 py-2.5 sm:mt-3">
-            <p className="type-note flex flex-wrap items-baseline justify-between gap-x-4 text-muted-foreground">
-              <span lang={lang}>{missing.label}</span>
-              <span>No support from here</span>
-            </p>
-            <Told text={missing.note} lang={lang} limit={90} className="type-small leading-[1.45]! text-foreground" />
-          </div>
-        )
-      }
+      caption="What the case turns on, and what the record says about it"
+      aside={`${plural(pivot.sources.length, "passage")}, for or against.${pivot.missing ? " One thing is not in the record." : ""}`}
+      sources={pivot.sources.map(({ quote_ref, label, quote }) => ({ ref: quote_ref, label, quote }))}
+      lang={lang}
+      claim={{ role: "It turns on this", text: pivot.claim, kind: CLAIM_KIND[pivot.claim_kind], refs: pivot.refs, opens: pivotRef(lang) }}
+      missing={pivot.missing}
+      review={pivot.review}
     />
   );
 }
 
 /** Without a digest: passages behind the answer. It says what they are and does not say which matter most. */
 export function AnswerFigure({ passages, run }: { passages: readonly AnswerPassage[]; run: TribunalRun }) {
-  const basis = run.answer.basis.length;
   return (
     <Figure
+      caption="What the answer rests on"
       sources={passages.map(({ entry, quote }) => ({ ref: entry.id, label: sourceName(entry.document), quote }))}
-      caption={`${plural(passages.length, "passage")} quoted by the findings behind the answer.`}
-      claim={
-        <>
-          <p className="type-note text-muted-foreground">The run's answer</p>
-          <p className="type-section mt-1 text-strong">
-            Rests on {plural(basis, "finding")}
-            <Cite refs={["answer"]} />
-          </p>
-          <p className="type-note mt-2 text-muted-foreground">These are passages that the first of them quote.</p>
-        </>
-      }
+      claim={{ role: "The run's answer", text: `Rests on ${plural(run.answer.basis.length, "finding")}`, refs: ["answer"] }}
+      note="Passages quoted by the first of these findings."
     />
   );
 }

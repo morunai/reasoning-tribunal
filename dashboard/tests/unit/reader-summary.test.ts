@@ -7,14 +7,15 @@ import { reviewChanges } from "@/lib/narrative";
 import { createResolver } from "@/lib/resolver";
 import { ArmScope } from "@/app/arm-context";
 import { CitationNumbers } from "@/components/shared/citation";
+import { splitLead } from "@/components/shared/long-text";
 import { ReaderProvider, useReader } from "@/reader/reader-context";
 import type { SectionProps } from "@/reader/parts";
 import { KeyFindings } from "@/reader/sections/key-findings";
 import { Revealed } from "@/reader/sections/revealed";
 import { Summary } from "@/reader/sections/summary";
-import { answerPassages, answerText, challengeGroups, changePreview, clock, costRows, excerpt, recordedFindings, supportGroups, supportSentence } from "@/reader/summary/model";
+import { answerPassages, answerText, changePreview, CLAIM_LIMIT, claimLength, clampWords, condense, costRows, disputeSummary, excerpt, recordedFindings, supportGroups, supportSentence } from "@/reader/summary/model";
 import { EvidenceProvider } from "@/evidence/evidence-context";
-import { bare, demo, digested } from "../fixtures/bundles";
+import { bare, demo, digested, published } from "../fixtures/bundles";
 
 const opened = vi.hoisted(() => ({ value: null as unknown }));
 vi.mock("@/app/bundle-context", () => ({ useBundle: () => opened.value }));
@@ -24,8 +25,8 @@ const sum = (groups: { count: number }[]) => groups.reduce((n, g) => n + g.count
 
 /** What the Reader puts around its sections. */
 function Page({ children }: { children?: ReactNode }) {
-  const { citations, arm } = useReader();
-  return createElement(CitationNumbers, { value: citations }, createElement(ArmScope, { arm: arm?.id ?? null, children }));
+  const { bundle, arm } = useReader();
+  return createElement(CitationNumbers, { of: bundle, children: createElement(ArmScope, { arm: arm?.id ?? null, children }) });
 }
 
 function draw(bundle: Bundle, view: ComponentType<SectionProps>, props: SectionProps = { sources: ["digest"] }): string {
@@ -40,21 +41,17 @@ beforeEach(() => {
 });
 
 describe("counts", () => {
-  it("puts every finding and every challenge into exactly one group", () => {
-    for (const arm of demo().arms) {
-      if (!arm.tribunal) continue;
-      expect(sum(supportGroups(arm.tribunal.findings))).toBe(arm.tribunal.findings.length);
-      expect(sum(challengeGroups(arm.tribunal))).toBe(arm.tribunal.challenges.length);
-    }
+  it("puts every finding into exactly one group", () => {
+    for (const arm of demo().arms) if (arm.tribunal) expect(sum(supportGroups(arm.tribunal.findings))).toBe(arm.tribunal.findings.length);
   });
 
-  it("puts every outcome into one group, standing or not", () => {
+  it("counts as disagreement only what one model put to the other", () => {
     const run = primary(demo());
-    const outcomes = ["answered_by_revision", "answered_by_withdrawal", "challenge_withdrawn", "defended", "qualified", "reinstated", "unanswered", "not_put_to_a_participant"] as const;
-    const challenges = outcomes.flatMap((outcome) => [true, false].map((standing) => ({ ...run.challenges[0]!, outcome, standing })));
-    const groups = challengeGroups({ ...run, challenges });
-    expect(groups.map((g) => g.count)).toEqual([1, 1, 4, 6, 2, 2]);
-    expect(new Set(groups.map((g) => g.fill)).size).toBe(groups.length);
+    const summary = disputeSummary(run);
+    expect(summary).toMatchObject({ between: 7, open: 3 });
+    expect(sum(summary.groups)).toBe(7);
+    // Run C had no round in which anybody could reply.
+    expect(disputeSummary(demo().arms.find((a) => a.id === "C")!.tribunal!).between).toBe(0);
   });
 
   it("says in one sentence how many findings are quoted from a document", () => {
@@ -68,13 +65,11 @@ describe("counts", () => {
   it("names every way of asking apart, and keeps a missing number missing", () => {
     const bundle = demo();
     const names = costRows(bundle).map((r) => r.name);
-    expect(names).toEqual(["One call, Claude", "One call, Codex", "Self-review, Claude", "Self-review, Codex", "No review", "With review"]);
+    expect(names).toEqual(["Claude, one call", "Codex, one call", "Claude, checking itself", "Codex, checking itself", "Without review", "With review"]);
     bundle.arms.push({ ...bundle.arms.at(-1)!, id: "D.2", wall_seconds: null, output_tokens: { ...bundle.arms[0]!.output_tokens, sum: null } });
     const rows = costRows(bundle);
     expect(new Set(rows.map((r) => r.name)).size).toBe(rows.length);
     expect(rows.at(-1)).toMatchObject({ seconds: null, tokens: null });
-    expect(clock(375.8)).toBe("6:16");
-    expect(clock(59.7)).toBe("1:00");
   });
 });
 
@@ -141,8 +136,44 @@ describe("the change shown first", () => {
   });
 });
 
+describe("a long comparison", () => {
+  it("gives up only unchanged words, and says where", () => {
+    const { diff } = reviewChanges(primary(demo())).find((c) => c.ref === "answer")!;
+    const short = condense(diff.segments);
+    const size = (segments: { text: string }[]) => segments.reduce((n, s) => n + s.text.length, 0);
+    expect(size(short)).toBeLessThan(size(diff.segments));
+    const changed = (segments: typeof short) => segments.filter((s) => s.kind !== "kept");
+    expect(changed(short)).toEqual(changed(diff.segments));
+    for (const [i, s] of short.entries()) if (s.text !== diff.segments[i]!.text) expect(s.text).toContain("…");
+  });
+});
+
+describe("the claim in the figure", () => {
+  it("is cut between words, at the limit or before, and only when it is too long", () => {
+    expect(clampWords("He will leave.")).toBe("He will leave.");
+    expect(clampWords("x".repeat(CLAIM_LIMIT))).toHaveLength(CLAIM_LIMIT);
+    expect(clampWords("one two three", 9)).toBe("one two\u2026");
+    expect(clampWords("one two, three", 10)).toBe("one two\u2026");
+    const long = "He will certainly end it within a few months of the move. ".repeat(4).trim();
+    const shown = clampWords(long);
+    expect(shown.length).toBeLessThanOrEqual(CLAIM_LIMIT);
+    expect(long.startsWith(shown.slice(0, -1))).toBe(true);
+    expect(["short", "medium", "long", "longest"]).toEqual([24, 52, 84, 120].map((n) => claimLength("x".repeat(n))));
+  });
+
+  it("keeps all of its words for a screen reader, and the circle is the default drawing", () => {
+    const bundle = digested();
+    const claim = `${"He will certainly end it within a few months of the move, whatever he says now, ".repeat(2)}and she knows it.`;
+    bundle.digests[0].pivot!.claim = claim;
+    const html = draw(bundle, Summary);
+    expect(html).toContain('data-drawn="circle"');
+    expect(html).toContain('data-length="longest"');
+    expect(html).toContain(`<span class="sr-only print:not-sr-only">${claim}</span>`);
+  });
+});
+
 describe("drawn with a digest", () => {
-  it("has the question, one headline, the figure with its empty slot, and who could answer", () => {
+  it("has the question, one headline, and the figure with its empty slot", () => {
     const html = draw(digested(), Summary, { sources: ["digest"] });
     const text = words(html);
     expect(html.match(/<h1/g)).toHaveLength(1);
@@ -150,16 +181,25 @@ describe("drawn with a digest", () => {
     expect(text).toContain("I already know Bramwell will leave me if I go");
     expect(text).toContain("A prediction");
     expect(text).toContain("He is only heard through her account.");
-    expect(text).toContain("No support from here");
-    expect(text).toMatch(/Could answer: Bramwell himself\./);
-    expect(text.match(/Could answer:/g)).toHaveLength(1);
-    expect(text).toContain("One source of support is missing.");
+    expect(text).toContain("Not in the record");
+    // The bundle does not say which passages support the claim, so nothing may read as if it did.
+    expect(text).toContain("What the case turns on, and what the record says about it");
+    expect(text).not.toMatch(/drawn from|support from/i);
+  });
+
+  it("never folds what qualifies a statement", () => {
+    const bundle = published();
+    const { conclusion, support, why_it_matters } = bundle.digests![0]!;
+    const html = draw(bundle, Summary).replace(/&#x27;/g, "'").replace(/&quot;/g, '"');
+    // The first sentence of a cell is set apart; the rest follows it, whole for paper and for whoever listens.
+    for (const text of [conclusion.body, ...splitLead(support.statement), why_it_matters.text]) expect(html).toContain(text);
+    expect(html).not.toContain("<details");
   });
 
   it("leaves the slot out when nothing is missing, and the figure when there is no pivot", () => {
     const bundle = digested();
     bundle.digests[0].pivot!.missing = null;
-    expect(draw(bundle, Summary)).not.toContain("No support from here");
+    expect(draw(bundle, Summary)).not.toContain("Not in the record");
     bundle.digests[0].pivot = null;
     const html = draw(bundle, Summary);
     expect(html).not.toContain("<figure");
@@ -171,6 +211,46 @@ describe("drawn with a digest", () => {
     expect(draw(bundle, Summary)).not.toContain("by a reviewer");
     bundle.digests[0].conclusion.review = { status: "disputed", reviewer_model: "invented-reviewer", note: "Too strong." };
     expect(words(draw(bundle, Summary))).toContain("by a reviewer: Too strong.");
+  });
+
+  it("marks every disputed part on the first screen, the change and the disagreement included", () => {
+    const bundle = digested();
+    const digest = bundle.digests[0];
+    const items = [digest.conclusion, digest.support, digest.pivot!, digest.why_it_matters, digest.uncertain[0]!, digest.changed[0]!, digest.disagreements[0]!];
+    // Only a topic between the models is named on the first screen.
+    digest.disagreements[0]!.refs.push("codex.r1.X3");
+    items.forEach((item, i) => (item.review = { status: "disputed", reviewer_model: "invented-reviewer", note: `Point ${i}.` }));
+    const text = words(draw(bundle, Summary));
+    items.forEach((_, i) => expect(text).toContain(`by a reviewer: Point ${i}.`));
+  });
+
+  it("says beside the conclusion whether a second model checked it", () => {
+    const bundle = digested();
+    expect(words(draw(bundle, Summary))).toContain("Checked by a second model");
+    bundle.digests[0].conclusion.review = { status: "unreviewed", reviewer_model: null, note: null };
+    expect(words(draw(bundle, Summary))).toContain("Not checked by a second model");
+  });
+
+  it("names a topic between the models, or none, and counts the topics", () => {
+    const text = words(draw(published(), Summary));
+    expect(text).toContain("Does the job-versus-him question need him to declare first?");
+    expect(text).toContain("4 points in dispute, 1 of them between the models");
+    // One is Claude against its own answer.
+    expect(text).not.toContain("Is his coldness about the offer?");
+    expect(words(draw(digested(), Summary))).not.toContain("What the tiredness explains");
+  });
+
+  it("puts one marker behind a sentence, and says how many sources it opens", () => {
+    const html = draw(digested(), Summary);
+    for (const [list] of html.matchAll(/<span class="cite-list">.*?<\/span>/gs)) expect(list.match(/<button/g)).toHaveLength(1);
+    expect(html).toContain("First of 2 sources.");
+  });
+
+  it("does not count a doubt about her premise as a point against the finding that shares it", () => {
+    const text = words(draw(published(), KeyFindings));
+    expect(text).toContain("The recorded wording, 5 doubts about a premise");
+    expect(text).toContain("5 doubts about a premise behind it");
+    expect(text).not.toContain("5 points still standing");
   });
 
   it("puts the recorded wording under each retold finding", () => {
@@ -190,7 +270,9 @@ describe("drawn without a digest", () => {
     expect(html.match(/<h1/g)).toHaveLength(1);
     expect(text).toContain("The run's own answer");
     expect(text).toContain("Rests on 12 findings");
-    expect(text).toContain("35 challenges on record");
+    // Whose question it is, word for word. The answer speaks to the one who asked.
+    expect(text).toContain("Asked: (Synthetic example: every person, place and event below is invented.) Should I turn down the Port Vellum job");
+    expect(text).toContain("7 challenges between them");
     expect(html).not.toContain("post_hoc_analysis");
     expect(text).not.toContain("Why does it matter?");
   });
@@ -198,7 +280,7 @@ describe("drawn without a digest", () => {
   it("needs no tribunal", () => {
     const html = draw(without(bare()), Summary, { sources: ["run"] });
     expect(html.match(/<h1/g)).toHaveLength(1);
-    expect(words(html)).toContain("What it cost");
+    expect(words(html)).toContain("What it took");
     expect(html).not.toContain("How strong is the support?");
   });
 

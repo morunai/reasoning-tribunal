@@ -6,7 +6,7 @@ import { Cite } from "@/components/shared/citation";
 import { cn } from "@/lib/utils";
 import { optionLabels, pieces } from "./model";
 
-/** Text of the analysis with its identifiers as numbers. `refs` follow at its end, without those already in it. */
+/** Text of the analysis with its references as numbers. `refs` follow at its end, without those already in it. */
 export function Prose({ text, refs = [] }: { text: string; refs?: readonly string[] }) {
   const { bundle, resolver } = useBundle();
   const options = useMemo(() => optionLabels(bundle), [bundle]);
@@ -21,7 +21,7 @@ export function Prose({ text, refs = [] }: { text: string; refs?: readonly strin
           <Cite key={i} refs={part.refs} />
         ) : (
           <Cite key={i} refs={[part.ref]}>
-            {part.noun}
+            {part.ref}
           </Cite>
         ),
       )}

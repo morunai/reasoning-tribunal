@@ -14,7 +14,7 @@ const TILE: Record<string, string> = { codex: "X" };
 export function Participant({ id, first = false, children, className }: { id: string; first?: boolean; children?: ReactNode; className?: string }) {
   const name = participantName(id);
   return (
-    <span className={cn("inline-flex items-center gap-2 text-[13.5px] text-muted-foreground", className)}>
+    <span className={cn("inline-flex items-center gap-2 text-[13px] text-muted-foreground", className)}>
       <span aria-hidden className={cn("grid size-5 flex-none place-items-center rounded-[6px] text-[11px] leading-none font-semibold", first ? "bg-button text-button-foreground" : "border border-control text-foreground")}>
         {TILE[id] ?? name.charAt(0)}
       </span>

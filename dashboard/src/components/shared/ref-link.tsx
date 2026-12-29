@@ -24,7 +24,7 @@ export function RefLink({ to, arm, className }: { to: string; arm?: string | nul
   const target = resolver.resolveRef(to, from);
   if (!target) {
     return (
-      <span className="font-mono text-[12px] text-critical" title="This reference leads to nothing in the bundle">
+      <span className="font-mono text-[13px] text-critical" title="This reference leads to nothing in the bundle">
         {to} (not found)
       </span>
     );
@@ -39,8 +39,7 @@ export function RefLink({ to, arm, className }: { to: string; arm?: string | nul
       aria-pressed={current?.id === target.id}
       title={`${KIND[target.kind]}${target.origin === "experiment" ? "" : ` (${ORIGIN[target.origin].label.toLowerCase()})`}: ${target.text.slice(0, 160)}`}
       className={cn(
-        "ref-link inline-flex items-center gap-1.5 rounded-[5px] border border-border bg-raise px-1.5 align-baseline font-mono text-[12px] leading-[1.55] tracking-[-0.02em] whitespace-nowrap text-foreground",
-        target.origin === "post_hoc_analysis" && "border-dashed border-dash bg-transparent",
+        "ref-link inline-flex items-center gap-1.5 rounded-[5px] border border-border bg-raise px-1.5 align-baseline font-mono text-[13px] leading-[1.55] tracking-[-0.02em] whitespace-nowrap text-foreground",
         "hover:border-border-strong hover:bg-accent aria-pressed:border-primary-fill aria-pressed:bg-primary-soft pointer-coarse:py-1",
         className,
       )}

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { callText, frozenFiles, rejections, writtenAfter } from "../../src/research/provenance";
-import { bare, demo, digested } from "../fixtures/bundles";
+import { alsoWrote, callText, frozenFiles, rejections, writtenAfter } from "../../src/research/provenance";
+import { utc } from "../../src/lib/format";
+import { bare, demo, digested, published } from "../fixtures/bundles";
 
 const run = () => demo().arms.find((arm) => arm.id === "D")!.tribunal!;
 
@@ -37,5 +38,13 @@ describe("provenance", () => {
     expect(texts.map((t) => t.what)).toEqual(["Analysis: hypotheses and decision", "Decision study", "Plain-language account (en)", "Plain-language account (vi)", "Reader report (en, standard)", "Reader report (vi, private)"]);
     expect(texts[1]).toMatchObject({ origin: "decision_recommendation", by: "invented-model" });
     expect(texts.at(-1)!.by).toBeNull();
+  });
+  it("says when a model that took part wrote about the run as well", () => {
+    expect(alsoWrote(published())).toEqual(["claude-fable-5-2, which took part in it, also wrote some of this."]);
+    expect(alsoWrote(digested())).toEqual([]);
+  });
+  it("shows no time of day where only a day was recorded", () => {
+    expect(utc("2026-12-28")).toBe("2026-12-28");
+    expect(utc("2026-12-28T04:17:53+00:00")).toBe("2026-12-28 04:17 UTC");
   });
 });

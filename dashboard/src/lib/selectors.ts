@@ -1,6 +1,7 @@
 /** Counts and comparisons. Pure functions of the bundle; no weighting, no ranking, no overall score. */
-import type { Arm, Bundle, Case, Challenge, ChallengeOutcome, Decision, DecisionStudy, Finding, ReviewedLink, ReviewStatus, StudyArm, StudyAssessment, StudyScore, TribunalRun } from "./bundle-types";
-import { OUTCOME, OUTCOMES, type ObjectStatus } from "./labels";
+import type { Arm, Bundle, Case, Challenge, ChallengeOutcome, Condition, Decision, DecisionStudy, Finding, ReviewedLink, ReviewStatus, StudyArm, StudyAssessment, StudyScore, TribunalRun } from "./bundle-types";
+import { OUTCOME, OUTCOMES, type ConditionState, type ObjectStatus } from "./labels";
+import type { Resolved } from "./resolver";
 
 export interface EvidenceSize {
   passages: Record<"document" | "context" | "question", number>;
@@ -66,7 +67,7 @@ export const METRICS: { group: string; metrics: Metric[] }[] = [
         id: "contested",
         label: "Contested findings",
         value: (run) => run.findings.filter((f) => f.contested).length,
-        counts: "Findings that the synthesis itself marks as disputed between participants.",
+        counts: "Findings the synthesis itself marks as contested, because a serious challenge still stands or a dissent is recorded.",
         not: "Every disagreement. The mark was set by the model that wrote the synthesis.",
         part: true,
       },
@@ -200,6 +201,13 @@ export function conditionLabels(bundle: Bundle): Map<string, string> {
   ]);
 }
 
+/**
+ * The state of a condition while it is taken as given: open when it names an open question, else only assumed. A finding
+ * among its references decides nothing: it shows what the condition is about, not whether the condition holds.
+ */
+export const conditionState = (condition: Pick<Condition, "refs">, resolve: (ref: string) => Resolved | null): ConditionState =>
+  condition.refs.some((ref) => resolve(ref)?.kind === "open_question") ? "not_established" : "assumed";
+
 /** Every score for one arm and one criterion: one per assessor, in the order of the bundle. Never averaged. */
 export const scoresOf = (assessment: StudyAssessment, arm: string, criterion: string): StudyScore[] =>
   (assessment.scores ?? []).filter((score) => score.arm === arm && score.criterion === criterion);
@@ -231,12 +239,11 @@ export const tallyText = ({ total, confirmed, disputed, unreviewed }: LinkTally)
 
 /**
  * The status of a finding, read from what the run recorded and nothing else. Null when none of the words fits, for
- * example for an inference that nobody contested: say nothing then, and let `ClassWord` say what the finding rests on.
+ * example for a quoted document that nobody contested: say nothing then, and let `ClassWord` say what the finding rests on.
  */
-export function findingStatus(finding: Pick<Finding, "contested" | "epistemic_class" | "trace">): ObjectStatus | null {
+export function findingStatus(finding: Pick<Finding, "contested" | "epistemic_class">): ObjectStatus | null {
   if (finding.contested) return "contested";
-  if (finding.epistemic_class === "unresolved") return "unresolved";
-  return finding.epistemic_class === "direct_evidence" && !finding.trace.serious_challenges.length ? "established" : null;
+  return finding.epistemic_class === "unresolved" ? "unresolved" : null;
 }
 
 /** For places that show one link only. A bundle does not say which link is the strongest; `FIRST_CONFIRMED` says how this one was chosen. */

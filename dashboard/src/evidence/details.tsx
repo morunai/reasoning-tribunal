@@ -1,6 +1,7 @@
 /**
- * What the evidence panel shows for each kind of object: the claim, what it rests on in words, the exact quotations, and
- * then what became of it in parts that open on demand. Identifiers come last.
+ * What the evidence panel shows, in the same order for every kind of object: the claim with its layer and status, the exact
+ * words of the input, the recorded wording, and what somebody said against it. Everything with an identifier in it stands
+ * behind "Record details", which is closed in the Reader and open in Research.
  */
 import type { ReactNode } from "react";
 import { useArms } from "@/app/arm-context";
@@ -10,19 +11,21 @@ import { DisclosureSection } from "@/components/shared/disclosure";
 import { Facts } from "@/components/shared/layout";
 import { LongText, splitLead } from "@/components/shared/long-text";
 import { ClassWord } from "@/components/shared/layer-mark";
-import { participantName } from "@/components/shared/participant";
-import { lineText, Passage, QuoteList } from "@/components/shared/quote";
+import { Participant, participantName } from "@/components/shared/participant";
+import { byPassage, lineText, Passage, QuoteList, SharedPassage } from "@/components/shared/quote";
 import { RefLink, RefList } from "@/components/shared/ref-link";
 import { ReviewMark } from "@/components/shared/review-mark";
 import { StatusWord } from "@/components/shared/status";
-import type { Challenge, Change, ChangeValue, Finding, Floor, Hypothesis, Objection, Quote, Ref, ReviewedLink } from "@/lib/bundle-types";
-import { NONE, plural, sentTime } from "@/lib/format";
+import type { Challenge, Change, ChangeValue, Finding, Floor, Hypothesis, Objection, Ref, ReviewedLink } from "@/lib/bundle-types";
+import { langOf, NONE, plural, sentTime } from "@/lib/format";
 import {
   AUDIT_ISSUE,
+  CLAIM_KIND,
   CONCESSION,
   CONFLICT_NOTE,
   FLOOR,
   ISSUE,
+  KIND,
   LEDGER,
   OBJECTION_OUTCOME,
   OUTCOME,
@@ -34,7 +37,10 @@ import {
 import type { Resolved, RunObject } from "@/lib/resolver";
 import { findingStatus, tallyLinks, tallyText } from "@/lib/selectors";
 import { cn } from "@/lib/utils";
-import { challengesOf, changesBeneath, changesInReply, historyOf, objectionsOf, standingText } from "./dossier";
+import { CheckNote, Disputed } from "@/reader/disputed";
+import { aimOf } from "@/reader/review/model";
+import { useEvidence } from "./evidence-context";
+import { challengesOf, changesBeneath, changesInReply, historyOf, objectionsOf, quotesBehind, quotesOf, standingText } from "./dossier";
 
 type Fact = [name: string, value: ReactNode];
 
@@ -45,9 +51,6 @@ const Part = ({ title, hint, open = false, children }: { title: string; hint?: R
 );
 
 const Note = ({ children }: { children: ReactNode }) => <p className="type-note measure text-muted-foreground">{children}</p>;
-
-/** The words as they were recorded, whole. */
-const Wording = ({ children }: { children: ReactNode }) => <p className="type-small measure whitespace-pre-line">{children}</p>;
 
 const standing = (challenge: Challenge) =>
   !challenge.standing ? "no" : challenge.outcome === "answered_by_revision" ? "yes: nobody checked the new wording" : "yes";
@@ -159,22 +162,53 @@ function ObjectionList({ items }: { items: readonly Objection[] }) {
   );
 }
 
+/** So many passages of others are shown before the rest folds. */
+const BEHIND = 2;
+
 /** Words of the input, each inside its whole passage, with the source and the lines. Always open: this is what the panel is for. */
-function Passages({ quotes, id, none }: { quotes: readonly Quote[]; id: string; none: string }) {
+function Passages({ target, reading }: { target: Resolved; reading: boolean }) {
+  const { resolver } = useBundle();
+  const own = quotesOf(target);
+  const behind = own.length ? [] : quotesBehind(target, (ref) => resolver.resolveRef(ref, target.arm));
+  if (own.length) {
+    return (
+      <section className="mb-6">
+        <h3 className="label mb-2.5 text-muted-foreground">{own.length > 1 ? "The passages it quotes" : "The passage it quotes"}</h3>
+        <QuoteList quotes={own} whole ids={!reading} />
+        <p className="type-note mt-2.5">
+          <a className="link" href={href("research/evidence", { cited: target.id })}>
+            See {own.length > 1 ? "them" : "it"} among the others in Evidence
+          </a>
+        </p>
+      </section>
+    );
+  }
+  if (!behind.length) return null;
+  const passages = byPassage(behind, ({ quote }) => quote);
+  const list = (groups: typeof passages) => (
+    <div className="space-y-4">
+      {groups.map((group, i) => (
+        <div key={i}>
+          <SharedPassage quotes={group.map(({ quote }) => quote)} ids={!reading} />
+          {[...new Map(group.map(({ of }) => [of.id, of])).values()].slice(0, 2).map((of) => (
+            <p key={of.id} lang={langOf(of.text)} className="type-note mt-1.5 text-muted-foreground">
+              {splitLead(of.text)[0]} {!reading && <RefLink to={of.ref} />}
+            </p>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
   return (
-    <section className="mb-5">
-      <h3 className="label mb-2.5 text-muted-foreground">{quotes.length > 1 ? "The passages it quotes" : "The passage it quotes"}</h3>
-      {quotes.length ? (
-        <>
-          <QuoteList quotes={quotes} whole />
-          <p className="type-note mt-2.5">
-            <a className="link" href={href("research/evidence", { cited: id })}>
-              See {quotes.length > 1 ? "them" : "it"} among the others in Evidence
-            </a>
-          </p>
-        </>
-      ) : (
-        <Note>{none}</Note>
+    <section className="mb-6">
+      <h3 className="label mb-1 text-muted-foreground">Passages behind it</h3>
+      <p className="type-note mb-2.5 text-muted-foreground">Quoted by the findings and statements it is built on, which stand below each.</p>
+      {list(passages.slice(0, BEHIND))}
+      {passages.length > BEHIND && (
+        <details className="disclosure mt-3">
+          <summary className="type-small w-fit text-primary">{plural(passages.length - BEHIND, "more passage")}</summary>
+          <div className="mt-3">{list(passages.slice(BEHIND))}</div>
+        </details>
       )}
     </section>
   );
@@ -187,13 +221,6 @@ function FindingParts({ target, data: f }: { target: RunObject; data: Finding })
   const changes = changesBeneath(run, f);
   return (
     <>
-      <Passages quotes={f.quotes} id={target.id} none="The finding quotes nothing itself. What it rests on is listed below." />
-      {f.dissent && (
-        <section className="mb-5 border-l-2 border-foreground pl-4">
-          <h3 className="label mb-1 text-muted-foreground">Who disagrees, and why</h3>
-          <Wording>{f.dissent}</Wording>
-        </section>
-      )}
       <Part title="Challenges" hint={standingText([...own, ...beneath])}>
         {own.length > 0 && <ChallengeList items={own} />}
         {beneath.length > 0 ? (
@@ -348,6 +375,13 @@ function Marks({ target }: { target: Resolved }) {
       return <Standing yes={target.data.standing} />;
     case "objection":
       return target.data.standing ? <StatusWord status="contested">Still on record</StatusWord> : <span className="label text-muted-foreground">No longer on record</span>;
+    case "pivot":
+      return (
+        <>
+          <span className="label text-muted-foreground">{CLAIM_KIND[target.data.claim_kind]}</span>
+          <CheckNote review={target.data.review} />
+        </>
+      );
     case "answer":
       return target.run.answer_contested ? <StatusWord status="contested" /> : null;
     default:
@@ -364,7 +398,6 @@ function OwnParts({ target }: { target: RunObject }) {
       const reworded = target.run.changes.some((c) => c.ref === s.ref);
       return (
         <>
-          <Passages quotes={s.quotes} id={target.id} none="The statement quotes nothing itself. See what it rests on." />
           <Part title="What it rests on" hint={reworded ? "this is its last wording" : undefined}>
             <Facts
               items={[
@@ -382,7 +415,6 @@ function OwnParts({ target }: { target: RunObject }) {
       const l = target.data;
       return (
         <>
-          <Passages quotes={l.quotes} id={target.id} none="The premise quotes nothing." />
           <Part title="How it was read" hint={LEDGER[l.kind]}>
             {!l.text && (
               <div className="mb-3">
@@ -407,7 +439,6 @@ function OwnParts({ target }: { target: RunObject }) {
       const a = target.data;
       return (
         <>
-          {!a.text && <Note>The run gave no answer. The words above are the reason it gave.</Note>}
           <Part title="What it rests on" hint={plural(a.basis.length, "reference")} open>
             <Facts
               items={[
@@ -458,6 +489,76 @@ function OwnParts({ target }: { target: RunObject }) {
   }
 }
 
+/** Who said what about an object, in sentences: the dissent, the challenge and its reply, the objection and what came of it. */
+function Said({ who, children }: { who: ReactNode; children: string }) {
+  return (
+    <section className="mb-6 border-l-2 border-border-strong pl-4">
+      <h3 className="label mb-1 text-muted-foreground">{who}</h3>
+      <LongText text={children} by="paragraph" rest="The rest" className="type-small whitespace-pre-line" />
+    </section>
+  );
+}
+
+function Exchange({ target }: { target: RunObject }) {
+  const { resolver } = useBundle();
+  const firstOf = (id: string) => id === target.run.participants[0]?.id;
+  switch (target.kind) {
+    case "finding":
+      return target.data.dissent ? <Said who="Who disagrees, and why">{target.data.dissent}</Said> : null;
+    case "challenge": {
+      const c = target.data;
+      const disputed = c.target === "framing" ? null : resolver.resolveRef(c.target, target.arm);
+      const owner = c.target.split(".")[0]!;
+      return (
+        <>
+          <p className="mb-5">
+            <Participant id={c.raised_by} first={firstOf(c.raised_by)}>
+              {aimOf(target.run)(c).words}
+            </Participant>
+          </p>
+          {c.issue === "contradictory_evidence" && (
+            <div className="mb-5">
+              <Note>{CONFLICT_NOTE}</Note>
+            </div>
+          )}
+          {disputed && <Said who={changesInReply(target.run, c).length ? "What it disputes, as reworded since" : "What it disputes"}>{splitLead(disputed.text)[0]}</Said>}
+          {c.reply && <Said who={c.reply_action ? `${participantName(owner)} ${REPLY[c.reply_action]}` : "Reply"}>{c.reply}</Said>}
+          <p className="type-note mb-6 text-muted-foreground">
+            <ChallengeOutcomeText challenge={c} />
+          </p>
+        </>
+      );
+    }
+    case "objection": {
+      const o = target.data;
+      return (
+        <>
+          {o.target_text && <Said who="The words it objects to">{o.target_text}</Said>}
+          {o.response && <Said who={`The reply: ${o.response.action === "accept" ? "accepted" : "rejected"}`}>{o.response.text}</Said>}
+          {o.verdict && <Said who={`The auditor's second look: ${o.verdict.verdict}`}>{o.verdict.text}</Said>}
+        </>
+      );
+    }
+    case "answer":
+      return target.data.text ? null : (
+        <div className="mb-5">
+          <Note>The run gave no answer. The words above are the reason it gave.</Note>
+        </div>
+      );
+    default:
+      return null;
+  }
+}
+
+/** Everything that speaks in identifiers. One line in the Reader; in Research it is what the panel is opened for. */
+const RecordDetails = ({ open, children }: { open: boolean; children: ReactNode }) => (
+  <div className="border-b border-border">
+    <DisclosureSection level={3} title="Record details" hint="links, history and identifiers" defaultOpen={open}>
+      <div className="pl-4">{children}</div>
+    </DisclosureSection>
+  </div>
+);
+
 const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
 
 function ChallengeParts({ target, data: c }: { target: RunObject; data: Challenge }) {
@@ -466,12 +567,6 @@ function ChallengeParts({ target, data: c }: { target: RunObject; data: Challeng
   const changes = changesInReply(target.run, c);
   return (
     <>
-      {c.issue === "contradictory_evidence" && (
-        <div className="mb-5">
-          <Note>{CONFLICT_NOTE}</Note>
-        </div>
-      )}
-      <Passages quotes={c.quotes} id={target.id} none="The challenge quotes nothing." />
       <Part title="What it disputes" open>
         <p>
           <RefLink to={c.target} />
@@ -493,12 +588,6 @@ function ChallengeParts({ target, data: c }: { target: RunObject; data: Challeng
         <p className="type-note measure mt-3 text-muted-foreground">
           {OUTCOME[c.outcome].counts} <span>This does not show: {lowerFirst(OUTCOME[c.outcome].not)}</span>
         </p>
-        {c.reply && (
-          <div className="mt-4 border-l border-border-strong pl-3">
-            <p className="label text-muted-foreground">{c.reply_action ? `Reply: the participant ${REPLY[c.reply_action]}` : "Reply"}</p>
-            <p className="measure whitespace-pre-line">{c.reply}</p>
-          </div>
-        )}
       </Part>
       {changes.length > 0 && (
         <Part title="Revisions" hint="made in the same round">
@@ -517,7 +606,6 @@ function ObjectionParts({ objection: o }: { objection: Objection }) {
     <>
       <Part title="What it objects to" open>
         <p>{o.target_ref ? <RefLink to={o.target_ref} /> : `${o.target}, in an earlier wording that is gone`}</p>
-        {o.target_text && <blockquote className="measure mt-2 border-l border-border-strong pl-3 whitespace-pre-line">{o.target_text}</blockquote>}
       </Part>
       <Part title="Outcome" hint={OBJECTION_OUTCOME[o.outcome].split(":")[0]} open>
         <Facts
@@ -532,24 +620,6 @@ function ObjectionParts({ objection: o }: { objection: Objection }) {
           ]}
         />
       </Part>
-      {(o.response || o.verdict) && (
-        <Part title="Replies">
-          <div className="space-y-4">
-            {o.response && (
-              <div className="border-l border-border-strong pl-3">
-                <p className="label text-muted-foreground">Reply of the synthesizer: {o.response.action === "accept" ? "accepted" : "rejected"}</p>
-                <p className="measure">{o.response.text}</p>
-              </div>
-            )}
-            {o.verdict && (
-              <div className="border-l border-border-strong pl-3">
-                <p className="label text-muted-foreground">Second look of the auditor: {o.verdict.verdict}</p>
-                <p className="measure">{o.verdict.text}</p>
-              </div>
-            )}
-          </div>
-        </Part>
-      )}
     </>
   );
 }
@@ -560,9 +630,6 @@ function EntryDetails({ target }: { target: Extract<Resolved, { kind: "entry" }>
   const e = target.data;
   return (
     <>
-      <figure className="mb-5 overflow-hidden rounded-[10px] border border-border bg-raise">
-        <Passage source={e.source_kind === "document" ? (e.document ?? "document") : e.source_kind} lines={lineText(e.first_line, e.last_line)} text={e.text} />
-      </figure>
       <Part title="Where it is from">
         <Facts
           items={[
@@ -602,24 +669,24 @@ function EntryDetails({ target }: { target: Extract<Resolved, { kind: "entry" }>
 }
 
 /** One link of a hypothesis. A link that resolves shows that its target exists, not that it supports the claim. */
-export function ReviewedLinkItem({ link }: { link: ReviewedLink }) {
+export function ReviewedLinkItem({ link, id = true }: { link: ReviewedLink; /** Whether it is named by its identifier. */ id?: boolean }) {
   const rejected = link.review.status === "rejected";
   return (
-    <li className="border-l border-dashed border-border-strong pl-3">
+    <li className="border-l border-border-strong pl-3">
       <div className="flex flex-wrap items-center gap-2">
-        <RefLink to={link.ref} />
-        <span className="flex flex-wrap items-center gap-x-1.5 text-[12px]">
+        {id && <RefLink to={link.ref} />}
+        <span className="flex flex-wrap items-center gap-x-1.5 text-[13px]">
           <ReviewMark status={link.review.status} />
           {link.review.reviewer_model && <span className="text-muted-foreground">by {link.review.reviewer_model}</span>}
         </span>
       </div>
       {link.note && <p className={cn("mt-1", rejected && "text-muted-foreground line-through")}>{link.note}</p>}
-      {link.review.note && <p className="mt-1 text-[12px] text-muted-foreground">Reviewer: {link.review.note}</p>}
+      {link.review.note && <p className="mt-1 text-[13px] text-muted-foreground">Reviewer: {link.review.note}</p>}
     </li>
   );
 }
 
-function HypothesisDetails({ hypothesis: h }: { hypothesis: Hypothesis }) {
+function HypothesisDetails({ hypothesis: h, reading }: { hypothesis: Hypothesis; reading: boolean }) {
   const links = (title: string, items: ReviewedLink[]) => {
     const tally = tallyLinks(items);
     const rejected = items.length - tally.total;
@@ -628,7 +695,7 @@ function HypothesisDetails({ hypothesis: h }: { hypothesis: Hypothesis }) {
         {items.length ? (
           <ul className="space-y-4">
             {items.map((link, i) => (
-              <ReviewedLinkItem key={i} link={link} />
+              <ReviewedLinkItem key={i} link={link} id={!reading} />
             ))}
           </ul>
         ) : (
@@ -639,14 +706,6 @@ function HypothesisDetails({ hypothesis: h }: { hypothesis: Hypothesis }) {
   };
   return (
     <>
-      <div className="mb-5">
-        <Facts
-          items={[
-            ["Status given", h.epistemic_status.replaceAll("_", " ")],
-            ["Alternatives", <RefList refs={h.alternatives} />],
-          ]}
-        />
-      </div>
       {links("Cited in support", h.supporting)}
       {links("Cited against", h.counter)}
       <Note>That a second model confirmed a link does not verify the event it speaks of. The number of links is no vote.</Note>
@@ -663,6 +722,21 @@ function HypothesisDetails({ hypothesis: h }: { hypothesis: Hypothesis }) {
           )}
         </Part>
       </div>
+    </>
+  );
+}
+
+function HypothesisRecord({ hypothesis: h }: { hypothesis: Hypothesis }) {
+  return (
+    <>
+      <div className="mb-5">
+        <Facts
+          items={[
+            ["Status given", h.epistemic_status.replaceAll("_", " ")],
+            ["Alternatives", <RefList refs={h.alternatives} />],
+          ]}
+        />
+      </div>
       {h.model_disagreement.length > 0 && (
         <Part title="Where the models differed">
           <ul className="space-y-3">
@@ -678,6 +752,54 @@ function HypothesisDetails({ hypothesis: h }: { hypothesis: Hypothesis }) {
   );
 }
 
+/** The statement of a digest: whole, with every passage about it and what the record does not have. */
+function PivotDetails({ target, reading }: { target: Extract<Resolved, { kind: "pivot" }>; reading: boolean }) {
+  const { bundle } = useBundle();
+  const { sources, missing, refs, review } = target.data;
+  const { lang } = target;
+  return (
+    <>
+      <section className="mb-6">
+        <h3 className="label mb-1 text-muted-foreground">Passages about it</h3>
+        <p className="type-note mb-2.5 text-muted-foreground">The account chose them. It does not say which speak for the claim.</p>
+        <ul className="space-y-4">
+          {sources.map((source, i) => {
+            const entry = bundle.case.entries.find((e) => e.id === source.quote_ref);
+            return (
+              <li key={i}>
+                <figure className="overflow-hidden rounded-[10px] border border-border bg-raise">
+                  <Passage source={entry ? (entry.source_kind === "document" ? (entry.document ?? "document") : entry.source_kind) : source.quote_ref} lines={entry && lineText(entry.first_line, entry.last_line)} text={entry?.text ?? source.quote} part={source.quote} refs={reading ? undefined : [source.quote_ref]} />
+                </figure>
+                <p lang={lang} className="type-note mt-1.5 text-muted-foreground">
+                  {source.label}
+                </p>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+      {missing && (
+        <section className="mb-6 rounded-panel border border-dashed border-control px-4 py-3">
+          <h3 className="label mb-1 flex flex-wrap justify-between gap-x-4 text-muted-foreground">
+            <span lang={lang}>{missing.label}</span> <span>Not in the record</span>
+          </h3>
+          <p lang={lang} className="type-small">
+            {missing.note}
+          </p>
+        </section>
+      )}
+      <Disputed review={review} />
+      {refs.length > 0 && (
+        <RecordDetails open={!reading}>
+          <Part title="What it cites" hint={plural(refs.length, "reference")} open>
+            <RefList refs={refs} />
+          </Part>
+        </RecordDetails>
+      )}
+    </>
+  );
+}
+
 /** The claim as the title of the panel, and the rest of the recorded words. A whole sentence, never a text that is cut. */
 export function claimOf(target: Resolved): [title: string, rest: string | null] {
   switch (target.kind) {
@@ -685,6 +807,8 @@ export function claimOf(target: Resolved): [title: string, rest: string | null] 
       return [target.data.source_kind === "document" ? "A passage of a document" : target.data.source_kind === "question" ? "A passage of the question" : "A passage of the context", null];
     case "hypothesis":
       return [target.data.title, target.data.statement];
+    case "pivot":
+      return [target.text, null];
     case "participant":
       return [participantName(target.ref), target.data.final_answer || target.data.inconclusive_reason];
     case "ledger_item":
@@ -700,7 +824,88 @@ export const Status = ({ target }: { target: Resolved }) => (
   </div>
 );
 
-/** Everything below the claim. */
-export function Details({ target }: { target: Resolved }) {
-  return target.kind === "entry" ? <EntryDetails target={target} /> : target.kind === "hypothesis" ? <HypothesisDetails hypothesis={target.data} /> : <RunDetails target={target} />;
+/** The rest of the recorded words, under the quotations: the title has the first sentence. */
+function Recorded({ target }: { target: Resolved }) {
+  const [, rest] = claimOf(target);
+  if (!rest) return null;
+  return (
+    <section className="mb-6">
+      <h3 className="label mb-1.5 text-muted-foreground">{target.origin === "experiment" ? "As the run recorded it" : "In full"}</h3>
+      <LongText text={target.kind === "hypothesis" || target.kind === "participant" ? rest : target.text} by="paragraph" rest="The rest of the recorded words" className="type-small whitespace-pre-line" />
+    </section>
+  );
+}
+
+/**
+ * Under a question that the run left open. It quotes nothing itself, so the panel says that, and names what else stands behind
+ * the sentence that led here, with the words of the input that each of them quotes.
+ */
+function OpenQuestion({ target }: { target: Resolved }) {
+  const { resolver } = useBundle();
+  const { trail, replace } = useEvidence();
+  const others = trail.flatMap((id) => (id === target.id ? [] : (resolver.resolveRef(id) ?? [])));
+  return (
+    <>
+      <p className="type-small mb-6 text-muted-foreground">The run recorded this question as open, and names no passage that answers it.</p>
+      {others.length > 0 && (
+        <section className="mb-6">
+          <h3 className="label mb-1 text-muted-foreground">Behind the same sentence</h3>
+          <ul className="divide-y divide-border border-t border-border">
+            {others.map((other) => {
+              const quotes = quotesOf(other).slice(0, 1);
+              return (
+                <li key={other.id} className="py-3.5">
+                  <span className="label mb-0.5 block text-faint">{KIND[other.kind]}</span>
+                  <button type="button" lang={langOf(other.text)} onClick={() => replace(other.id)} className="type-small text-left text-foreground underline decoration-border-strong underline-offset-4 hover:decoration-primary">
+                    {splitLead(other.text)[0]}
+                  </button>
+                  {quotes.length > 0 && (
+                    <div className="mt-2.5">
+                      <QuoteList quotes={quotes} whole ids={false} />
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+    </>
+  );
+}
+
+/** Everything below the claim. `reading`: in the Reader, where identifiers are no language. */
+export function Details({ target, reading }: { target: Resolved; reading: boolean }) {
+  if (target.kind === "pivot") return <PivotDetails target={target} reading={reading} />;
+  const names: Fact[] = [
+    ["On record as", <span className="machine">{target.ref}</span>],
+    ...(target.arm ? ([["In run", <span className="machine">{target.arm}</span>]] as Fact[]) : []),
+  ];
+  const record = (
+    <RecordDetails open={!reading}>
+      {target.kind === "entry" ? <EntryDetails target={target} /> : target.kind === "hypothesis" ? <HypothesisRecord hypothesis={target.data} /> : <RunDetails target={target} />}
+      <div className="border-t border-border pt-4">
+        <Facts items={names} />
+      </div>
+    </RecordDetails>
+  );
+  if (target.kind === "entry") {
+    const e = target.data;
+    return (
+      <>
+        <figure className="mb-6 overflow-hidden rounded-[10px] border border-border bg-raise">
+          <Passage source={e.source_kind === "document" ? (e.document ?? "document") : e.source_kind} lines={lineText(e.first_line, e.last_line)} text={e.text} />
+        </figure>
+        {record}
+      </>
+    );
+  }
+  return (
+    <>
+      {target.kind === "open_question" ? <OpenQuestion target={target} /> : target.kind !== "hypothesis" && <Passages target={target} reading={reading} />}
+      <Recorded target={target} />
+      {target.kind === "hypothesis" ? <HypothesisDetails hypothesis={target.data} reading={reading} /> : <Exchange target={target} />}
+      {record}
+    </>
+  );
 }

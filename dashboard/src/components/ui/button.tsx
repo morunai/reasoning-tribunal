@@ -14,16 +14,16 @@ interface Look {
 }
 
 const VARIANT: Record<ButtonVariant, string> = {
-  primary: "bg-button text-button-foreground not-disabled:hover:opacity-90",
+  primary: "border border-transparent bg-button text-button-foreground not-disabled:hover:opacity-90",
   secondary: "border border-border-strong bg-panel text-foreground not-disabled:hover:bg-muted",
   ghost: "text-muted-foreground not-disabled:hover:bg-muted not-disabled:hover:text-foreground",
   quiet: "text-primary not-disabled:hover:underline underline-offset-4",
 };
 const SIZE: Record<ButtonSize, string> = {
-  xs: "h-7 gap-1.5 px-2 text-[12.5px] [&_svg]:size-3.5 pointer-coarse:h-9",
+  xs: "h-7 gap-1.5 px-2 text-[13px] [&_svg]:size-3.5 pointer-coarse:h-9",
   sm: "h-8 gap-1.5 px-3 text-[13px] [&_svg]:size-3.5 pointer-coarse:h-10",
   md: "h-9 gap-2 px-3.5 text-[14px] [&_svg]:size-4 pointer-coarse:h-11",
-  lg: "h-10 gap-2.5 px-4.5 text-[15px] [&_svg]:size-4 pointer-coarse:h-12",
+  lg: "h-10 gap-2.5 px-4.5 text-[14px] [&_svg]:size-4 pointer-coarse:h-12",
 };
 const SQUARE: Record<ButtonSize, string> = {
   xs: "w-7 px-0 pointer-coarse:w-9",
@@ -34,7 +34,7 @@ const SQUARE: Record<ButtonSize, string> = {
 
 export const buttonClass = ({ variant = "primary", size = "md", square = false }: { variant?: ButtonVariant; size?: ButtonSize; square?: boolean } = {}) =>
   cn(
-    "inline-flex flex-none items-center justify-center rounded-control font-medium whitespace-nowrap select-none transition-[background-color,border-color,color,opacity] duration-(--dur-state) disabled:cursor-not-allowed disabled:opacity-45 [&_svg]:flex-none",
+    "inline-flex flex-none items-center justify-center rounded-button font-medium whitespace-nowrap select-none transition-[background-color,border-color,color,opacity] duration-(--dur-state) disabled:cursor-not-allowed disabled:opacity-45 [&_svg]:flex-none",
     VARIANT[variant],
     SIZE[size],
     square && SQUARE[size],

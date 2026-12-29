@@ -1,13 +1,14 @@
 /** The shared parts, rendered to text. */
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
-import { BriefBlock } from "@/components/shared/brief-block";
 import { BarSet, UnitStrip } from "@/components/shared/charts";
 import { compareWording } from "@/lib/narrative";
-import { DiffText } from "@/components/shared/diff";
+import { DiffLines, DiffText } from "@/components/shared/diff";
 import { DisclosureSection } from "@/components/shared/disclosure";
 import { LayerObject } from "@/components/shared/layer-mark";
+import { Conditions } from "@/components/shared/recommendation";
 import { StatusWord } from "@/components/shared/status";
+import { Panel } from "@/components/ui/panel";
 import { Headline } from "@/components/shared/two-tone";
 import type { Finding, ReviewedLink } from "@/lib/bundle-types";
 import { OBJECT_STATUS, ORIGIN, type ObjectStatus } from "@/lib/labels";
@@ -32,16 +33,30 @@ it("a status has a glyph and a word", () => {
   }
 });
 
-it("a brief block numbers only when asked, and says what an empty list means", () => {
-  const items = [{ text: "Ask first.", aside: "by Friday" }, { text: "Then wait." }];
-  const numbered = renderToStaticMarkup(<BriefBlock title="Next actions" items={items} numbered empty="Nothing listed." />);
-  expect(numbered).toContain("<ol");
-  expect(numbered).toContain(">02<");
-  expect(numbered).toContain("by Friday");
-  const plain = renderToStaticMarkup(<BriefBlock title="Unresolved" items={items} empty="Nothing listed." />);
-  expect(plain).toContain("<ul");
-  expect(plain).not.toContain("01");
-  expect(renderToStaticMarkup(<BriefBlock title="Unresolved" items={[]} empty="Nothing listed." />)).toContain("Nothing listed.");
+it("a condition has its state in a word, and is never called met", () => {
+  const html = renderToStaticMarkup(
+    <Conditions
+      items={[
+        { id: "a", text: "The date is open.", state: "not_established", href: "#/x" },
+        { id: "b", text: "She writes a rule.", state: "assumed" },
+        { id: "c", text: "She wants it.", state: "off" },
+        { id: "d", text: "d", state: null },
+      ]}
+      empty="None."
+    />,
+  );
+  const text = html.replace(/<[^>]+>/g, " ");
+  for (const word of ["Not established", "Assumed", "Not assumed", "does not define"]) expect(text).toContain(word);
+  expect(html).toContain('href="#/x"');
+  expect(text).not.toMatch(/\bon\b|\boff\b|\bmet\b/);
+  expect(renderToStaticMarkup(<Conditions items={[]} empty="None." />)).toContain("None.");
+});
+
+it("a panel takes a heading as its title, and as a link has a short name", () => {
+  const plain = renderToStaticMarkup(<Panel title={<h2>What changed</h2>}>Text</Panel>);
+  expect(plain).not.toMatch(/<p\b[^>]*>(?:(?!<\/p>).)*<h2/);
+  const link = renderToStaticMarkup(<Panel title={<h2>What changed</h2>} href="#/x">The old words</Panel>);
+  expect(link).toMatch(/<a href="#\/x"[^>]*><h2>What changed<\/h2><\/a>/);
 });
 
 it("a disclosure is closed at first, and draws lazy content only when open", () => {
@@ -55,11 +70,11 @@ it("a disclosure is closed at first, and draws lazy content only when open", () 
 const finding = (more: object) => ({ contested: false, epistemic_class: "direct_evidence", trace: { serious_challenges: [] }, ...more }) as unknown as Finding;
 
 it("reads a status from what is recorded, or gives none", () => {
-  expect(findingStatus(finding({}))).toBe("established");
+  // A quotation from a document shows that the words are there, not that they are true.
+  expect(findingStatus(finding({}))).toBeNull();
   expect(findingStatus(finding({ contested: true }))).toBe("contested");
   expect(findingStatus(finding({ epistemic_class: "unresolved" }))).toBe("unresolved");
   expect(findingStatus(finding({ epistemic_class: "inference" }))).toBeNull();
-  expect(findingStatus(finding({ trace: { serious_challenges: ["claude.X1"] } }))).toBeNull();
 });
 
 it("takes the first confirmed link in the given order", () => {
@@ -71,11 +86,17 @@ it("takes the first confirmed link in the given order", () => {
 it("a comparison marks what went and what is new, and stands whole where too little is shared", () => {
   const { segments } = compareWording("He will leave her if she goes away.", "He may leave her if she goes away.");
   const words = (side?: "before" | "after") => renderToStaticMarkup(<DiffText segments={segments} side={side} />);
-  expect(words()).toMatch(/<del[^>]*>will <\/del>.*<ins[^>]*>may<\/ins>/);
+  expect(words()).toMatch(/<del[^>]*>.*?removed: <\/span>will<\/del>.*<ins[^>]*>.*?added: <\/span>may<\/ins>/);
   expect(words("before")).not.toContain("<ins");
   expect(words("after")).not.toContain("<del");
   // Too little in common: the review window then shows both texts whole.
-  expect(compareWording("One thing entirely.", "Quite another matter, told at length.").inline).toBe(false);
+  expect(compareWording("One thing entirely.", "Quite another matter, told at length.")).toMatchObject({ inline: false, marked: false });
+  const lines = renderToStaticMarkup(<DiffLines before="Old." after="New." lang="en" />);
+  expect(lines.replace(/<[^>]+>/g, "")).toContain("Before Old.");
+  expect(lines.replace(/<[^>]+>/g, "")).toContain("After New.");
+  // A sentence that was replaced is not struck from end to end; one that kept most of its words has its marks.
+  expect(lines).not.toContain("<del");
+  expect(renderToStaticMarkup(<DiffLines before="He will leave her if she goes away." after="He may leave her if she goes away." />)).toMatch(/<del.*will.*<ins.*may/);
 });
 
 it("bars and units carry their numbers as text, and a missing value is said", () => {
@@ -89,7 +110,7 @@ it("bars and units carry their numbers as text, and a missing value is said", ()
 });
 
 it("a headline of two sentences is dimmed and bright, a single one only bright", () => {
-  expect(renderToStaticMarkup(<Headline>She is sure. He has not said so.</Headline>)).toContain('<span class="dimmed block">She is sure.</span> <span class="block">He has not said so.</span>');
-  expect(renderToStaticMarkup(<Headline>She is sure; he has not said so.</Headline>)).toContain('<span class="dimmed block">She is sure;</span> <span class="block">he has not said so.</span>');
+  expect(renderToStaticMarkup(<Headline>She is sure. He has not said so.</Headline>)).toContain('<span class="dimmed block">She is sure.</span> <span class="headline-turn">He has not said so.</span>');
+  expect(renderToStaticMarkup(<Headline>She is sure; he has not said so.</Headline>)).toContain('<span class="dimmed block">She is sure;</span> <span class="headline-turn">he has not said so.</span>');
   expect(renderToStaticMarkup(<Headline>He has not said so.</Headline>)).not.toContain("dimmed");
 });

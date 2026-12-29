@@ -1,62 +1,59 @@
 /** The cells below the first screen. Three answer a question, three lead further down the page. */
 import { ArrowRight } from "lucide-react";
+import { useState } from "react";
 import { href } from "@/app/router";
-import { UnitStrip } from "@/components/shared/charts";
+import { UnitStrip, type UnitGroup } from "@/components/shared/charts";
 import { Cite } from "@/components/shared/citation";
+import { Statement } from "@/components/shared/clamp";
 import { DiffLines, DiffText } from "@/components/shared/diff";
 import { splitLead } from "@/components/shared/long-text";
 import { Participant } from "@/components/shared/participant";
 import { StatusGlyph } from "@/components/shared/status";
 import { Panel } from "@/components/ui/panel";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import type { Bundle, Digest, TribunalRun } from "@/lib/bundle-types";
 import { compact, duration, integer, plural } from "@/lib/format";
 import { uncertainty, type ReviewChange } from "@/lib/narrative";
 import { cn } from "@/lib/utils";
-import { statementType, Told } from "../told";
 import { Disputed } from "../disputed";
-import { challengeGroups, clock, costRows, costWords, excerpt, supportGroups, supportSentence, type ChangePreview } from "./model";
+import { countDisputes, disputeWords, kindOf, RESOLVED } from "../review/model";
+import { costRows, costWords, disputeSummary, excerpt, supportGroups, supportSentence, type ChangePreview } from "./model";
 
 interface Place {
   span: number;
   spanMd: number;
 }
 
-const SUPPORT = 120;
-
-/** In the words of the digest, or as a plain count. On phones the hero shows it, so that it is seen without scrolling. */
-export function SupportLine({ digest, run, type: typeClass, className }: { digest: Digest | null; run: TribunalRun | null; type?: string; className?: string }) {
-  if (digest) {
-    return (
-      <div className={className}>
-        <Told text={digest.support.statement} refs={digest.support.refs} lang={digest.lang} limit={SUPPORT} className={typeClass ?? statementType(digest.support.statement, SUPPORT)} />
-        <Disputed review={digest.support.review} />
-      </div>
-    );
-  }
-  return run && <p className={cn(typeClass ?? "type-section", className)}>{supportSentence(run.findings)}</p>;
-}
-
-export function SupportCell({ digest, run, ...place }: Place & { digest: Digest | null; run: TribunalRun | null }) {
+/** How well the conclusion is supported: one sentence, what qualifies it, and what the findings rest on. */
+export function SupportCell({ digest, run, className, ...place }: Place & { digest: Digest | null; run: TribunalRun | null; className?: string }) {
   return (
-    <Panel {...place} title={<h2>How strong is the support?</h2>} origin={digest ? "post_hoc_analysis" : undefined} className="flex flex-col">
-      <SupportLine digest={digest} run={run} className="mb-4 max-sm:hidden" />
+    <Panel {...place} title={<h2>How strong is the support?</h2>} origin={digest ? "post_hoc_analysis" : undefined} className={cn("flex flex-col", className)}>
+      {digest ? (
+        <>
+          <Statement text={digest.support.statement} lang={digest.lang} after={<Cite refs={digest.support.refs} />} />
+          <Disputed review={digest.support.review} />
+        </>
+      ) : (
+        run && <p className="type-section">{supportSentence(run.findings)}</p>
+      )}
       {run && run.findings.length > 0 && (
-        <div className="mt-auto">
-          <p className="type-note mb-2.5 text-muted-foreground">{run.findings.length === 1 ? "The one finding, by what it rests on" : `The ${run.findings.length} findings, by what they rest on`}</p>
-          <UnitStrip groups={supportGroups(run.findings)} />
+        <div className="pt-5">
+          <p className="type-note mb-2 text-muted-foreground">{run.findings.length === 1 ? "The one finding, by what it rests on" : `The ${run.findings.length} findings, by what they rest on`}</p>
+          <UnitStrip groups={supportGroups(run.findings)} height={20} className="[&>ul]:mt-2.5 [&>ul]:gap-x-3.5" />
         </div>
       )}
     </Panel>
   );
 }
 
-const QUESTIONS = 3;
+/** So many questions are named: retold ones are short, those of the run are not. */
+const [QUESTIONS, RECORDED] = [4, 3];
 
 export function UncertainCell({ digest, run, ...place }: Place & { digest: Digest | null; run: TribunalRun | null }) {
   const open = run && uncertainty(run);
   const told = digest?.uncertain.length ? digest.uncertain : null;
-  const items = told ?? (open?.openQuestions ?? []).map((q) => ({ text: q.text, who_could_answer: null, refs: [q.ref], review: null }));
-  const shown = items.slice(0, QUESTIONS);
+  const items = told ?? (open?.openQuestions ?? []).map((q) => ({ text: q.text, refs: [q.ref], review: null }));
+  const shown = items.slice(0, told ? QUESTIONS : RECORDED);
   return (
     <Panel
       {...place}
@@ -64,7 +61,7 @@ export function UncertainCell({ digest, run, ...place }: Place & { digest: Diges
         <>
           <h2>What is still uncertain?</h2>
           {items.length > shown.length && (
-            <a href={href("reader", { part: "uncertainty" })} aria-label={`All ${items.length} open questions`} className="flex items-center gap-1 text-primary underline-offset-4 hover:underline">
+            <a href={href("reader", { part: "uncertainty" })} aria-label={`All ${items.length} open questions`} className="no-print flex items-center gap-1 text-primary underline-offset-4 hover:underline">
               All {items.length} <ArrowRight aria-hidden className="size-3.5" strokeWidth={1.75} />
             </a>
           )}
@@ -74,17 +71,20 @@ export function UncertainCell({ digest, run, ...place }: Place & { digest: Diges
     >
       <ul className="-mt-1 divide-y divide-border">
         {shown.map((item, i) => (
-          <li key={i} className="flex gap-3 py-2">
+          <li key={i} className="flex gap-3 py-1.5">
             <StatusGlyph status="unresolved" className="mt-1 size-3.5 text-muted-foreground" />
             <div className="type-small min-w-0">
-              <p lang={told ? digest!.lang : undefined}>
-                {told ? splitLead(item.text)[0] : item.text}
-                <Cite refs={item.refs} max={2} />
-              </p>
-              {item.who_could_answer && (
-                <p className="type-note text-muted-foreground">
-                  Could answer: <span lang={digest!.lang}>{item.who_could_answer}</span>
+              {told ? (
+                <p lang={digest!.lang}>
+                  {splitLead(item.text)[0]}
+                  <Cite refs={item.refs} />
                 </p>
+              ) : (
+                // Two lines of a recorded question. Its number opens all of it.
+                <div className="flex items-end gap-0.5">
+                  <p className="line-clamp-2 print:line-clamp-none">{item.text}</p>
+                  <Cite refs={item.refs} />
+                </div>
               )}
               <Disputed review={item.review} />
             </div>
@@ -100,7 +100,7 @@ export function StakesCell({ digest, run, ...place }: Place & { digest: Digest |
   if (digest) {
     return (
       <Panel {...place} title={<h2>Why does it matter?</h2>} origin="post_hoc_analysis">
-        <Told text={digest.why_it_matters.text} refs={digest.why_it_matters.refs} lang={digest.lang} limit={120} className={statementType(digest.why_it_matters.text, 120)} />
+        <Statement text={digest.why_it_matters.text} lang={digest.lang} lines={3} after={<Cite refs={digest.why_it_matters.refs} />} />
         <Disputed review={digest.why_it_matters.review} />
       </Panel>
     );
@@ -109,13 +109,45 @@ export function StakesCell({ digest, run, ...place }: Place & { digest: Digest |
     <Panel {...place} title={<h2>What would change the answer?</h2>}>
       <ul className="-mt-1 divide-y divide-border">
         {run!.change_conditions.slice(0, 2).map((text, i) => (
-          <li key={i} className="type-small py-2.5">
-            {splitLead(text)[0]}
+          <li key={i} className="type-small flex items-end gap-0.5 py-1.5">
+            <p className="line-clamp-3 print:line-clamp-none">{splitLead(text)[0]}</p>
             <Cite refs={[`CC${i + 1}`]} />
           </li>
         ))}
       </ul>
     </Panel>
+  );
+}
+
+type Question = "support" | "uncertain" | "why";
+
+/** On phones the three answers share one place, and a switch goes through them. Paper has all three. */
+export function PhoneCells({ digest, run, uncertain, stakes }: { digest: Digest | null; run: TribunalRun | null; uncertain: boolean; stakes: boolean }) {
+  const [shown, setShown] = useState<Question>("support");
+  const segments: { value: Question; label: string }[] = [
+    { value: "support", label: "Support" },
+    ...(uncertain ? [{ value: "uncertain" as const, label: "Uncertain" }] : []),
+    ...(stakes ? [{ value: "why" as const, label: digest ? "Why it matters" : "What would change it" }] : []),
+  ];
+  const place = { digest, run, span: 12, spanMd: 12 };
+  const cell = (value: Question) => (value === shown ? undefined : "not-print:hidden");
+  return (
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-2.5">
+      {segments.length > 1 && <SegmentedControl fill className="no-print" label="About the conclusion" value={shown} onChange={setShown} segments={segments} />}
+      <div className={cell("support")}>
+        <SupportCell {...place} />
+      </div>
+      {uncertain && (
+        <div className={cell("uncertain")}>
+          <UncertainCell {...place} />
+        </div>
+      )}
+      {stakes && (
+        <div className={cell("why")}>
+          <StakesCell {...place} />
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -152,10 +184,13 @@ export function ChangeCell({ preview, digest, run, ...place }: Place & { preview
   return (
     <Panel {...place} title={<h2>What changed after review</h2>} href={href("reader", { part: "changes" })} origin={told ? "post_hoc_analysis" : undefined} className="flex flex-col">
       <p lang={told ? digest!.lang : undefined} className="type-section mb-3.5">
-        {told ? told.title : `${plural(count, "text")} had to be reworded`}
+        {told ? told.title : `${plural(count, "text")} ${count === 1 ? "was" : "were"} reworded`}
       </p>
       {told ? (
-        <DiffLines before={told.plain_before} after={told.plain_after} lang={digest!.lang} />
+        <>
+          <DiffLines before={told.plain_before} after={told.plain_after} lang={digest!.lang} />
+          <Disputed review={told.review} />
+        </>
       ) : (
         change && (
           <p className="type-small rounded-[10px] border border-border px-4 py-3 leading-[1.7]">
@@ -171,12 +206,38 @@ export function ChangeCell({ preview, digest, run, ...place }: Place & { preview
   );
 }
 
-export function DisputeCell({ run, ...place }: Place & { run: TribunalRun }) {
-  const count = run.challenges.length;
+/** The first topic between the models that is not settled, and under it how all topics ended. Without an account, their challenges. */
+export function DisputeCell({ digest, run, arm, ...place }: Place & { digest: Digest | null; run: TribunalRun; arm: string | null }) {
+  const topics = digest?.disagreements ?? [];
+  const between = topics.filter((d) => kindOf(d, run, arm) === "between");
+  const topic = between.find((d) => d.resolved !== "yes") ?? between[0];
+  const count = countDisputes(topics, run, arm);
+  const challenges = disputeSummary(run);
+  const words = topics.length ? disputeWords(count) : challenges.between ? `${plural(challenges.between, "challenge")} between them` : "Neither challenged the other";
+  const groups: UnitGroup[] = topics.length
+    ? [
+        { name: "settled", fill: "solid", count: count.yes },
+        { name: "settled in part", fill: "half", count: count.partly },
+        { name: "still open", fill: "marked", count: count.no },
+      ]
+    : challenges.groups;
   return (
-    <Panel {...place} title={<h2>Where the models disagreed</h2>} href={href("reader", { part: "disagreements" })}>
-      <p className="type-section mb-3.5">{plural(count, "challenge")} on record</p>
-      <UnitStrip groups={challengeGroups(run)} height={64} className="[&_ul]:mt-5 [&_ul]:grid [&_ul]:gap-y-1.5" />
+    <Panel {...place} title={<h2>Where the models disagreed</h2>} href={href("reader", { part: "disagreements" })} origin={topics.length ? "post_hoc_analysis" : undefined} className="flex flex-col">
+      {topic ? (
+        <>
+          <p lang={digest!.lang} className="type-section">
+            {topic.topic}
+          </p>
+          <p className="type-small mt-1 text-muted-foreground">{RESOLVED[topic.resolved]}</p>
+          <Disputed review={topic.review} />
+        </>
+      ) : (
+        <p className="type-section">{words}</p>
+      )}
+      <div className="mt-auto pt-5">
+        {topic && <p className="type-note mb-2 text-muted-foreground">{words}</p>}
+        <UnitStrip groups={groups} height={28} className="[&>ul]:mt-2.5" />
+      </div>
     </Panel>
   );
 }
@@ -185,41 +246,47 @@ export function DisputeCell({ run, ...place }: Place & { run: TribunalRun }) {
 export function CostCell({ bundle, arm, linked, ...place }: Place & { bundle: Bundle; arm: string | null; linked: boolean }) {
   const rows = costRows(bundle);
   const own = rows.find((r) => r.arm === arm);
+  const read = bundle.arms.find((a) => a.id === arm)?.input_tokens.sum ?? null;
   const most = (values: (number | null)[]) => Math.max(0, ...values.map((v) => v ?? 0));
   const [longest, largest] = [most(rows.map((r) => r.seconds)), most(rows.map((r) => r.tokens))];
-  const width = (value: number | null, of: number) => ({ width: `${value && of ? (value / of) * 100 : 0}%` });
+  /** Short enough to compare, never so short that it no longer looks like a bar. */
+  const width = (value: number | null, of: number) => (value && of ? { width: `${(value / of) * 100}%`, minWidth: 8 } : { width: 0 });
   return (
-    <Panel {...place} title={<h2>What it cost</h2>} href={linked ? href("reader", { part: "method" }) : undefined}>
+    <Panel {...place} title={<h2>What it took</h2>} href={linked ? href("reader", { part: "method" }) : undefined}>
       {own && own.seconds !== null && (
-        <p className="type-section mb-3.5">
+        <p className="type-section mb-3">
           {duration(own.seconds)}
-          {own.tokens !== null && <span className="type-small block font-normal tracking-normal text-muted-foreground">and {integer(own.tokens)} tokens written</span>}
+          {own.tokens !== null && (
+            <span className="type-small block font-normal tracking-normal text-muted-foreground">
+              {integer(own.tokens)} tokens written{read !== null && `, ${integer(read)} read`}
+            </span>
+          )}
         </p>
       )}
-      <div className="type-note grid grid-cols-[auto_minmax(2.5rem,1fr)_auto_auto] items-center gap-x-3.5">
+      <div className="type-note grid grid-cols-[auto_minmax(2.5rem,1fr)_auto_auto] items-center gap-x-3.5 tabular-nums">
         <div aria-hidden className="contents text-faint">
-          <span className="col-span-2 pb-1.5" />
-          <span className="flex items-center justify-end gap-1.5 pb-1.5">
-            <span className="h-1 w-2.5 rounded-full bg-chart" />
+          <span className="col-span-2 pb-1" />
+          <span className="flex items-center justify-end gap-1.5 pb-1">
+            <span className="h-1.5 w-2.5 bg-chart" />
             Time
           </span>
-          <span className="flex items-center justify-end gap-1.5 pb-1.5">
-            <span className="h-1 w-2.5 rounded-full bg-chart-soft" />
-            Tokens
+          <span className="flex items-center justify-end gap-1.5 pb-1">
+            <span className="h-1 w-2.5 bg-chart-soft" />
+            Written
           </span>
         </div>
-        <ul aria-label="Time and tokens of each way of asking" className="contents">
+        <ul aria-label="Time and tokens written, for each way of asking" className="contents">
           {rows.map((row) => (
             <li key={row.arm} className={cn("col-span-4 grid grid-cols-subgrid items-center py-1", row.arm === arm ? "font-medium text-strong" : "text-muted-foreground")}>
               <span className="min-w-0">{row.name}</span>
               <span aria-hidden className="grid gap-[3px]">
-                <span className={cn("h-1.5 rounded-r-[3px]", row.arm === arm ? "bg-strong" : "bg-chart")} style={width(row.seconds, longest)} />
-                <span className="h-1 rounded-r-[3px] bg-chart-soft" style={width(row.tokens, largest)} />
+                <span className={cn("h-1.5", row.arm === arm ? "bar-marked" : "bg-chart")} style={width(row.seconds, longest)} />
+                <span className="h-1 bg-chart-soft" style={width(row.tokens, largest)} />
               </span>
-              <span aria-hidden className="num text-foreground">
-                {row.seconds === null ? "–" : clock(row.seconds)}
+              <span aria-hidden className="text-right whitespace-nowrap text-foreground">
+                {row.seconds === null ? "–" : duration(row.seconds)}
               </span>
-              <span aria-hidden className="num text-foreground">
+              <span aria-hidden className="text-right text-foreground">
                 {row.tokens === null ? "–" : compact(row.tokens)}
               </span>
               <span className="sr-only">: {costWords(row)}</span>

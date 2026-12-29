@@ -4,6 +4,7 @@ import type {
   AuditIssue,
   ChallengeOutcome,
   Concession,
+  DigestClaimKind,
   EpistemicClass,
   Floor,
   IssueType,
@@ -32,9 +33,8 @@ export const ORIGIN: Record<Origin, { label: string; explain: string }> = {
 };
 
 /** What became of an object: the second axis next to the layer. See `findingStatus` in selectors.ts for findings. */
-export type ObjectStatus = "established" | "contested" | "unresolved" | "rejected";
+export type ObjectStatus = "contested" | "unresolved" | "rejected";
 export const OBJECT_STATUS: Record<ObjectStatus, { label: string; explain: string }> = {
-  established: { label: "Established", explain: "Quoted from a supplied document, and not contested in the run. That does not make it true." },
   contested: { label: "Contested", explain: "A dispute about it was not settled. That does not mean that the challenge is right." },
   unresolved: { label: "Unresolved", explain: "The input does not settle it." },
   rejected: { label: "Rejected", explain: "It was taken back, or a reviewer rejected it. That does not show that it is false." },
@@ -224,6 +224,16 @@ export const KIND: Record<ObjectKind, string> = {
   synthesis: "Synthesis",
   entry: "Input passage",
   hypothesis: "Hypothesis",
+  pivot: "What the case turns on",
+};
+
+/** What kind of claim the case turns on, as the digest puts it. */
+export const CLAIM_KIND: Record<DigestClaimKind, string> = {
+  prediction: "A prediction",
+  assumption: "An assumption",
+  report: "A report",
+  interpretation: "An interpretation",
+  question: "An open question",
 };
 
 export const SOURCE_KIND = { document: "Supplied document", context: "Context", question: "Question" } as const;
@@ -233,6 +243,14 @@ export const METHOD: Record<StudyArm["method"], string> = {
   standalone: "one model, one pass",
   self_critique: "one model, own critique and revision",
   chamber: "several models that object to each other",
+};
+
+/** What the record says about a condition of a recommendation. It never says that one is met: a reference shows what a condition is about, not that it holds. */
+export type ConditionState = "assumed" | "not_established" | "off";
+export const CONDITION: Record<ConditionState, { label: string; explain: string }> = {
+  assumed: { label: "Assumed", explain: "The recommendation takes it as given. Nothing on record shows that it holds." },
+  not_established: { label: "Not established", explain: "It leads to a question that the record leaves open." },
+  off: { label: "Not assumed", explain: "It is not taken as given here." },
 };
 
 /** For a verdict with an empty list of conditions. It can name some in its statement, so "none" would be wrong. */

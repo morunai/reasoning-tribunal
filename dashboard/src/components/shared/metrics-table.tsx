@@ -43,7 +43,7 @@ export function MetricsTable({ arms }: { arms: (Arm & { tribunal: TribunalRun })
                   <th scope="row" className={cn("py-1.5 sm:min-w-44 pr-5 text-left align-top font-medium", metric.part && "pl-4 font-normal")}>
                     {metric.label}
                     {/* On narrow screens the notes stand under the name instead of in their own columns. */}
-                    <span className="mt-0.5 block text-[12px] font-normal text-muted-foreground sm:hidden">
+                    <span className="mt-0.5 block text-[13px] font-normal text-muted-foreground sm:hidden">
                       {metric.counts} Does not show: {metric.not.charAt(0).toLowerCase() + metric.not.slice(1)}
                     </span>
                   </th>

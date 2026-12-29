@@ -1,5 +1,8 @@
 /* The Reader. Section agents add their own rules here under a comment with the name of the section. */
 @layer components {
+  .reader-frame {
+    container: reader / inline-size;
+  }
   .reader-body {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -10,9 +13,9 @@
   .reader-section {
     padding-top: var(--space-section);
     /* The space above a section belongs to it; a jump lands on its heading. */
-    scroll-margin-top: calc(-1 * var(--space-section) + 24px);
+    scroll-margin-top: calc(var(--bar-height) + 56px - var(--space-section));
   }
-  @media (min-width: 1100px) {
+  @container reader (min-width: 1100px) {
     .reader-body {
       grid-template-columns: 11rem minmax(0, 1fr);
       column-gap: 3.5rem;
@@ -33,12 +36,12 @@
   .swipe > .panel {
     grid-column: span var(--span-md, 6);
   }
-  @media (min-width: 1100px) {
+  @container reader (min-width: 1100px) {
     .swipe > .panel {
       grid-column: span var(--span, 12);
     }
   }
-  @media (max-width: 699px) {
+  @container reader (max-width: 699px) {
     .swipe {
       display: flex;
       grid-column: 1 / -1;
@@ -59,38 +62,215 @@
     }
   }
 
-  /* The first screen: words at the left, the figure at the right. The glow stands behind the figure and nowhere else. */
+  /* Two by two; of an odd number the first has the whole width. */
+  .dispute-cards {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-gap);
+  }
+  @container reader (min-width: 900px) {
+    .dispute-cards {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .dispute-cards > :first-child:nth-last-child(odd) {
+      grid-column: 1 / -1;
+    }
+  }
+
+  /* The first screen: words at the left, the figure at the right, the three answers below. Narrower, all of it is one
+   * column in the order of the page. Mono has a faint grid behind it, Glow a light behind the figure; the other of the two is
+   * transparent. */
   .hero {
     position: relative;
+    isolation: isolate;
     display: grid;
-    gap: 2.5rem;
-    align-items: center;
-    padding-block: 2.25rem 2rem;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    row-gap: 1.25rem;
+    padding-block: 1.5rem var(--space-gap);
   }
-  /* The words stand in front of the glow. */
-  .hero > :first-child {
-    position: relative;
-    z-index: 1;
+  .hero-text {
+    min-width: 0;
+  }
+  .hero::before {
+    content: "";
+    position: absolute;
+    z-index: -2;
+    inset: 0 calc(50% - 50vw) -120px;
+    background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+    background-position: center top;
+    background-size: 56px 56px;
+    mask: radial-gradient(ellipse 58% 78% at 66% 36%, #000 10%, transparent 78%);
+    pointer-events: none;
   }
   .hero-figure {
     position: relative;
-    isolation: isolate;
     min-width: 0;
   }
   .hero-figure::before {
     content: "";
     position: absolute;
     z-index: -1;
-    inset: -25% -20%;
-    background: radial-gradient(closest-side, var(--glow), transparent);
+    inset: -45% -40% -30% -35%;
+    background: radial-gradient(closest-side, var(--glow), transparent 88%);
     pointer-events: none;
   }
-  @media (min-width: 1100px) {
+  @container reader (min-width: 640px) {
     .hero {
-      padding-block: 2rem 1.75rem;
+      row-gap: 1.75rem;
+      padding-top: 2rem;
+    }
+  }
+  @container reader (min-width: 1100px) {
+    .hero {
+      row-gap: 0;
+      padding-top: 1.5rem;
     }
     .hero[data-figure] {
       grid-template-columns: minmax(0, 1.22fr) minmax(0, 1fr);
+      grid-template-rows: auto 1fr;
+      column-gap: 2.5rem;
     }
+    .hero-actions {
+      margin-top: 1.375rem;
+    }
+    /* The first line of both columns is one line. */
+    .hero-figure {
+      grid-area: 1 / 2 / span 2;
+    }
+    .hero-cells {
+      grid-column: 1 / -1;
+      margin-top: 1.25rem;
+    }
+  }
+
+  /* The figure. Both ways of drawing it share the passages, the lines and the empty slot; the claim differs. */
+  .figure-card {
+    display: flex;
+    width: 100%;
+    flex-direction: column;
+    justify-content: center;
+    border: 1px solid var(--border);
+    border-radius: min(var(--corner-panel), 13px);
+    background: linear-gradient(var(--panel-top), var(--panel) 60%);
+    padding: 0.4375rem 0.8125rem;
+    text-align: left;
+    transition:
+      border-color var(--dur-state),
+      background-color var(--dur-state);
+  }
+  .figure-card:hover {
+    border-color: var(--border-strong);
+  }
+  .figure-card[data-empty] {
+    border: 1px dashed var(--control);
+    background: none;
+  }
+  .figure-card[data-empty]:hover {
+    border-color: var(--muted-foreground);
+  }
+  .figure-card[aria-pressed="true"] {
+    border-color: var(--primary-fill);
+  }
+  /* The lines are drawn once, from the passages to the claim. */
+  .wires {
+    animation: wires calc(2 * var(--dur-trace)) var(--ease-reveal) backwards;
+  }
+  .claim {
+    /* In front of the lines, which end behind it. */
+    position: relative;
+    z-index: 1;
+    --claim-size: 1.0625rem;
+    border: 1px solid var(--claim-line);
+    background: linear-gradient(var(--claim-top), var(--claim));
+    box-shadow: var(--claim-light);
+  }
+  .claim-text {
+    font-size: var(--claim-size);
+    font-weight: 600;
+    line-height: 1.28;
+    letter-spacing: -0.025em;
+    color: var(--strong);
+    text-wrap: balance;
+  }
+  .claim-text:is(button):hover {
+    text-decoration: underline;
+    text-decoration-color: var(--primary);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 4px;
+  }
+  .claim-text:lang(vi) {
+    line-height: 1.4;
+  }
+  .claim[data-shape="circle"] {
+    --circle: 11.25rem;
+    display: grid;
+    width: var(--circle);
+    height: var(--circle);
+    place-content: center;
+    justify-items: center;
+    border-radius: 50%;
+    padding: 1.25rem;
+    text-align: center;
+  }
+  .claim[data-shape="card"] {
+    border-radius: 20px;
+    padding: 1.125rem;
+    text-align: left;
+  }
+  .claim-text:is(button) {
+    text-align: inherit;
+  }
+  .claim[data-length="short"] {
+    --claim-size: 1.25rem;
+  }
+  .claim[data-length="long"] {
+    --claim-size: 0.875rem;
+  }
+  .claim[data-length="longest"] {
+    --claim-size: 0.875rem;
+  }
+  .claim[data-shape="circle"][data-length="long"] {
+    --circle: 13.5rem;
+    --claim-size: 0.875rem;
+  }
+  .claim[data-shape="circle"][data-length="longest"] {
+    --circle: 15.5rem;
+    --claim-size: 0.8125rem;
+    padding: 1.375rem;
+  }
+}
+
+@keyframes wires {
+  from {
+    clip-path: inset(-10px 100% -10px -10px);
+  }
+  to {
+    clip-path: inset(-10px);
+  }
+}
+
+/* Paper draws light and shadow as grey boxes, so only edges are kept. Nothing moves there either: a drawing that starts anew
+ * for the printer would be caught at its beginning. */
+@media print {
+  *,
+  *::before {
+    animation: none !important;
+  }
+  .panel {
+    box-shadow: none;
+  }
+  .hero-figure,
+  .bento > .panel {
+    break-inside: avoid;
+  }
+  .hero::before,
+  .hero-figure::before {
+    display: none;
+  }
+  .claim {
+    /* Flat, and not left out: the lines end behind it. */
+    background: var(--background);
+    box-shadow: none;
   }
 }

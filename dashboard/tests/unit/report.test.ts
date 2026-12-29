@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { headings } from "@/lib/headings";
 import { lowerHeadings, researchReport, researchSections } from "@/lib/report";
 import { createResolver, tribunalArms } from "@/lib/resolver";
-import { bare, demo, full } from "../fixtures/bundles";
+import { bare, demo, digested, full, published } from "../fixtures/bundles";
 
 describe("research report", () => {
   it("holds every finding, challenge, objection and limitation", () => {
@@ -55,6 +55,33 @@ describe("research report", () => {
     expect(report).toContain("**Private data.**");
     expect(report).toContain("\\# Not a heading");
     expect(report).toContain("1\\. \\<b\\>not bold\\</b\\> \\| \\*plain\\* \\[\\[F1\\]\\]");
+  });
+
+  it("has the whole plain-language account, with what was checked of it", () => {
+    const report = researchReport(published());
+    const digest = published().digests![0]!;
+    expect(report).toContain("## Plain-language account, written after the run (en)");
+    expect(report).toContain("by her own account, he has not said so");
+    expect(report).toContain("A second model checked 14 of 34 items.");
+    expect(report).toContain("Not in the record: ");
+    for (const { title } of [...digest.key_findings, ...digest.revealed, ...digest.changed]) expect(report).toContain(title.replace(/"/g, '"').slice(0, 12));
+    // One section for each language.
+    expect(researchReport(digested()).match(/^## Plain-language account/gm)).toHaveLength(2);
+    expect(researchReport(demo())).not.toContain("Plain-language account");
+  });
+
+  it("names the state of a condition, never on or off", () => {
+    const report = researchReport(demo());
+    expect(report).not.toMatch(/\((?:on|off) by default\)/);
+    expect(report).toMatch(/A1 .*\(not established\)/);
+    expect(report).toMatch(/A4 .*\(assumed\)/);
+  });
+
+  it("gives every heading of the page a name of its own, and skips no level", () => {
+    const taken = new Map<string, number>();
+    const all = researchSections(published(), { links: true }).flatMap((s) => headings(s.markdown, [1, 2, 3, 4, 5, 6], taken));
+    expect(new Set(all.map((h) => h.id)).size).toBe(all.length);
+    all.forEach((h, i) => i && expect(h.level - all[i - 1]!.level, h.text).toBeLessThanOrEqual(1));
   });
 
   it("sets headings lower, but not in code", () => {

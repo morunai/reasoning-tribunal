@@ -40,15 +40,15 @@ function Switches({
                   <span className="min-w-0 flex-1">
                     <Id>{item.id}</Id> {item.label}
                   </span>
-                  <span aria-hidden className={cn("label mt-0.5 w-7 text-right", on ? "text-foreground" : "text-muted-foreground")}>
-                    {on ? "on" : "off"}
+                  <span aria-hidden className={cn("label mt-0.5 w-24 flex-none text-right", on ? "text-foreground" : "text-muted-foreground")}>
+                    {on ? "assumed" : "not assumed"}
                   </span>
                 </label>
                 <p className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 pl-[26px] type-note text-muted-foreground">
                   {item.refs.length > 0 && <RefList refs={item.refs} />}
                   {needed.includes(item.id) && <span>The verdict depends on it</span>}
                   {!used.has(item.id) && <span>No rule uses this</span>}
-                  {on !== item.default && <span className="font-medium text-foreground">Changed by you; the analysis has it {item.default ? "on" : "off"}</span>}
+                  {on !== item.default && <span className="font-medium text-foreground">Changed by you; the analysis {item.default ? "assumes" : "does not assume"} it</span>}
                 </p>
               </li>
             );
@@ -73,7 +73,7 @@ function Rule({ result, isOn, names }: { result: RuleResult; isOn: (id: string) 
       <li key={`${id}-${wanted}`} className="flex items-baseline gap-2.5">
         <span className={cn("label w-14 flex-none", met ? "text-foreground" : "text-muted-foreground")}>{met ? "met" : "not met"}</span>
         <span>
-          <span className="text-muted-foreground">{wanted ? "on: " : "off: "}</span>
+          <span className="text-muted-foreground">{wanted ? "assumed: " : "not assumed: "}</span>
           {unknown ? <span className="text-critical">{id} (not defined in the analysis)</span> : (
             <>
               <Id>{id}</Id> {names.condition(id)}
@@ -177,7 +177,7 @@ export function Assumptions({ decision, evaluation, comparison, isOn, set, reset
   return (
     <div className="grid gap-x-12 gap-y-8 @5xl:grid-cols-2">
       <div className="self-start @5xl:sticky @5xl:top-(--bar-height)">
-        <Switches title="Assumptions" explain="What is taken to be the case. A switch says what to assume, not what is true." items={decision.assumptions} isOn={isOn} set={set} needed={decision.verdict.conditional_on} used={usedConditions(decision)} />
+        <Switches title="Suppose this holds" explain="A switch says what to take as given, not what is true." items={decision.assumptions} isOn={isOn} set={set} needed={decision.verdict.conditional_on} used={usedConditions(decision)} />
         <Reset changed={comparison.changed.length > 0} reset={reset} />
       </div>
       <div>

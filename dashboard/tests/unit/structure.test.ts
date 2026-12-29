@@ -2,11 +2,9 @@
 import { describe, expect, it } from "vitest";
 import { href, parseHash, redirect } from "@/app/router";
 import { toolOf, TOOLS } from "@/app/tools";
-import { digestFor, readerOutline, READER_PARTS } from "@/lib/narrative";
-import { createResolver } from "@/lib/resolver";
+import { readerOutline, READER_PARTS } from "@/lib/narrative";
 import { presentSections, SECTIONS } from "@/reader/parts";
-import { readerRefs } from "@/reader/refs";
-import { bare, demo, digested } from "../fixtures/bundles";
+import { bare, demo } from "../fixtures/bundles";
 
 describe("addresses", () => {
   it("starts in the Reader", () => {
@@ -54,16 +52,5 @@ describe("the Reader", () => {
     alone.arms = alone.arms.filter((a) => !a.tribunal);
     alone.bundle.primary_arm = null;
     expect(ids(alone)).toEqual(["summary", "method", "deeper"]);
-  });
-
-  it("lists only references that lead somewhere, those of the digest first", () => {
-    for (const bundle of [demo(), digested()]) {
-      const resolver = createResolver(bundle);
-      const digest = digestFor(bundle);
-      const run = bundle.arms.find((a) => a.id === bundle.bundle.primary_arm)!.tribunal;
-      const refs = readerRefs(bundle, digest, run);
-      expect(refs.filter((ref) => !resolver.resolveRef(ref))).toEqual([]);
-      expect(refs[0]).toBe(digest ? digest.conclusion.refs[0] : "answer");
-    }
   });
 });

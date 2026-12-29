@@ -3,9 +3,9 @@ import { describe, expect, it } from "vitest";
 import type { Challenge, ChallengeOutcome, TribunalRun } from "@/lib/bundle-types";
 import { OUTCOMES } from "@/lib/labels";
 import { reviewChanges } from "@/lib/narrative";
-import { challengeGroups, countMeaning, firstShown, GROUPS, itemFate, motiveFate, muchLonger, OBJECTION_FATE, rewordedSentence, reviewItems, shownQuotes } from "@/reader/review/model";
+import { challengeGroups, CLOSED, countDisputes, deedOf, disputeWords, firstShown, GROUPS, itemFate, kindOf, motiveFate, muchLonger, OBJECTION_FATE, rewordedSentence, reviewItems, shownQuotes } from "@/reader/review/model";
 import { changeHref } from "@/reader/review/address";
-import { demo, digested } from "../fixtures/bundles";
+import { demo, digested, published } from "../fixtures/bundles";
 
 const runOf = (bundle = demo()): TribunalRun => bundle.arms.find((a) => a.id === "D")!.tribunal!;
 
@@ -57,7 +57,7 @@ describe("recorded changes", () => {
     run.changes.push({ ...change, ref: run.challenges[0]!.ref, action: "withdrawn", before: "An invented challenge." });
     const items = reviewItems(run, null, "D");
     expect(items.filter((i) => i.after === null).map((i) => i.ref)).toEqual(["claude.S3"]);
-    expect(countMeaning(items)).toContain("1 text was taken back.");
+    expect(rewordedSentence(items, run)).toContain("1 text was taken back.");
   });
 
   it("puts an objection of somebody else before one of the author, and opens on such a statement", () => {
@@ -72,21 +72,23 @@ describe("recorded changes", () => {
     expect(firstShown([])).toBeUndefined();
   });
 
-  it("says what the count means with counts of the record", () => {
-    const items = reviewItems(runOf(), null, "D");
-    expect(rewordedSentence(items)).toBe("9 statements, 2 full answers and the final answer were reworded.");
-    expect(countMeaning(items)).toBe("11 of 12 rewrites followed a recorded challenge. A rewrite is not proof that the first wording was wrong.");
-    const one = items.slice(0, 1);
-    expect(rewordedSentence(one)).toBe("1 statement was reworded.");
-    expect(countMeaning(one)).toBe("It followed a challenge. A rewrite is not proof that the first wording was wrong.");
-    expect(rewordedSentence([])).toBeNull();
+  it("counts what followed a challenge apart from what the audit changed", () => {
+    const run = runOf();
+    const items = reviewItems(run, null, "D");
+    expect(rewordedSentence(items, run)).toBe("11 texts were reworded after a challenge. After the audit, the final answer and 2 findings were reworded, and 1 finding was newly marked as contested.");
+    const alone = { ...run, earlier_synthesis: null };
+    expect(rewordedSentence(items.slice(0, 1), alone)).toBe("1 text was reworded after a challenge.");
+    expect(rewordedSentence(items.slice(0, 2).map((item, i) => (i ? item : { ...item, motives: [] })), alone)).toBe("2 texts were reworded, 1 of them after a recorded challenge.");
+    expect(rewordedSentence([], alone)).toBeNull();
   });
 
   it("never calls a change settled while a challenge stands, and names a missing link", () => {
     for (const item of reviewItems(runOf(), null, "D")) {
       const stands = item.motives.some((m) => m.standing);
       expect(item.standing).toBe(item.motives.length ? (stands ? "unchecked" : "settled") : "unlinked");
-      if (stands) expect(itemFate(item)).not.toMatch(/settled/i);
+      if (stands) expect(itemFate(item)).not.toMatch(/closed/i);
+      // Nobody checked the new wording of a closed one either, so it is the rule that is named.
+      expect(itemFate(item)).not.toMatch(/settled|checked/i);
       if (!item.motives.length) expect(itemFate(item)).toBe("No challenge is linked to it");
       for (const m of item.motives) expect(motiveFate(m)).toBeTruthy();
     }
@@ -112,6 +114,40 @@ describe("challenges by outcome", () => {
     expect(challengeGroups(run).reduce((sum, g) => sum + g.challenges.length, 0)).toBe(run.challenges.length);
     expect(GROUPS.filter((g) => g.fill === "marked")).toHaveLength(1);
     expect(OBJECTION_FATE.stands).toBe("Still stands");
+    for (const id of ["rewrite", "unchecked"]) expect(GROUPS.find((g) => g.id === id)!.meaning).toMatch(/Nobody checked the new wording/);
+    expect(GROUPS.find((g) => g.id === "rewrite")!.name).toBe(CLOSED);
+  });
+});
+
+describe("the topics of an account", () => {
+  const bundle = published();
+  const run = runOf(bundle);
+  const topics = bundle.digests![0]!.disagreements;
+
+  it("are between the models only where one of them challenged the other", () => {
+    expect(topics.map((t) => kindOf(t, run, "D"))).toEqual(["within", "within", "between", "within"]);
+    const other = digested();
+    // Two readings that nobody put to each other: neither a challenge nor an objection.
+    expect(kindOf(other.digests[0].disagreements[0]!, runOf(other), "D")).toBe("apart");
+    expect(kindOf(topics[2]!, null, null)).toBe("apart");
+  });
+
+  it("are counted once, in the same words for the first screen and the section", () => {
+    const count = countDisputes(topics, run, "D");
+    expect(count).toEqual({ total: 4, between: 1, yes: 1, partly: 2, no: 1 });
+    expect(disputeWords(count)).toBe("4 points in dispute, 1 of them between the models");
+    expect(disputeWords({ ...count, between: 0 })).toBe("4 points in dispute, none of them between the models");
+    expect(disputeWords({ ...count, total: 1, between: 0 })).toBe("1 point in dispute, with no challenge between the models");
+  });
+
+  it("say what the one on each side did", () => {
+    const deeds = topics.map((t) => t.sides.map((s) => deedOf(s.refs, run, "D")));
+    expect(deeds).toEqual([
+      ["questioned its own first wording", "questioned a premise"],
+      [null, "questioned its own first wording", null],
+      [null, "objected to Claude", null],
+      [null, null],
+    ]);
   });
 });
 

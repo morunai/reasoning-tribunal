@@ -1,15 +1,17 @@
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type Ref } from "react";
 import { useArms } from "@/app/arm-context";
 import { useBundle } from "@/app/bundle-context";
 import { focusAfter } from "@/app/focus";
 import { href, navigate, useLocation } from "@/app/router";
 import { DisclosureLine, DisclosureSection } from "@/components/shared/disclosure";
-import { Facts, ViewHeader } from "@/components/shared/layout";
+import { ViewHeader } from "@/components/shared/layout";
 import { LayerMark } from "@/components/shared/layer-mark";
 import { RefList } from "@/components/shared/ref-link";
 import { Select } from "@/components/shared/select";
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import { SegmentedControl } from "@/components/ui/segmented-control";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useEvidence } from "@/evidence/evidence-context";
 import type { Entry } from "@/lib/bundle-types";
 import { integer, plural } from "@/lib/format";
@@ -59,31 +61,29 @@ export function TimelineView() {
   return dated.length ? <Dated dated={dated} undated={undated.length} /> : <Undated entries={undated} />;
 }
 
-/** What there is instead of a timeline: how many passages, of which kind, and what their order means. */
+/** What there is instead of a timeline. How many passages of which kind there are is a detail, and stands behind the help. */
 function Undated({ entries }: { entries: Entry[] }) {
-  const kinds = (["question", "context", "document"] as const).map((kind) => ({ kind, count: entries.filter((e) => e.source_kind === kind).length }));
+  const kinds = (["question", "context", "document"] as const).map((kind) => ({ kind, count: entries.filter((e) => e.source_kind === kind).length })).filter(({ count }) => count > 0);
   return (
     <>
-      <ViewHeader title="Timeline" />
-      <div className="panel max-w-3xl @4xl:p-8">
-        <LayerMark origin="experiment" className="mb-4" />
-        <h2 className="type-section">Chronology unavailable</h2>
-        <Facts
-          className="mt-3 max-w-md"
-          items={[
-            ["Dated passages", <span className="machine">0</span>],
-            ["Undated passages", <span className="machine">{integer(entries.length)}</span>],
-            ...kinds.filter(({ count }) => count > 0).map(({ kind, count }): [string, ReactNode] => [`of these, ${SOURCE_KIND[kind].toLowerCase()}`, <span className="machine">{integer(count)}</span>]),
-          ]}
-        />
-        <p className="measure mt-4">Source order is available. It is not chronological order.</p>
-        <p className="measure type-note mt-1 text-muted-foreground">No passage of this case has a date. A date is read only from a header line above a passage, never guessed from its text.</p>
-        <p className="mt-3">
+      <ViewHeader title="Timeline" lead="What was sent when." />
+      <EmptyState
+        title="No passage here has a date"
+        description="So there is no chronology to show. The passages can be read in the order of their source, which is not the order in time."
+        actions={
           <a className="link" href={href("research/evidence")}>
-            See the passages in source order in Evidence
+            Read the passages in source order
           </a>
-        </p>
-      </div>
+        }
+        help={
+          <>
+            <p>A date is read only from a header line above a passage, never guessed from its text.</p>
+            <p>
+              {plural(entries.length, "passage")} without a date: {kinds.map(({ kind, count }) => `${integer(count)} from the ${SOURCE_KIND[kind].toLowerCase()}`).join(", ")}.
+            </p>
+          </>
+        }
+      />
     </>
   );
 }
@@ -283,7 +283,16 @@ function Dated({ dated, undated }: { dated: DatedEntry[]; undated: number }) {
           </DisclosureLine>
         )}
       </ViewHeader>
-      <SegmentedControl className="no-print mb-6" label="How to show the time" value={detailed ? "detailed" : "chronology"} segments={VIEWS} onChange={show} />
+      <Tabs value={detailed ? "detailed" : "chronology"} onValueChange={(view) => show(view as "chronology" | "detailed")}>
+        <TabsList aria-label="How to show the time">
+          {VIEWS.map(({ value, label }) => (
+            <TabsTrigger key={value} value={value}>
+              {label}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+        {/* One panel for both: they share the filters, which keep their places. */}
+        <TabsContent value={detailed ? "detailed" : "chronology"}>
 
       <div role="group" aria-label="Filters and period" className="flex flex-wrap items-start gap-x-4 gap-y-3">
         {threads.length > 0 && (
@@ -506,6 +515,8 @@ function Dated({ dated, undated }: { dated: DatedEntry[]; undated: number }) {
           />
         </>
       )}
+        </TabsContent>
+      </Tabs>
     </>
   );
 }

@@ -10,9 +10,10 @@ import { splitLead } from "@/components/shared/long-text";
 import { Bento, Panel } from "@/components/ui/panel";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { duration, integer, plural, utc } from "@/lib/format";
+import { wayNames } from "@/lib/ways";
 import type { SectionProps } from "../parts";
 import { useReader } from "../reader-context";
-import { effortBars, effortOf, list, MEASURE, methodText, modelRows, wayNames, type Measure } from "../rest/model";
+import { checkText, effortBars, effortOf, list, MEASURE, methodsLine, methodText, modelRows, type Measure } from "../rest/model";
 import { Disputed } from "../disputed";
 import { Fold, Lines, Onward } from "../rest/parts";
 import { ReaderSection, RETOLD } from "../section";
@@ -31,6 +32,8 @@ export function Method(_: SectionProps) {
     </li>
   );
   const analysis = bundle.analysis?.provenance;
+  const methods = analysis && bundle.analysis!.decision ? methodsLine(bundle.analysis!.decision, bundle.decision_study) : null;
+  const negative = bundle.decision_study?.assessment?.negative_result === true;
   const lost = arm ? arm.rejected + arm.failed : 0;
   return (
     <ReaderSection
@@ -45,6 +48,7 @@ export function Method(_: SectionProps) {
             {digest && <Cite refs={digest.method.refs} />}
           </p>
           <Disputed review={digest?.method.review} />
+          {digest && <p className="type-small mt-3">{checkText(digest)}</p>}
         </>
       }
     >
@@ -67,6 +71,15 @@ export function Method(_: SectionProps) {
           <p className="type-note mt-5 text-muted-foreground">
             {arm && bundle.arms.length > 1 && "The marked one is told on this page. "}A longer bar means more effort, not a better answer.
           </p>
+          {methods && (
+            <div className="mt-6 border-t border-border pt-5">
+              <h4 className="font-medium">{negative ? "More effort did not clearly help the recommendation" : "The recommendation was tried in several ways too"}</h4>
+              <p className="type-small mt-1.5 text-muted-foreground">
+                {methods}
+                {negative && " By its own rule, that separate study counts as a negative result for the extra effort."}
+              </p>
+            </div>
+          )}
         </Panel>
         {limits.length > 0 && (
           <Panel span={5} spanMd={12}>
@@ -107,8 +120,8 @@ export function Method(_: SectionProps) {
           </DisclosureSection>
         )}
       </div>
-      <Onward href={href("research/benchmark")} className="mt-4">
-        {bundle.arms.length > 1 ? "Compare what each way led to" : "See the measurements in Research"}
+      <Onward href={href("research/benchmark", bundle.arms.length > 1 ? { tab: "answers" } : {})} className="mt-4">
+        {bundle.arms.length > 1 ? "Compare the answers that each way led to" : "See the measurements in Research"}
       </Onward>
     </ReaderSection>
   );

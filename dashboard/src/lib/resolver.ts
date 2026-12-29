@@ -5,6 +5,8 @@ import type {
   Arm,
   Bundle,
   Challenge,
+  Digest,
+  DigestPivot,
   Entry,
   Finding,
   Hypothesis,
@@ -54,7 +56,12 @@ export type RunObject = {
 export type Resolved =
   | RunObject
   | (Common & { kind: "entry"; arm: null; data: Entry })
-  | (Common & { kind: "hypothesis"; arm: null; data: Hypothesis });
+  | (Common & { kind: "hypothesis"; arm: null; data: Hypothesis })
+  /** The statement the case turns on, in one language of the digest. Nothing in a bundle refers to it. */
+  | (Common & { kind: "pivot"; arm: null; data: DigestPivot; lang: string });
+
+/** `pivot:en`: under which the statement of a digest can be opened. */
+export const pivotRef = (lang: string) => `pivot:${lang}`;
 
 export type ObjectKind = Resolved["kind"];
 
@@ -88,7 +95,7 @@ export interface Resolver {
   citations(entry: string, arm: string): Citations;
   /** Ids of the entries that one object quotes. */
   quotedEntries(target: Resolved): string[];
-  /** Every object that can be opened, for the search. */
+  /** Every object that a bundle can refer to, for the search. */
   all(): Resolved[];
 }
 
@@ -163,6 +170,14 @@ export function createResolver(bundle: Bundle): Resolver {
     data: h,
   });
 
+  const pivots = new Map(
+    (bundle.digests ?? []).flatMap((digest: Digest): [string, Resolved][] => {
+      const { pivot, lang } = digest;
+      const ref = pivotRef(lang);
+      return pivot ? [[ref, { kind: "pivot", ref, id: ref, arm: null, origin: pivot.origin, text: pivot.claim, data: pivot, lang }]] : [];
+    }),
+  );
+
   return {
     resolveRef(ref, arm = primary) {
       // Entry ids come first, as in the exporter: `offer-letter:3` has a colon but no arm.
@@ -174,7 +189,7 @@ export function createResolver(bundle: Bundle): Resolver {
       const found = arm === null ? undefined : runs.get(arm)?.index.get(ref);
       if (found) return found;
       const hypothesis = hypotheses.get(ref);
-      return hypothesis ? hypothesisObject(hypothesis) : null;
+      return hypothesis ? hypothesisObject(hypothesis) : (pivots.get(ref) ?? null);
     },
     backlinks(ref, arm) {
       const run = runs.get(arm)?.run;

@@ -18,7 +18,8 @@ export function Tabs({ value, onValueChange, children, className }: { value: str
   );
 }
 
-export function TabsList({ children, className, ...rest }: { children: ReactNode } & HTMLAttributes<HTMLDivElement>) {
+/** `actions`: other ways to show the tab, or what can be done with it, at the right end of the row. */
+export function TabsList({ children, actions, className, ...rest }: { children: ReactNode; actions?: ReactNode } & HTMLAttributes<HTMLDivElement>) {
   const { choose } = useTabs();
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const tabs = [...event.currentTarget.querySelectorAll<HTMLElement>('[role="tab"]')];
@@ -32,8 +33,11 @@ export function TabsList({ children, className, ...rest }: { children: ReactNode
     choose(next.dataset.value!);
   };
   return (
-    <div role="tablist" onKeyDown={onKeyDown} className={cn("flex max-w-full gap-6 overflow-x-auto border-b border-border [scrollbar-width:none]", className)} {...rest}>
-      {children}
+    <div className={cn("no-print flex flex-wrap-reverse items-center justify-between gap-x-6 gap-y-3 border-b border-border", className)}>
+      <div role="tablist" onKeyDown={onKeyDown} className="flex max-w-full gap-6 self-end overflow-x-auto [scrollbar-width:none]" {...rest}>
+        {children}
+      </div>
+      {actions && <div className="flex flex-wrap items-center gap-2 pb-2">{actions}</div>}
     </div>
   );
 }

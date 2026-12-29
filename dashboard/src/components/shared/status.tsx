@@ -7,13 +7,6 @@ import { OBJECT_STATUS, type ObjectStatus } from "@/lib/labels";
 import { cn } from "@/lib/utils";
 
 const SHAPE: Record<ObjectStatus, ReactNode> = {
-  // A block on the ground: it was not moved.
-  established: (
-    <>
-      <path d="M4 3.5h8v7H4z" fill="currentColor" />
-      <path d="M1.5 13.5h13" />
-    </>
-  ),
   // The planted flag, as in FlagGlyph.
   contested: (
     <>

@@ -5,12 +5,12 @@ import type { Origin } from "@/lib/bundle-types";
 import { cn } from "@/lib/utils";
 import { LayerMark, ViewLayer } from "./layer-mark";
 
-/** The head of a research tool: its name, one line, and the layer of what it shows. */
+/** The head of every research tool: its name as in the sidebar, one line, and the layer at the right. Its parts follow as underlined `Tabs`. */
 export function ViewHeader({ title, lead, children }: { title: string; lead?: ReactNode; children?: ReactNode }) {
   const { path, params } = useLocation();
   const layer = toolOf(path)?.layer;
   return (
-    <header className="mb-6">
+    <header className="no-print mb-6">
       <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1.5">
         <h1 id="view-title" tabIndex={-1} className="type-title">
           {title}
@@ -57,7 +57,7 @@ export function Section({
 /** Name and value pairs. */
 export function Facts({ items, className }: { items: [name: string, value: ReactNode][]; className?: string }) {
   return (
-    <dl className={cn("grid grid-cols-[minmax(5rem,7.5rem)_1fr] gap-x-4 sm:grid-cols-[minmax(6.5rem,10rem)_1fr] sm:gap-x-5 gap-y-2 text-[13.5px]", className)}>
+    <dl className={cn("grid grid-cols-[minmax(5rem,7.5rem)_1fr] gap-x-4 sm:grid-cols-[minmax(6.5rem,10rem)_1fr] sm:gap-x-5 gap-y-2 text-[13px]", className)}>
       {items.map(([name, value]) => (
         <div key={name} className="contents">
           <dt className="label pt-0.5 text-muted-foreground">{name}</dt>

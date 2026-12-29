@@ -12,6 +12,7 @@ export function researchHref(target: Resolved, primary: string | null): string {
     case "change_condition":
     case "framing":
     case "synthesis":
+    case "pivot":
       // They have no place in the graph, because the run records no link to them.
       return href("research/argument");
     default:

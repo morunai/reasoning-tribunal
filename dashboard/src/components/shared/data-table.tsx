@@ -30,7 +30,7 @@ export function DataTable<Row>({
 }) {
   return (
     <div role="region" aria-label={label} tabIndex={0} className="overflow-x-auto outline-offset-[-2px]">
-      <Table aria-label={label} className={cn("text-[13.5px]", className)}>
+      <Table aria-label={label} className={cn("text-[13px]", className)}>
         <TableHeader>
           <TableRow className="border-border hover:bg-transparent">
             {columns.map((column) => (

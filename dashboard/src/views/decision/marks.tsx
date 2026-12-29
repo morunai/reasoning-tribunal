@@ -17,7 +17,7 @@ const GLYPH = {
 
 function Stamp({ glyph, className, title, children }: { glyph: keyof typeof GLYPH; className: string; title: string; children: ReactNode }) {
   return (
-    <span title={title} className={cn("label inline-flex items-center gap-1.5 rounded-[6px] border px-2 py-0.5 text-[12.5px]!", className)}>
+    <span title={title} className={cn("label inline-flex items-center gap-1.5 rounded-[6px] border px-2 py-0.5 text-[13px]!", className)}>
       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden className="size-2.5 flex-none">
         {GLYPH[glyph]}
       </svg>
@@ -81,9 +81,6 @@ export function Reasons({ items, className }: { items: readonly ReasonedText[]; 
     </ul>
   );
 }
-
-/** A small square: filled when a condition is on. Always next to the word. */
-export const Pip = ({ on }: { on: boolean }) => <span aria-hidden className={cn("inline-block size-2 flex-none rounded-[2px] border border-primary-fill", on && "bg-primary-fill")} />;
 
 /** Whether a step can be taken back: an arrow that returns, or one that ends at a wall, and the words. */
 export const UndoMark = ({ reversible, className }: { reversible: boolean; className?: string }) => (

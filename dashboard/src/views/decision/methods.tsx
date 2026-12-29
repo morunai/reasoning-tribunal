@@ -142,7 +142,7 @@ export function Methods({ decision, names }: { decision: Decision; names: Names 
     );
 
   return (
-    <DisclosureSection id="methods" title="What each method recommends" hint={`${columns.length} verdicts, ${same ? "the same option" : `${choices.length} different options`}`} origin="decision_recommendation">
+    <DisclosureSection id="methods" title="What each method recommends" hint={`${columns.length} verdicts, ${same ? "the same kind of option" : `${choices.length} different options`}`}>
       <p className="measure type-note text-muted-foreground">
         The order is fixed and is not a ranking. Methods that agree can share the same mistake, so agreement is not confirmation.{" "}
         {bundle.decision_study && (
@@ -156,7 +156,7 @@ export function Methods({ decision, names }: { decision: Decision; names: Names 
         <summary className="w-fit text-primary">Where they agree and differ, and each verdict in full</summary>
         <div className="panel mt-3 grid p-0! @3xl:grid-cols-2">
           <div className="p-5">
-            <h3 className="mb-2.5 text-[15px] font-medium">Where they agree</h3>
+            <h3 className="mb-2.5 text-[16px] font-medium">Where they agree</h3>
             <ul className="space-y-2">
               {same && <li>All are recorded under the same option: {names.option(choices[0]!.option)}</li>}
               {conditions.all.map((id) => (
@@ -173,7 +173,7 @@ export function Methods({ decision, names }: { decision: Decision; names: Names 
             </ul>
           </div>
           <div className="border-border p-5 @max-3xl:border-t @3xl:border-l">
-            <h3 className="mb-2.5 text-[15px] font-medium">Where they differ</h3>
+            <h3 className="mb-2.5 text-[16px] font-medium">Where they differ</h3>
             <ul className="space-y-2">
               {!same &&
                 choices.map(({ option, columns: by }) => (

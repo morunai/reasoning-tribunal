@@ -150,7 +150,7 @@ export function Select({
         onKeyDown={onKeyDown}
         className={cn("field flex w-full items-center gap-2 text-left", inline && "h-8 w-auto", open && "border-foreground")}
       >
-        {current?.code && <span className="font-mono text-[12px] text-foreground">{current.code}</span>}
+        {current?.code && <span className="font-mono text-[13px] text-foreground">{current.code}</span>}
         <span className="min-w-0 flex-1 truncate">{current?.label ?? "Choose"}</span>
         <ChevronDown aria-hidden className="size-3.5 flex-none text-muted-foreground" />
       </button>
@@ -163,7 +163,7 @@ export function Select({
           aria-labelledby={`${id}-label`}
           // Keeps the focus on the button while the list is used with the pointer.
           onMouseDown={(event) => event.preventDefault()}
-          className="fixed inset-auto m-0 float overflow-y-auto rounded-panel! p-1 text-[13.5px] text-foreground"
+          className="fixed inset-auto m-0 float overflow-y-auto rounded-panel! p-1 text-[14px] text-foreground"
         >
           {choices.map((choice, i) => (
             <div key={choice.value} role="presentation">
@@ -184,7 +184,7 @@ export function Select({
                   i === selected && "font-medium text-strong",
                 )}
               >
-                {choice.code && <span className="font-mono text-[12px] whitespace-nowrap">{choice.code}</span>}
+                {choice.code && <span className="font-mono text-[13px] whitespace-nowrap">{choice.code}</span>}
                 <span className="truncate">{choice.label}</span>
               </div>
             </div>

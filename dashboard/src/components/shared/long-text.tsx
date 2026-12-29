@@ -1,5 +1,7 @@
 /** The first sentence or paragraph, and the rest behind a line that opens it. Texts of ordinary length are shown whole. */
 
+import { langOf } from "@/lib/format";
+
 const LONG = 320;
 
 /**
@@ -21,20 +23,6 @@ export function splitHeadline(text: string): [first: string, rest: string | null
   return turn ? [text.slice(0, turn.index + 1).trim(), text.slice(turn.index + turn[0].length).trim()] : [lead, null];
 }
 
-/**
- * Whole sentences up to about `limit` characters, at least one, and the rest. A rest of a few words is not worth a
- * step of its own, so it stays with the lead.
- */
-export function splitWithin(text: string, limit: number): [lead: string, rest: string | null] {
-  let [lead, rest] = splitLead(text);
-  while (rest !== null) {
-    const [next, more] = splitLead(rest);
-    if (lead.length + next.length > limit && rest.length > 60) break;
-    [lead, rest] = [`${lead} ${next}`, more];
-  }
-  return [lead, rest];
-}
-
 /** Splits after the first full sentence. Null when the text is short or has no such place. */
 export function firstSentence(text: string): [first: string, rest: string] | null {
   if (text.length <= LONG) return null;
@@ -50,12 +38,19 @@ export function firstParagraph(text: string): [first: string, rest: string] | nu
 
 export function LongText({ text, rest, by = "sentence", className }: { text: string; rest: string; by?: "sentence" | "paragraph"; className?: string }) {
   const parts = (by === "paragraph" ? firstParagraph : firstSentence)(text);
-  if (!parts) return <p className={className}>{text}</p>;
+  if (!parts)
+    return (
+      <p lang={langOf(text)} className={className}>
+        {text}
+      </p>
+    );
   return (
-    <div className={className}>
+    <div lang={langOf(text)} className={className}>
       <p>{parts[0]}</p>
       <details className="disclosure mt-1">
-        <summary className="w-fit text-primary">{rest}</summary>
+        <summary lang="en" className="w-fit text-primary">
+          {rest}
+        </summary>
         <p className="mt-1 whitespace-pre-line">{parts[1]}</p>
       </details>
     </div>

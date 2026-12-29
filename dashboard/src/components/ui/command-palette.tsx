@@ -94,7 +94,7 @@ function List({ query, search, empty, onDone }: Pick<CommandPaletteProps, "searc
                     aria-selected={i === at}
                     onPointerMove={() => i !== at && setActive(i)}
                     onClick={() => onDone(command.onSelect)}
-                    className={cn("flex min-h-10.5 cursor-pointer items-center gap-3 rounded-[9px] px-2.5 py-1.5 text-[14.5px] leading-snug pointer-coarse:min-h-12", i === at && "bg-accent text-strong")}
+                    className={cn("flex min-h-10.5 cursor-pointer items-center gap-3 rounded-[9px] px-2.5 py-1.5 text-[14px] leading-snug pointer-coarse:min-h-12", i === at && "bg-accent text-strong")}
                   >
                     <span aria-hidden className="grid w-4 flex-none place-items-center text-muted-foreground [&_svg]:size-4">
                       {command.icon}

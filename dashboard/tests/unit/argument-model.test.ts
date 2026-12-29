@@ -3,7 +3,7 @@ import type { Change } from "../../src/lib/bundle-types";
 import { createResolver } from "../../src/lib/resolver";
 import { claimLine, opening } from "../../src/research/argument/claim";
 import { factsOf, phrase, quotedIn, stateWords } from "../../src/research/argument/facts";
-import { close, createModel, FIRST, LIMIT, open, openedStep, outline, reach, shown, stage, STAGES, startView, stepsOf, wayTo, type Facet, type Model, type View } from "../../src/research/argument/model";
+import { close, createModel, deeper, FIRST, LIMIT, open, openedStep, openWay, outline, reach, shown, stage, STAGES, startView, stepsOf, wayTo, type Facet, type Model, type View } from "../../src/research/argument/model";
 import { beyondWords, countWords, edgeNote, facetName, RELATION, UPWARDS } from "../../src/research/argument/words";
 import { demo } from "../fixtures/bundles";
 import { edge, large, node, small } from "./argument-fixture";
@@ -34,6 +34,30 @@ describe("the start", () => {
     }
     // Two that name each other have no top. One of them is an entrance.
     expect(model.groups.find((group) => group.id === "rest")!.roots.map((id) => model.items.get(id)!.ref)).toEqual(["b.S9", "b.S7"]);
+  });
+});
+
+describe("what lies further down", () => {
+  const { run } = runs.find(({ arm }) => arm === "D")!;
+  const whole = createModel(run.graph, run.changes);
+  const root = "answer:answer";
+  const start = startView(whole, root);
+
+  it("is counted where the cards on screen have none, the serious ones first", () => {
+    expect(stage(whole, root, start, "challenges", LIMIT).count).toBe(0);
+    const below = deeper(whole, root, start, "challenges", run.answer.serious_challenges);
+    expect(below.length).toBeGreaterThan(0);
+    for (const id of below) expect(run.answer.serious_challenges).toContain(whole.items.get(id)!.ref);
+    expect(deeper(whole, root, start, "challenges").length).toBeGreaterThanOrEqual(below.length);
+  });
+
+  it("is reached in one go, within the limit", () => {
+    for (const id of deeper(whole, root, start, "challenges")) {
+      const { view } = openWay(whole, root, start, id, LIMIT);
+      const { ids } = shown(whole, root, view);
+      expect([...ids]).toContain(id);
+      expect([...ids].length).toBeLessThanOrEqual(LIMIT);
+    }
   });
 });
 

@@ -29,10 +29,10 @@ export function BarPanel({
   return (
     <figure className="min-w-0">
       <figcaption className="mb-3">
-        <h3 className="text-[15px] font-medium tracking-[-0.012em]">
+        <h2 className="text-[16px] font-medium tracking-[-0.012em]">
           {title}
           {unit && <span className="label ml-2 font-normal text-muted-foreground">{unit}</span>}
-        </h3>
+        </h2>
         {note && <p className="type-note measure text-muted-foreground">{note}</p>}
       </figcaption>
       <BarSet label={unit ? `${title}, ${unit}` : title} bars={bars} max={max} />

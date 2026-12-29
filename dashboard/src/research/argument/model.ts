@@ -288,6 +288,43 @@ export function stage(model: Model, root: string, view: View, which: Stage, limi
   };
 }
 
+/**
+ * Where the objects of one step stand that are beneath the conclusion but not on screen, so that "0" is never the whole
+ * answer. `first`: only these count, when any of them is there, such as the serious challenges that the run names itself.
+ */
+export function deeper(model: Model, root: string, view: View, facet: Facet, first: readonly string[] = []): string[] {
+  const here = new Set(shown(model, root, view).ids);
+  const below = [...reach(model, root)].flatMap((id) => stepsOf(model, id).flatMap((step) => (step.facet === facet ? step.children.map((child) => child.id) : [])));
+  const hidden = [...new Set(below)].filter((id) => !here.has(id));
+  const named = hidden.filter((id) => first.includes(model.items.get(id)!.ref));
+  return named.length ? named : hidden;
+}
+
+/** Opens every step on the shortest way from the conclusion to an object. */
+export function openWay(model: Model, root: string, view: View, id: string, limit = Infinity): { view: View; closed: number } {
+  const from = new Map<string, { id: string; facet: Facet; at: number }>();
+  const queue = [root];
+  for (let i = 0; i < queue.length && !from.has(id); i += 1) {
+    for (const { facet, children } of stepsOf(model, queue[i]!)) {
+      children.forEach((child, at) => {
+        if (child.id === root || from.has(child.id)) return;
+        from.set(child.id, { id: queue[i]!, facet, at });
+        queue.push(child.id);
+      });
+    }
+  }
+  const way: { id: string; facet: Facet; at: number }[] = [];
+  for (let step = from.get(id); step; step = from.get(step.id)) way.unshift(step);
+  let [next, closed] = [view, 0];
+  for (const { id: at, facet, at: position } of way) {
+    if (openedStep(next, at, facet) && position < FIRST) continue;
+    const opened = open(model, root, next, { id: at, facet, all: position >= FIRST }, limit);
+    next = opened.view;
+    closed += opened.closed;
+  }
+  return { view: next, closed };
+}
+
 export interface Row {
   /** Unique within the outline. One object can stand in several places. */
   key: string;

@@ -1,10 +1,9 @@
-/** What the Reader tells, worked out once for the open bundle: `const { digest, run, outline, citations } = useReader()`. */
+/** What the Reader tells, worked out once for the open bundle: `const { digest, run, outline } = useReader()`. */
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
 import { useBundle } from "@/app/bundle-context";
 import type { Arm, Bundle, Digest, TribunalRun } from "@/lib/bundle-types";
-import { createCitations, digestFor, readerOutline, type Citations, type ReaderOutline } from "@/lib/narrative";
+import { digestFor, readerOutline, type ReaderOutline } from "@/lib/narrative";
 import { presentSections, type PresentSection } from "./parts";
-import { readerRefs } from "./refs";
 
 export interface ReaderState {
   bundle: Bundle;
@@ -19,14 +18,12 @@ export interface ReaderState {
   outline: ReaderOutline;
   /** Present sections in reading order. */
   sections: PresentSection[];
-  /** The numbers of this page. Sections use `<Cite>` and never need this. */
-  citations: Citations;
 }
 
 const Context = createContext<ReaderState | null>(null);
 
 export function ReaderProvider({ children }: { children: ReactNode }) {
-  const { bundle, resolver } = useBundle();
+  const { bundle } = useBundle();
   const [lang, setLang] = useState<string | undefined>(undefined);
   const state = useMemo((): ReaderState => {
     const digest = digestFor(bundle, lang);
@@ -42,9 +39,8 @@ export function ReaderProvider({ children }: { children: ReactNode }) {
       run,
       outline,
       sections: presentSections(outline),
-      citations: createCitations(resolver, { refs: readerRefs(bundle, digest, run), arm: outline.arm ?? undefined }),
     };
-  }, [bundle, resolver, lang]);
+  }, [bundle, lang]);
   return <Context value={state}>{children}</Context>;
 }
 

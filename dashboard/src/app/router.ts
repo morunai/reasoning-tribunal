@@ -64,6 +64,9 @@ const Kept = createContext<string | null>(null);
  */
 export const KeptAddress = Kept.Provider;
 
+/** The address as it stands in the bar, also where two spellings mean one place. */
+export const useAddress = () => useSyncExternalStore(subscribe, () => window.location.hash);
+
 export function useLocation(): Location {
   const live = useSyncExternalStore(subscribe, () => window.location.hash);
   return parseHash(useContext(Kept) ?? live);

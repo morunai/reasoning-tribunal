@@ -68,7 +68,7 @@ function Row({ row, hypotheses, open, toggle }: { row: MatrixRow; hypotheses: Hy
         </span>
         <p className={cn("mt-1 type-note leading-snug", !open && "line-clamp-2")}>{target?.text ?? "This reference leads to nothing in the bundle."}</p>
         {notesOf(row).map((note, i) => (
-          <p key={i} className="mt-1.5 border-l border-dashed border-dash pl-2 type-note leading-snug font-medium">
+          <p key={i} className="mt-1.5 border-l border-border pl-2 type-note leading-snug font-medium">
             {note}
           </p>
         ))}
@@ -117,7 +117,7 @@ export function LinkTable({ hypotheses, matrix }: { hypotheses: Hypothesis[]; ma
           {allOpen ? "Close all notes" : "Open all notes"}
         </Button>
       </div>
-      <div ref={box} onScroll={look} role="region" aria-label="Comparison of hypotheses" tabIndex={0} className="max-h-[85dvh] overflow-auto rounded-panel border border-dashed border-dash print:max-h-none">
+      <div ref={box} onScroll={look} role="region" aria-label="Comparison of hypotheses" tabIndex={0} className="max-h-[85dvh] overflow-auto rounded-panel border border-border print:max-h-none">
         <table className="w-full border-collapse type-note">
           <caption className="sr-only">Which item each hypothesis cites, on which side, and what a reviewer made of the link</caption>
           <thead>

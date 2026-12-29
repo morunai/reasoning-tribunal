@@ -203,3 +203,21 @@ test("pages of passages", async ({ page }) => {
   await page.goto("/#/research/evidence?show=extra%3A150");
   await expect(page.locator('[data-entry="extra:150"]')).toBeFocused();
 });
+
+test("on paper the argument is the outline, whole, without its controls", async ({ page }) => {
+  await page.setViewportSize(wide);
+  await page.goto("/#/research/argument");
+  await expect(card(page, "finding:F2")).toBeVisible();
+  await page.emulateMedia({ media: "print" });
+  // The width of A4 without its margins.
+  await page.setViewportSize({ width: 658, height: 1000 });
+  await expect(page.locator(".arg-map")).toBeHidden();
+  await expect(page.getByRole("combobox", { name: "Start from" })).toBeHidden();
+  await expect(page.getByRole("button", { name: "Start over" })).toBeHidden();
+  await expect(page.getByRole("heading", { name: "Argument, run D" })).toBeVisible();
+  await expect(page.getByRole("treeitem").first()).toContainText("The record does not support turning the job down");
+  const rows = page.getByRole("treeitem");
+  expect(await rows.count()).toBeGreaterThan(5);
+  const over = await rows.evaluateAll((all) => all.filter((row) => [row, ...row.querySelectorAll("p")].some((e) => e.getBoundingClientRect().right > window.innerWidth + 1 || e.scrollWidth > e.clientWidth + 1)).map((row) => row.textContent));
+  expect(over).toEqual([]);
+});

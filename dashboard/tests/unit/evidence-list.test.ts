@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createResolver } from "../../src/lib/resolver";
-import { citedIn, grouped, ordered, pieces, quotedWords, wordsOfRun } from "../../src/research/evidence/model";
+import { citedIn, grouped, ordered, pieces, quotedWords, readingsOf, wordsOfRun } from "../../src/research/evidence/model";
 import { demo, full } from "../fixtures/bundles";
 
 const bundle = demo();
@@ -51,5 +51,17 @@ describe("order", () => {
     expect(sorted.slice(0, 3).map((e) => e.id)).toEqual(["E0001", "E0002", "E0003"]);
     expect(sorted.slice(3)).toEqual(entries.filter((e) => !e.sent));
     expect(ordered(entries, "quoted", (e) => (e.id === "E0002" ? 1 : 0))[0]!.id).toBe("E0002");
+  });
+});
+
+describe("words that the readers classed differently", () => {
+  it("stand at the passage they are from, with how each of them read them", () => {
+    const found = readingsOf(run, bundle.case.entries);
+    expect([...found.values()].flat()).toHaveLength(run.reading_conflicts.length);
+    expect(found.get("context:15")).toHaveLength(2);
+    expect(found.get("context:9")).toEqual([
+      { text: "Things have been odd since the winter anyway.", ways: [{ ref: "claude.C13", by: "claude", kind: "reported_event" }, { ref: "codex.C14", by: "codex", kind: "stated_belief" }] },
+    ]);
+    for (const [id, readings] of found) for (const { text } of readings) expect(bundle.case.entries.find((e) => e.id === id)!.text).toContain(text);
   });
 });

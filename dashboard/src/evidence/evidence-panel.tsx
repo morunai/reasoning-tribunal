@@ -1,23 +1,21 @@
 /**
- * The evidence behind one object. Beside the page on wide screens, where the page stays usable; over it on narrower
- * ones, from the side or, on phones, from below. Closing it gives back the focus and the scroll position.
+ * The evidence behind one object. Beside the page on wide screens, where the page makes room for it and stays usable; over
+ * it on narrower ones, from the side or, on phones, from below. Closing it gives back the focus and the scroll position.
  */
 import { ArrowLeft, ArrowRight, Check, ChevronDown, ChevronUp, Copy, Pin, PinOff, X } from "lucide-react";
-import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { ArmScope } from "@/app/arm-context";
 import { useBundle } from "@/app/bundle-context";
 import { focusAfter } from "@/app/focus";
 import { useLocation } from "@/app/router";
 import { useMedia } from "@/app/use-media";
-import { Facts } from "@/components/shared/layout";
 import { LayerMark } from "@/components/shared/layer-mark";
-import { LongText } from "@/components/shared/long-text";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Sheet, shouldDismiss } from "@/components/ui/knowns/sheet";
+import { langOf } from "@/lib/format";
 import { KIND } from "@/lib/labels";
 import type { Resolved } from "@/lib/resolver";
 import { cn } from "@/lib/utils";
-import { useReader } from "@/reader/reader-context";
 import { claimOf, Details, Status } from "./details";
 import { useEvidence } from "./evidence-context";
 import { researchHref } from "./research-link";
@@ -93,7 +91,8 @@ function Dossier({ target, title, actions, takeFocus = false, onPull }: { target
     if (takeFocus) heading.current?.focus({ preventScroll: true });
     if (body.current) body.current.scrollTop = 0;
   }, [target.id, takeFocus]);
-  const [claim, rest] = claimOf(target);
+  const [claim] = claimOf(target);
+  const reading = !useLocation().path.startsWith("research");
   const quote = quoteOf(target);
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-object={target.id} data-current-object={takeFocus || undefined}>
@@ -110,22 +109,13 @@ function Dossier({ target, title, actions, takeFocus = false, onPull }: { target
           <div key={target.id} className="appear">
             <h2 ref={heading} tabIndex={-1} className="type-section">
               <span className="label mb-1.5 block text-muted-foreground">{KIND[target.kind]}</span>
-              {claim}
+              <span lang={target.kind === "pivot" ? target.lang : langOf(claim)}>{claim}</span>
             </h2>
-            {rest && <LongText text={rest} by="paragraph" rest="The rest of the recorded words" className="type-small mt-3 whitespace-pre-line text-muted-foreground" />}
             <div className="mt-3 mb-6 flex flex-wrap items-center gap-x-4 gap-y-1.5">
               <LayerMark origin={target.origin} />
               <Status target={target} />
             </div>
-            <Details target={target} />
-            <div className="mt-2 border-t border-border pt-4">
-              <Facts
-                items={[
-                  ["On record as", <span className="machine">{target.ref}</span>],
-                  ...(target.arm ? ([["In run", <span className="machine">{target.arm}</span>]] as [string, ReactNode][]) : []),
-                ]}
-              />
-            </div>
+            <Details key={String(reading)} target={target} reading={reading} />
           </div>
         </ArmScope>
       </div>
@@ -140,16 +130,14 @@ function Dossier({ target, title, actions, takeFocus = false, onPull }: { target
 }
 
 function Current({ canPin, onPull }: { canPin: boolean; onPull?: () => void }) {
-  const { current, back, close, replace, pinned, pin } = useEvidence();
-  const { citations } = useReader();
+  const { current, trail, back, close, replace, pinned, pin } = useEvidence();
   const reading = !useLocation().path.startsWith("research");
   if (!current) return null;
-  // In the Reader the panel can walk along the numbers of the page.
-  const sources = reading ? citations.list().filter((c) => c.target) : [];
-  const at = sources.findIndex((c) => c.target!.id === current.id);
+  // Everything that stands behind the same sentence, one after the other.
+  const at = trail.length > 1 ? trail.indexOf(current.id) : -1;
   const step = (by: 1 | -1) => {
-    const next = sources[at + by];
-    if (next) replace(next.target!.id);
+    const next = trail[at + by];
+    if (next) replace(next);
   };
   const tool = { variant: "ghost", size: "sm" } as const;
   return (
@@ -160,7 +148,7 @@ function Current({ canPin, onPull }: { canPin: boolean; onPull?: () => void }) {
       title={
         at >= 0 ? (
           <>
-            Source <span className="machine">{sources[at]!.number}</span>
+            Evidence <span className="tabular-nums">{at + 1}</span> of <span className="tabular-nums">{trail.length}</span>
           </>
         ) : (
           "Evidence"
@@ -172,7 +160,7 @@ function Current({ canPin, onPull }: { canPin: boolean; onPull?: () => void }) {
           {at >= 0 && (
             <>
               <Button {...tool} aria-label="Previous source" title="Previous source" aria-disabled={at === 0} className="aria-disabled:opacity-40" onClick={() => step(-1)} icon={<ChevronUp />} />
-              <Button {...tool} aria-label="Next source" title="Next source" aria-disabled={at === sources.length - 1} className="aria-disabled:opacity-40" onClick={() => step(1)} icon={<ChevronDown />} />
+              <Button {...tool} aria-label="Next source" title="Next source" aria-disabled={at === trail.length - 1} className="aria-disabled:opacity-40" onClick={() => step(1)} icon={<ChevronDown />} />
             </>
           )}
           {canPin && !reading && pinned?.id !== current.id && (
@@ -195,7 +183,19 @@ function Current({ canPin, onPull }: { canPin: boolean; onPull?: () => void }) {
   );
 }
 
-export const PANEL_BESIDE = "(min-width: 1100px)";
+/** Only where a page of 860 px or more is left beside it. */
+const PANEL_BESIDE = "(min-width: 1340px)";
+
+/** While the panel stands beside the page, `html[data-panel]` makes the page give it its width (index.css). */
+function useRoom(taken: boolean) {
+  const { settle } = useEvidence();
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    if (root.hasAttribute("data-panel") === taken) return;
+    settle(() => root.toggleAttribute("data-panel", taken));
+  }, [taken, settle]);
+  useLayoutEffect(() => () => document.documentElement.removeAttribute("data-panel"), []);
+}
 
 export function EvidencePanel() {
   const wide = useMedia(PANEL_BESIDE);
@@ -203,6 +203,7 @@ export function EvidencePanel() {
   const { current, pinned, pin, close } = useEvidence();
   const { path, params } = useLocation();
   const open = current !== null;
+  useRoom(wide && (open || pinned !== null));
 
   // On a narrow screen the sheet covers the page, so going to another place closes it.
   const place = `${path}?${params}`;

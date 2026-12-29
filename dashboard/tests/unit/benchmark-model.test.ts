@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { TribunalRun } from "../../src/lib/bundle-types";
-import { aheadOf, armName, changedBy, choiceText, criterionName, groupArms, listed, multiple, multipleText, studySummary, tokenMultiple } from "../../src/views/benchmark/model";
+import { aheadOf, changedBy, choiceText, criterionName, groupArms, listed, multiple, multipleText, studySummary, tokenMultiple } from "../../src/views/benchmark/model";
 import { demo, full } from "../fixtures/bundles";
 
 const run = (id: string, bundle = demo()): TribunalRun => bundle.arms.find((a) => a.id === id)!.tribunal!;
@@ -53,16 +53,16 @@ describe("the decision study", () => {
   it("says that the methods agree without calling that right", () => {
     const summary = studySummary(demo().decision_study!);
     expect(summary.choices).toEqual([{ option: "O4", arms: ["S1", "S2", "S3"] }]);
-    expect(choiceText(summary)).toBe("S1, S2 and S3 chose the same option. That does not show that it is right.");
+    expect(choiceText(summary)).toBe("All three methods came to the same kind of option. That does not show that it is right.");
     expect(summary.conditions).toEqual([{ arm: "S1", ids: [] }, { arm: "S2", ids: [] }, { arm: "S3", ids: ["A1", "A4", "A5", "A6"] }]);
   });
   it("keeps different options and missing verdicts apart, in the order of the study", () => {
     const study = full().decision_study!;
     const summary = studySummary(study);
     expect(summary.choices).toEqual([{ option: "accept", arms: ["S1"] }, { option: "stay", arms: ["S2"] }]);
-    expect(choiceText(summary)).toBe("The methods chose different options. S3 gave no verdict.");
+    expect(choiceText(summary)).toBe("The methods chose different options. One gave no verdict.");
     expect(summary.lists.at(-1)).toEqual({ arm: "S3", reasons: null, reversals: null, actions: null, objections: 2, relevant: 1, unjudged: 1 });
-    expect(choiceText(studySummary({ arms: study.arms.slice(1) }))).toBe("Only S2 gave a verdict. S3 gave no verdict.");
+    expect(choiceText(studySummary({ arms: study.arms.slice(1) }))).toBe("Only one of two methods gave a verdict.");
     expect(choiceText(studySummary({ arms: study.arms.slice(2) }))).toBe("No method gave a verdict.");
   });
   it("compares what the reasons cite", () => {
@@ -77,10 +77,6 @@ describe("the decision study", () => {
 });
 
 describe("names", () => {
-  it("says what was done without the letter of the arm", () => {
-    expect(demo().arms.map(armName)).toEqual(["Claude, one call", "Codex, one call", "Claude, checking itself", "Codex, checking itself", "Two models, no review", "Two models, with review"]);
-    expect(armName({ kind: "tribunal", participants: ["claude:x", "claude:x", "codex:y"] })).toBe("Three participants, with review");
-  });
   it("makes a criterion readable", () => {
     expect(criterionName("evidence_fidelity")).toBe("Evidence fidelity");
   });

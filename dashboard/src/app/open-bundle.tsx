@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
+import { Sheet } from "@/components/ui/knowns/sheet";
 import { useBundleState } from "./bundle-context";
 
 /** Lets the reader choose a bundle file. The browser reads it; it is not uploaded, copied or remembered. */
@@ -72,20 +73,45 @@ export function DropTarget() {
   );
 }
 
-export function LoadFailure() {
-  const { failure, bundle, dismissFailure, openDefault } = useBundleState();
-  if (!failure) return null;
+/** A file that could not be opened while another bundle is open. */
+export function FailureDialog({ open }: { open: boolean }) {
+  const { dismissFailure } = useBundleState();
   return (
-    <div role="alert">
-      <h1 className="type-title">The bundle could not be opened</h1>
+    <Sheet bare open={open} onOpenChange={(next) => !next && dismissFailure()} role="alertdialog" label="The bundle could not be opened" side="right" className="w-[min(34rem,100vw)] border-border-strong">
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-6 sm:p-8">
+        <LoadFailure />
+      </div>
+    </Sheet>
+  );
+}
+
+/** Why a file could not be opened. The whole page while nothing is open, otherwise the content of the dialog above. */
+export function LoadFailure() {
+  const { failure: now, bundle, dismissFailure, openDefault } = useBundleState();
+  // Kept while the dialog slides out.
+  const last = useRef(now);
+  if (now) last.current = now;
+  const failure = now ?? last.current;
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (now) heading.current?.focus();
+  }, [now]);
+  if (!failure) return null;
+  const Heading = bundle ? "h2" : "h1";
+  const Part = bundle ? "h3" : "h2";
+  return (
+    <div role={bundle ? undefined : "alert"}>
+      <Heading ref={heading} tabIndex={-1} className="type-title outline-none">
+        The bundle could not be opened
+      </Heading>
       <p className="measure mt-2">{failure.summary}</p>
       {failure.problems.length > 0 && (
         <>
-          <h2 className="mt-7 type-section border-t border-border pt-5">What does not match the format</h2>
+          <Part className="mt-7 type-section border-t border-border pt-5">What does not match the format</Part>
           <ul className="mt-2 divide-y divide-border">
             {failure.problems.map((problem) => (
               <li key={`${problem.path} ${problem.message}`} className="grid gap-x-6 py-2 text-[13px] sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-                <code className="font-mono text-[12px] break-all">{problem.path}</code>
+                <code className="font-mono text-[13px] break-all">{problem.path}</code>
                 <span className="break-words">{problem.message}</span>
               </li>
             ))}

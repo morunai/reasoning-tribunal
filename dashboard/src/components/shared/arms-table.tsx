@@ -5,7 +5,7 @@ import { DataTable } from "./data-table";
 
 const partial = (total: Total) =>
   total.reported < total.of && total.sum !== null ? (
-    <span className="block text-[12px] text-muted-foreground">
+    <span className="block text-[13px] text-muted-foreground">
       {total.reported} of {total.of} calls
     </span>
   ) : null;
@@ -18,7 +18,7 @@ export function ArmsTable({ arms }: { arms: Arm[] }) {
       rows={arms}
       rowKey={(arm) => arm.id}
       columns={[
-        { id: "id", header: "Arm", cell: (arm) => <span className="font-mono text-[12px] whitespace-nowrap">{arm.id}</span> },
+        { id: "id", header: "Arm", cell: (arm) => <span className="font-mono text-[13px] whitespace-nowrap">{arm.id}</span> },
         { id: "label", header: "What was done", cell: (arm) => arm.label, className: "min-w-44" },
         {
           id: "status",
@@ -26,7 +26,7 @@ export function ArmsTable({ arms }: { arms: Arm[] }) {
           cell: (arm) => (
             <>
               {ARM_STATUS[arm.status]}
-              {arm.error && <span className="block text-[12px] text-critical">{arm.error.kind}</span>}
+              {arm.error && <span className="block text-[13px] text-critical">{arm.error.kind}</span>}
             </>
           ),
         },

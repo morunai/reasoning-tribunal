@@ -92,7 +92,7 @@ export function Strip({ weeks, most, gaps, period, bounds, onChange }: { weeks: 
               <div className="pointer-events-none absolute top-0 left-0 bg-background/70" style={{ width: x(shown.from), height: HEIGHT }} />
               <div className="pointer-events-none absolute top-0 right-0 bg-background/70" style={{ left: x(shown.to + 1), height: HEIGHT }} />
               <div className="pointer-events-none absolute top-0 border-y-2 border-primary-fill" style={{ left: x(shown.from), width: x(shown.to + 1) - x(shown.from), height: HEIGHT }} />
-              <span className="absolute top-[3px] left-4 bg-panel px-1 text-[12.5px] leading-[14px] text-muted-foreground">full height: {plural(most, "excerpt")} in one week</span>
+              <span className="absolute top-[3px] left-4 bg-panel px-1 text-[11px] leading-[14px] text-muted-foreground">full height: {plural(most, "excerpt")} in one week</span>
             </div>
             {(["from", "to"] as const).map((edge) => (
               <div

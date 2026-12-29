@@ -5,6 +5,8 @@ import type {
   Challenge,
   ChangeValue,
   Decision,
+  Digest,
+  DigestReview,
   Origin,
   Quote,
   ReasonedText,
@@ -16,7 +18,9 @@ import { bytes, dollars, duration, integer, plural, ratio, utc } from "./format"
 import {
   ARM_STATUS,
   AUDIT_ISSUE,
+  CLAIM_KIND,
   CONCESSION,
+  CONDITION,
   EPISTEMIC,
   FLOOR,
   ISSUE,
@@ -31,8 +35,9 @@ import {
   STATUS,
   SYNTHESIS,
 } from "./labels";
-import { tribunalArms } from "./resolver";
-import { armAnswer, conditionLabels, evidenceSize, METRICS, negativeText, referenceArm, scoresDiffer, scoresOf, studyOptions, studyReference, tallyLinks, tallyText } from "./selectors";
+import { digestCheck } from "./narrative";
+import { createResolver, tribunalArms } from "./resolver";
+import { armAnswer, conditionLabels, conditionState, evidenceSize, METRICS, negativeText, referenceArm, scoresDiffer, scoresOf, studyOptions, studyReference, tallyLinks, tallyText } from "./selectors";
 
 /** Text of the bundle inside Markdown: shown as it is, never read as markup. */
 const esc = (text: string) =>
@@ -81,6 +86,7 @@ export function researchSections(bundle: Bundle, { links = false }: ReportOption
     add(...blocks);
   };
   const runs = tribunalArms(bundle);
+  const resolver = createResolver(bundle);
 
   /** References of one run. In the text as a whole a bare F3 would be ambiguous between runs, so links carry the arm. */
   const refs = (arm: string | null) => {
@@ -342,6 +348,54 @@ null,
   const conditions = conditionLabels(bundle);
   const named = (id: string) => (conditions.has(id) ? `${line(id)} ${line(conditions.get(id)!)}` : line(id));
 
+  for (const digest of bundle.digests ?? []) digestSection(digest);
+
+  /** The words that the Reader leads with, each with what it cites and whether a second model checked it. */
+  function digestSection(d: Digest) {
+    const check = digestCheck(d);
+    const review = ({ status, reviewer_model, note }: DigestReview) => `${REVIEW[status]}${reviewer_model ? ` (${line(reviewer_model)})` : ""}${note ? `: ${line(note)}` : ""}`;
+    const foot = (item: { refs: string[]; review: DigestReview }) => `Cites ${list(item.refs)}. Review: ${review(item.review)}.`;
+    const lines = (texts: string[]) => texts.map((text) => `- ${line(text)}`).join("\n");
+    section(
+      "post_hoc_analysis",
+      `## Plain-language account, written after the run (${line(d.lang)})`,
+      `Origin: post-hoc analysis, by ${line(d.provenance.author_model)}, ${utc(d.provenance.written_utc)}, from ${line(d.provenance.inputs.join(", ") || "sources that it does not name")}. ${line(d.provenance.note)}`,
+      `The Reader speaks in these words. They retell the record and are not part of it. A second model checked ${check.checked} of ${plural(check.total, "item")}${check.disputed ? ` and disputes ${check.disputed}` : ""}.`,
+      `**${line(d.title)}** ${line(d.question)}`,
+      "### Account: conclusion",
+      `**${line(d.conclusion.headline)}** ${line(d.conclusion.body)}`,
+      foot(d.conclusion),
+      "### Account: how well it is supported",
+      line(d.support.statement),
+      foot(d.support),
+    );
+    if (d.pivot) {
+      const { claim, claim_kind, sources, missing } = d.pivot;
+      add(
+        "### Account: what the case turns on",
+        `${line(claim)} (${CLAIM_KIND[claim_kind].toLowerCase()})`,
+        "Passages about it. That the words are there does not show that they support the claim.",
+        sources.map((s) => `- ${line(s.label)}: “${line(s.quote)}” (${list([s.quote_ref])})`).join("\n"),
+        missing ? `Not in the record: ${line(missing.label)}. ${line(missing.note)}` : "",
+        foot(d.pivot),
+      );
+    }
+    const part = <T extends { review: DigestReview }>(name: string, items: readonly T[], text: (item: T) => string, refs: (item: T) => string[]) => {
+      if (items.length) add(`### Account: ${name}`, items.map((item) => `- ${text(item)}\n  - ${foot({ refs: refs(item), review: item.review })}`).join("\n"));
+    };
+    part("what is uncertain", d.uncertain, (q) => `${line(q.text)}${q.who_could_answer ? ` Could answer: ${line(q.who_could_answer)}.` : ""}`, (q) => q.refs);
+    add("### Account: why it matters", line(d.why_it_matters.text), foot(d.why_it_matters));
+    part("key findings", d.key_findings, (f) => `**${line(f.title)}** ${line(f.text)} (${STATUS[f.status_word]})`, (f) => f.finding_refs);
+    part("what it revealed", d.revealed, (r) => `**${line(r.title)}** ${line(r.text)}`, (r) => r.refs);
+    part("what changed", d.changed, (c) => `**${line(c.title)}** (${list([c.change_ref])})\n  - Before: ${line(c.plain_before)}\n  - After: ${line(c.plain_after)}\n  - Why: ${line(c.why)}`, (c) => c.refs);
+    part("disagreements", d.disagreements, (x) => `**${line(x.topic)}**${x.sides.map((s) => `\n  - ${line(s.who)}: ${line(s.position)} (${list(s.refs)})`).join("")}\n  - Resolved: ${x.resolved}. ${line(x.how)}`, (x) => x.refs);
+    if (d.recommendation) {
+      const r = d.recommendation;
+      add("### Account: recommendation", `**${line(r.headline)}** It retells option ${line(r.chosen_option)} of the decision below. A recommendation, not a finding.`, "Why:", lines(r.why), "It holds only if:", lines(r.conditions) || "None stated.", "What to do:", lines(r.next_steps) || "None stated.", foot(r));
+    }
+    add("### Account: how it was done", line(d.method.text), "Its limits:", lines(d.method.limits) || "None stated.", foot(d.method));
+  }
+
   if (bundle.analysis) {
     const { provenance, hypotheses, decision } = bundle.analysis;
     section(
@@ -416,7 +470,7 @@ null,
     }
     add(
       "### Decision: assumptions, preferences and rules",
-      [...d.assumptions, ...d.preferences].map((c) => `- ${named(c.id)} (${c.default ? "on" : "off"} by default)`).join("\n") || "None.",
+      [...d.assumptions, ...d.preferences].map((c) => `- ${named(c.id)} (${CONDITION[c.default ? conditionState(c, resolver.resolveRef) : "off"].label.toLowerCase()})`).join("\n") || "None.",
       d.rules
         .map((r) => {
           const when = [...r.when.all.map(named), ...r.when.none.map((id) => `not: ${named(id)}`)];
@@ -523,14 +577,22 @@ function challenge(c: Challenge, one: (ref: string) => string, quoted: string): 
     .join("\n");
 }
 
-/** Pushes the headings of an embedded answer below the report's own. Code blocks are left alone. */
-export function lowerHeadings(markdown: string, by = 3): string {
+/** Pushes the headings of an embedded answer below the report's own: its highest one gets the level `top`. Code blocks are left alone. */
+export function lowerHeadings(markdown: string, top = 4): string {
   let fenced = false;
+  let highest = 6;
+  for (const text of markdown.split("\n")) {
+    if (/^\s*(```|~~~)/.test(text)) fenced = !fenced;
+    const marks = fenced ? null : /^#{1,6}(?=\s)/.exec(text);
+    if (marks) highest = Math.min(highest, marks[0].length);
+  }
+  const by = top - highest;
+  fenced = false;
   return markdown
     .split("\n")
     .map((text) => {
       if (/^\s*(```|~~~)/.test(text)) fenced = !fenced;
-      return fenced ? text : text.replace(/^(#{1,6})(?=\s)/, (marks) => "#".repeat(Math.min(6, marks.length + by)));
+      return fenced ? text : text.replace(/^(#{1,6})(?=\s)/, (marks) => "#".repeat(Math.max(1, Math.min(6, marks.length + by))));
     })
     .join("\n");
 }

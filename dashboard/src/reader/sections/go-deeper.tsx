@@ -1,4 +1,4 @@
-/** The door to Research: what each tool answers, and how much of it this bundle has. The written accounts stand first. */
+/** The door to Research: what each tool answers, and how much of it this bundle has. The written accounts stand first. A tool without material is left out here and stays in Research. */
 import { ArrowRight, ArrowUpRight } from "lucide-react";
 import { href } from "@/app/router";
 import { TOOLS } from "@/app/tools";
@@ -34,9 +34,8 @@ export function GoDeeper(_: SectionProps) {
         </Panel>
       )}
       <ul className="max-[699px]:border-t max-[699px]:border-border min-[700px]:grid min-[700px]:grid-cols-2 min-[700px]:gap-(--space-gap) min-[1000px]:grid-cols-4">
-        {TOOLS.map(({ id, label, hint, icon: Icon, has }) => {
+        {TOOLS.filter((tool) => tool.has(bundle)).map(({ id, label, hint, icon: Icon }) => {
           const door = doorOf(id, bundle, run);
-          const some = has(bundle);
           return (
             <li key={id} className="flex max-[699px]:border-b max-[699px]:border-border">
               <a
@@ -52,15 +51,11 @@ export function GoDeeper(_: SectionProps) {
                   <span className="type-small mt-1 block text-muted-foreground">{door?.question ?? hint}</span>
                 </span>
                 <span className="type-note text-muted-foreground max-[699px]:max-w-24 max-[699px]:text-right min-[700px]:mt-auto min-[700px]:pt-5">
-                  {!some ? (
-                    <span className="text-faint">Nothing in this bundle</span>
-                  ) : (
-                    door && (
-                      <>
-                        <span className="text-[17px] font-semibold tracking-[-0.02em] text-strong tabular-nums max-[699px]:block min-[700px]:mr-1.5 min-[700px]:text-[20px]">{integer(door.count)}</span>
-                        {door.unit}
-                      </>
-                    )
+                  {door && (
+                    <>
+                      <span className="text-[17px] font-semibold tracking-[-0.02em] text-strong tabular-nums max-[699px]:block min-[700px]:mr-1.5 min-[700px]:text-[20px]">{integer(door.count)}</span>
+                      {door.unit}
+                    </>
                   )}
                 </span>
               </a>

@@ -12,26 +12,33 @@ export interface Bar {
   value: number | null;
   /** The number as it is shown. For null, why there is none. */
   text: string;
-  /** Violet. At most one bar of a set: the one the text beside it speaks of. */
+  /** The strongest fill. At most one bar of a set: the one the text beside it speaks of. */
   marked?: boolean;
 }
 
 /** `max`: give the same one to sets that are compared with each other. Rows keep the order they come in. */
 export function BarSet({ label, bars, max, nameWidth = "9.5rem", className }: { label: string; bars: readonly Bar[]; max?: number; nameWidth?: string; className?: string }) {
   const most = max ?? Math.max(0, ...bars.map((bar) => bar.value ?? 0));
+  /** Room behind the longest bar, so that every number can stand at the end of its own. */
+  const room = Math.max(...bars.map((bar) => bar.text.length)) + 2;
   return (
-    <ul aria-label={label} className={cn("grid gap-3", className)} style={{ "--name": nameWidth } as CSSProperties}>
+    <ul aria-label={label} className={cn("grid gap-3", className)} style={{ "--name": nameWidth, "--room": `${room}ch` } as CSSProperties}>
       {bars.map((bar, i) => (
         <li
           key={bar.id ?? i}
           data-marked={bar.marked || undefined}
-          className="type-note grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 text-muted-foreground data-marked:font-medium data-marked:text-strong sm:grid-cols-[var(--name)_minmax(0,1fr)_auto]"
+          className="type-note grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 text-muted-foreground data-marked:font-medium data-marked:text-strong sm:grid-cols-[var(--name)_minmax(0,1fr)]"
         >
           <span className="min-w-0">{bar.name}</span>
-          <span aria-hidden className="h-2 max-sm:order-last max-sm:col-span-2">
-            {bar.value !== null && bar.value > 0 && <span className="bar-fill" style={{ width: `${(bar.value / most) * 100}%` }} />}
+          {/* The number follows its bar; on phones it stands above it, beside the name. */}
+          <span className="contents sm:flex sm:items-center sm:gap-3">
+            {bar.value !== null && bar.value > 0 && (
+              <span aria-hidden className="h-2 max-sm:order-last max-sm:col-span-2 sm:w-(--bar) sm:flex-none" style={{ "--bar": `calc((100% - var(--room)) * ${bar.value / most})` } as CSSProperties}>
+                <span className="bar-fill max-sm:w-(--part)" style={{ "--part": `${(bar.value / most) * 100}%` } as CSSProperties} />
+              </span>
+            )}
+            <span className={cn("tabular-nums max-sm:text-right", bar.value === null ? "text-faint" : "text-foreground")}>{bar.text}</span>
           </span>
-          <span className={cn("min-w-14 text-right", bar.value === null ? "text-faint" : "machine text-foreground")}>{bar.text}</span>
         </li>
       ))}
     </ul>

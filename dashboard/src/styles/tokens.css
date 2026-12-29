@@ -1,20 +1,29 @@
 /*
  * Every colour, font, size and duration of the app. Nothing else in src/ may name a colour.
  *
- * Black, white and greys carry everything. There is one hue, violet, and it means "this is where you are", "this opens"
- * or "this line was added". Layers and statuses are told by edge, shape and word, never by colour.
- * tests/unit/contrast.test.ts computes the contrast of every pair of text and surface in both themes.
+ * One layout has two appearances, set as `data-appearance` on the root by src/app/settings.ts, and each has a light and a
+ * dark theme: four blocks of the same names.
+ *
+ *   mono   :root, .dark                    Black and white. White (or black) is the emphasis. Blue means "you are here" or
+ *                                          "this opens", and nothing else. The one light is the rim behind the hero circle.
+ *   glow   ...[data-appearance="glow"]     Blue-greys and one violet, panels with a light upper edge, and light behind the
+ *                                          hero figure and the window of changes only.
+ *
+ * Layers and statuses are told by edge, shape and word, never by colour. Text and what it stands on are written as #rrggbb,
+ * because tests/unit/contrast.test.ts computes the contrast of every pair in all four.
  */
 :root {
   color-scheme: light;
 
-  /* Surfaces. Panels stand on the ground by their hairline, not by their colour. */
+  /* Surfaces. A panel is drawn from --panel-top down to --panel; in Mono the two are one colour. */
   --background: #ffffff;
   --panel: #ffffff;
+  --panel-top: #ffffff;
   --raise: #fafafa;
   --popover: #ffffff;
   --muted: #f4f4f4;
   --accent: #ebebeb;
+  --segment: #ffffff;
 
   /* Text, from loudest to quietest. */
   --strong: #000000;
@@ -29,26 +38,47 @@
 
   /* Lines. --control is the outline of a field or a checkbox, which has to be seen (3 to 1). */
   --border: rgb(0 0 0 / 0.1);
-  --border-strong: rgb(0 0 0 / 0.2);
-  --dash: rgb(0 0 0 / 0.32);
+  --border-strong: rgb(0 0 0 / 0.18);
+  --dash: rgb(0 0 0 / 0.26);
   --control: #858585;
 
-  /* The one hue. --primary is for text, links and the focus ring; --primary-fill for a bar, a dot, an active rule. */
-  --primary: #4a45cc;
+  /* The one hue. --primary is for text, links and the focus ring; --primary-fill for a dot, an active rule, a switch. */
+  --primary: #0059c2;
   --primary-foreground: #ffffff;
-  --primary-fill: #5f5ae6;
-  --primary-soft: rgb(95 90 230 / 0.1);
-  --primary-line: rgb(95 90 230 / 0.38);
+  --primary-fill: #0070f3;
+  --on-fill: #ffffff;
+  --primary-soft: rgb(0 112 243 / 0.12);
+  --primary-line: rgb(0 112 243 / 0.4);
 
-  /* Charts: every bar is neutral, at most one is --primary-fill. */
+  /* Charts. Bars are neutral; the one that the text speaks of is --mark. */
   --chart: #858585;
-  --chart-soft: #d6d6d6;
-  --highlight: #e9e8fb;
+  --chart-soft: #d0d0d0;
+  --unit: #000000;
+  --mark: #000000;
+
+  /* Marked words, and the line that came. */
+  --highlight: #e8e8e8;
+  --added: #f2f2f2;
+  --added-sign: #000000;
 
   /* Only for a file that could not be opened, a field that is wrong, words that were not found. */
   --critical: #b42318;
 
-  --glow: rgb(95 90 230 / 0.2);
+  /* The hero: both halves of its headline, the ground, the lines, and the claim they stand around. The light is
+   * the same on every side: it says that this is the claim, not that anything flows into it. */
+  --headline-first: #666666;
+  --headline-from: #000000;
+  --headline-via: #000000;
+  --headline-to: #000000;
+  --grid: rgb(0 0 0 / 0.05);
+  --glow: transparent;
+  --wire: rgb(0 0 0 / 0.34);
+  --claim-top: #ffffff;
+  --claim: #ffffff;
+  --claim-line: rgb(0 0 0 / 0.75);
+  --claim-light: inset 0 0 18px -10px rgb(0 0 0 / 0.35), 0 4px 40px -6px rgb(0 0 0 / 0.2), 0 0 90px rgb(0 0 0 / 0.07);
+
+  /* Depth. */
   --veil: rgb(255 255 255 / 0.66);
   --bar: rgb(255 255 255 / 0.78);
   --backdrop: rgb(0 0 0 / 0.28);
@@ -59,6 +89,9 @@
   --radius: 8px;
   --corner-panel: 12px;
   --corner-float: 16px;
+  --corner-button: 8px;
+  --corner-track: 9px;
+  --corner-segment: 6px;
   --bar-height: 60px;
   --page: 1240px;
   --gutter: 20px;
@@ -70,13 +103,15 @@
   --space-head: 28px;
   --space-section: 88px;
 
-  /* Type. The classes type-* in index.css use these. */
+  /* Type. The classes type-* in index.css use these. Below the headings there are six sizes and no others: 11, 13, 14, 16, 17
+   * and 20 px; tests/unit/type-scale.test.ts looks for that. */
   --type-hero: clamp(2.25rem, 1.15rem + 3.1vw, 5.5rem);
-  --type-hero-long: clamp(1.875rem, 1.32rem + 1.7vw, 3.5rem);
+  --type-hero-long: clamp(2.125rem, 1.4rem + 1.55vw, 3.5rem);
+  --type-hero-longest: clamp(1.75rem, 1.3rem + 1.15vw, 2.75rem);
   --type-display: clamp(1.9375rem, 1.6rem + 1.1vw, 2.75rem);
   --type-title: clamp(1.625rem, 1.5rem + 0.45vw, 1.9375rem);
   --type-verdict: clamp(1.625rem, 1.35rem + 0.9vw, 2.25rem);
-  --type-section: 1.1875rem;
+  --type-section: 1.25rem;
   --type-lead: 1.0625rem;
   --type-body: 1rem;
   --type-small: 0.875rem;
@@ -101,8 +136,6 @@
     --gutter: 24px;
     --space-panel: 24px;
     --space-section: 128px;
-    --type-section: 1.25rem;
-    --type-lead: 1.125rem;
   }
 }
 @media (min-width: 1800px) {
@@ -128,17 +161,19 @@ html[data-motion="reduced"] {
   }
 }
 
-/* Paper is always light, so the dark values stop at the printer. */
+/* Paper is always the light Mono, so the other three stop at the printer. */
 @media not print {
   .dark {
     color-scheme: dark;
 
     --background: #000000;
     --panel: #0a0a0a;
+    --panel-top: #0a0a0a;
     --raise: #111111;
     --popover: #0c0c0c;
     --muted: #161616;
     --accent: #1f1f1f;
+    --segment: #1f1f1f;
 
     --strong: #ffffff;
     --foreground: #ededed;
@@ -150,28 +185,196 @@ html[data-motion="reduced"] {
     --button-foreground: #0a0a0a;
 
     --border: rgb(255 255 255 / 0.1);
-    --border-strong: rgb(255 255 255 / 0.19);
-    --dash: rgb(255 255 255 / 0.3);
+    --border-strong: rgb(255 255 255 / 0.18);
+    --dash: rgb(255 255 255 / 0.25);
     --control: #6e6e6e;
 
-    --primary: #aaa8ff;
+    --primary: #52a8ff;
     --primary-foreground: #0a0a0a;
-    --primary-fill: #7f7bff;
-    --primary-soft: rgb(127 123 255 / 0.16);
-    --primary-line: rgb(127 123 255 / 0.45);
+    --primary-fill: #0070f3;
+    --on-fill: #ffffff;
+    --primary-soft: rgb(0 112 243 / 0.2);
+    --primary-line: rgb(82 168 255 / 0.45);
 
     --chart: #6e6e6e;
-    --chart-soft: #333333;
-    --highlight: #26244d;
+    --chart-soft: #3a3a3a;
+    --unit: #ffffff;
+    --mark: #ffffff;
+
+    --highlight: #2a2a2a;
+    --added: #1a1a1a;
+    --added-sign: #ffffff;
 
     --critical: #ff8a80;
 
-    --glow: rgb(127 123 255 / 0.3);
+    --headline-first: #8c8c8c;
+    --headline-from: #ffffff;
+    --headline-via: #ffffff;
+    --headline-to: #ffffff;
+    --grid: rgb(255 255 255 / 0.055);
+    --glow: transparent;
+    --wire: rgb(255 255 255 / 0.34);
+    --claim-top: #000000;
+    --claim: #000000;
+    --claim-line: rgb(255 255 255 / 0.5);
+    --claim-light: inset 0 0 20px -10px rgb(255 255 255 / 0.55), 0 0 32px -6px rgb(255 255 255 / 0.4), 0 0 110px rgb(255 255 255 / 0.15);
+
     --veil: rgb(0 0 0 / 0.6);
     --bar: rgb(0 0 0 / 0.72);
     --backdrop: rgb(0 0 0 / 0.62);
     --sheen: inset 0 1px 0 rgb(255 255 255 / 0.045);
     --float: 0 0 0 1px rgb(255 255 255 / 0.12), 0 24px 80px rgb(0 0 0 / 0.8), 0 8px 24px rgb(0 0 0 / 0.6);
+  }
+
+  :root[data-appearance="glow"] {
+    color-scheme: light;
+
+    --background: #f7f7fb;
+    --panel: #fcfcff;
+    --panel-top: #ffffff;
+    --raise: #f4f4fa;
+    --popover: #ffffff;
+    --muted: #efeff6;
+    --accent: #e6e6f0;
+    --segment: #ffffff;
+
+    --strong: #0c0d14;
+    --foreground: #1b1d28;
+    --muted-foreground: #4d5163;
+    --faint: #606478;
+    --accent-foreground: #0c0d14;
+
+    --button: #15161d;
+    --button-foreground: #ffffff;
+
+    --border: rgb(24 24 60 / 0.1);
+    --border-strong: rgb(24 24 60 / 0.18);
+    --dash: rgb(24 24 60 / 0.28);
+    --control: #7e8298;
+
+    --primary: #4a47cf;
+    --primary-foreground: #ffffff;
+    --primary-fill: #5a58e0;
+    --on-fill: #ffffff;
+    --primary-soft: rgb(92 88 230 / 0.1);
+    --primary-line: rgb(92 88 230 / 0.36);
+
+    --chart: #7e8298;
+    --chart-soft: #d2d3e0;
+    --unit: #5a58e0;
+    --mark: #5a58e0;
+
+    --highlight: #e2e1fa;
+    --added: #eeedfc;
+    --added-sign: #4a47cf;
+
+    --critical: #b42318;
+
+    --headline-first: #4d5163;
+    --headline-from: #4341c9;
+    --headline-via: #5b57ea;
+    --headline-to: #8a45d6;
+    --grid: transparent;
+    --glow: rgb(126 120 255 / 0.26);
+    --wire: rgb(92 88 230 / 0.35);
+    --claim-top: #dddcf9;
+    --claim: #f5f5fe;
+    --claim-line: rgb(92 88 230 / 0.36);
+    --claim-light: 0 0 70px rgb(126 120 255 / 0.3), 0 0 22px -6px rgb(90 88 224 / 0.7);
+
+    --veil: rgb(240 240 250 / 0.66);
+    --bar: rgb(247 247 251 / 0.76);
+    --backdrop: rgb(30 30 60 / 0.24);
+    --sheen: inset 0 1px 0 #ffffff, 0 1px 2px rgb(24 24 60 / 0.045), 0 14px 34px -20px rgb(40 38 110 / 0.2);
+    --float: 0 0 0 1px rgb(24 24 60 / 0.12), 0 24px 70px rgb(40 38 110 / 0.2), 0 6px 16px rgb(24 24 60 / 0.07);
+
+    --corner-panel: 16px;
+    --corner-float: 20px;
+    --corner-button: 999px;
+    --corner-track: 999px;
+    --corner-segment: 999px;
+  }
+
+  .dark[data-appearance="glow"] {
+    color-scheme: dark;
+
+    --background: #08090d;
+    --panel: #0e0f14;
+    --panel-top: #17181f;
+    --raise: #15161e;
+    --popover: #13141c;
+    --muted: #191a23;
+    --accent: #24262f;
+    --segment: #262833;
+
+    --strong: #f7f8fc;
+    --foreground: #e6e8f0;
+    --muted-foreground: #a9adbd;
+    --faint: #8d92a5;
+    --accent-foreground: #f7f8fc;
+
+    --button: #f3f4f8;
+    --button-foreground: #0b0c11;
+
+    --border: rgb(226 230 255 / 0.11);
+    --border-strong: rgb(226 230 255 / 0.2);
+    --dash: rgb(226 230 255 / 0.26);
+    --control: #6c7084;
+
+    --primary: #b4b5ff;
+    --primary-foreground: #0b0c11;
+    --primary-fill: #8f8fff;
+    --on-fill: #0b0c11;
+    --primary-soft: rgb(130 128 255 / 0.16);
+    --primary-line: rgb(150 146 255 / 0.42);
+
+    --chart: #6c7084;
+    --chart-soft: #2f323f;
+    --unit: #8f8fff;
+    --mark: #8f8fff;
+
+    --highlight: #2b2b52;
+    --added: #1c1c33;
+    --added-sign: #b4b5ff;
+
+    --critical: #ff8a80;
+
+    --headline-first: #a9adbd;
+    --headline-from: #cfd2ff;
+    --headline-via: #9a9bff;
+    --headline-to: #c39cff;
+    --grid: transparent;
+    --glow: rgb(110 104 255 / 0.34);
+    --wire: rgb(143 143 255 / 0.3);
+    --claim-top: #2d2e4c;
+    --claim: #181927;
+    --claim-line: rgb(150 146 255 / 0.5);
+    --claim-light: inset 0 1px 0 rgb(255 255 255 / 0.2), 0 0 80px 2px rgb(110 104 255 / 0.3), 0 0 26px -6px rgb(143 143 255 / 0.9);
+
+    --veil: rgb(4 5 9 / 0.6);
+    --bar: rgb(8 9 13 / 0.74);
+    --backdrop: rgb(4 5 9 / 0.62);
+    --sheen: inset 0 1px 0 rgb(255 255 255 / 0.08);
+    --float: 0 0 0 1px rgb(226 230 255 / 0.14), 0 24px 80px rgb(0 0 0 / 0.7), 0 8px 24px rgb(0 0 0 / 0.5);
+  }
+}
+
+/* Forced colours: the system names every colour, light and shadow go, and what a fill told gets an edge (index.css). */
+@media (forced-colors: active) {
+  :root[data-appearance][data-appearance] {
+    --strong: CanvasText;
+    --foreground: CanvasText;
+    --unit: CanvasText;
+    --mark: Highlight;
+    --chart: CanvasText;
+    --chart-soft: GrayText;
+    --dash: CanvasText;
+    --control: CanvasText;
+    --primary: LinkText;
+    --primary-fill: Highlight;
+    --wire: CanvasText;
+    --glow: transparent;
+    --grid: transparent;
   }
 }
 
@@ -195,6 +398,8 @@ html[data-motion="reduced"] {
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary-fill: var(--primary-fill);
+  --color-on-fill: var(--on-fill);
+  --color-segment: var(--segment);
   --color-primary-soft: var(--primary-soft);
   --color-primary-line: var(--primary-line);
   --color-border: var(--border);
@@ -209,4 +414,7 @@ html[data-motion="reduced"] {
   --radius-control: var(--radius);
   --radius-panel: var(--corner-panel);
   --radius-float: var(--corner-float);
+  --radius-button: var(--corner-button);
+  --radius-track: var(--corner-track);
+  --radius-segment: var(--corner-segment);
 }

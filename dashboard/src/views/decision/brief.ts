@@ -1,46 +1,8 @@
-/** What the decision brief shows of a verdict: whole first sentences in the order of the analysis, and how much is left out. */
-import { splitLead } from "@/components/shared/long-text";
-import type { Decision, NextAction, ReasonedText, Verdict } from "@/lib/bundle-types";
+/** What a decision leaves open and what would reverse it, read from the analysis and the run. */
+import type { Decision, ReasonedText, Verdict } from "@/lib/bundle-types";
 import type { Resolved } from "@/lib/resolver";
 
-/** Items of a block that are always open. */
-export const SHOWN = 3;
-/** References of one line. All of them stand in the full text. */
-export const SHOWN_REFS = 4;
-
 type Resolve = (ref: string) => Resolved | null;
-
-export interface Line {
-  /** The first whole sentence. */
-  text: string;
-  refs: string[];
-  /** References that are left out of the line. */
-  hiddenRefs: number;
-}
-
-/** A block as it is first seen. `partial`: something is left out, so the full wording must be offered. */
-export interface Lead<T> {
-  shown: T[];
-  partial: boolean;
-}
-
-const lead = <I, T>(items: readonly I[], line: (item: I) => { line: T; cut: boolean }): Lead<T> => {
-  const lines = items.slice(0, SHOWN).map(line);
-  return { shown: lines.map((l) => l.line), partial: items.length > SHOWN || lines.some((l) => l.cut) };
-};
-
-export const leadReasons = (items: readonly ReasonedText[]): Lead<Line> =>
-  lead(items, ({ text, refs }) => {
-    const [first, rest] = splitLead(text);
-    const hiddenRefs = Math.max(0, refs.length - SHOWN_REFS);
-    return { line: { text: first, refs: refs.slice(0, SHOWN_REFS), hiddenRefs }, cut: rest !== null || hiddenRefs > 0 };
-  });
-
-export const leadActions = (items: readonly NextAction[]): Lead<NextAction> =>
-  lead(items, (action) => {
-    const [text, rest] = splitLead(action.text);
-    return { line: { ...action, text }, cut: rest !== null };
-  });
 
 export interface OpenPoint {
   text: string;

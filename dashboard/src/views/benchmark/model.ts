@@ -3,7 +3,6 @@
  * added up or compared as better or worse, and what an arm does not record is absent, not zero.
  */
 import type { Arm, ChallengeOutcome, DecisionStudy, Ref, StudyArm, Total, TribunalRun } from "@/lib/bundle-types";
-import { participantName } from "@/components/shared/participant";
 import { OUTCOMES } from "@/lib/labels";
 import { outcomeCounts, revisedStanding, scoresOf } from "@/lib/selectors";
 
@@ -61,19 +60,9 @@ export function changedBy(run: TribunalRun): Changed {
   };
 }
 
-const COUNT = ["No", "One", "Two", "Three", "Four", "Five", "Six"];
-
-/** What was done, in words that need no table: "Claude, one call", "Two models, with review". The id stands beside it. */
-export function armName({ kind, participants }: Pick<Arm, "kind" | "participants">): string {
-  const [first = "one"] = participants;
-  const who = participantName(first.split(":")[0]!);
-  if (kind === "single") return `${who}, one call`;
-  if (kind === "self_critique") return `${who}, checking itself`;
-  const count = COUNT[participants.length] ?? String(participants.length);
-  // The same model can take part twice.
-  const noun = new Set(participants).size === participants.length ? "model" : "participant";
-  return `${count} ${noun}${participants.length === 1 ? "" : "s"}, ${kind === "tribunal" ? "with review" : "no review"}`;
-}
+const COUNT = ["no", "one", "two", "three", "four", "five", "six"];
+/** `three` for a small number in a sentence. */
+export const countWord = (n: number) => COUNT[n] ?? String(n);
 
 export interface ArmGroups {
   /** One model, with or without its own critique. They record an answer and no findings, challenges or audit. */
@@ -193,14 +182,19 @@ export function aheadOf({ arms, assessment }: Pick<DecisionStudy, "arms" | "asse
   return { arm: arm.id, others: others.map((o) => o.id), rows, counts: Array.from({ length: assessors }, (_, i) => rows.filter((r) => r.above[i]).length) };
 }
 
+const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
 /** `S1`, `S1 and S2`, `S1, S2 and S3`. */
 export const listed = (names: readonly string[]) => (names.length < 2 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
 
 /** Whether the verdicts name the same option. That is agreement between models, not a sign that the option is right. */
-export function choiceText({ choices, without }: StudySummary): string {
-  const missing = without.length ? ` ${listed(without)} gave no verdict.` : "";
+export function choiceText({ choices, without }: Pick<StudySummary, "choices" | "without">): string {
+  const given = choices.reduce((sum, { arms }) => sum + arms.length, 0);
+  const all = given + without.length;
+  const missing = without.length ? ` ${capital(countWord(without.length))} gave no verdict.` : "";
   if (!choices.length) return "No method gave a verdict.";
   if (choices.length > 1) return `The methods chose different options.${missing}`;
-  const [{ arms }] = choices as [StudySummary["choices"][number]];
-  return arms.length === 1 ? `Only ${arms[0]} gave a verdict.${missing}` : `${listed(arms)} chose the same option. That does not show that it is right.${missing}`;
+  if (given === 1) return `Only one of ${countWord(all)} methods gave a verdict.`;
+  const who = without.length ? `${capital(countWord(given))} methods` : given === 2 ? "Both methods" : `All ${countWord(given)} methods`;
+  return `${who} came to the same kind of option. That does not show that it is right.${missing}`;
 }

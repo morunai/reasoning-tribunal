@@ -1,4 +1,5 @@
 /** What the Provenance tool says about calls, replies and texts, as plain data. Read from the record, nothing judged. */
+import { checkText } from "@/reader/rest/model";
 import { participantName } from "@/components/shared/participant";
 import type { Arm, Bundle, Call, CallRole, Document, Origin, TribunalRun } from "@/lib/bundle-types";
 
@@ -54,14 +55,24 @@ export interface WrittenText {
   by: string | null;
   at: string | null;
   from: string[];
+  /** How much of it a second model checked. Null where the bundle counts no such thing. */
+  checked: string | null;
 }
 
 /** Everything that a model wrote once the runs were over. A decision study names its models per method. */
 export function writtenAfter({ analysis, decision_study, digests, reader_reports }: Pick<Bundle, "analysis" | "decision_study" | "digests" | "reader_reports">): WrittenText[] {
   return [
-    ...(analysis ? [{ origin: "post_hoc_analysis" as const, what: analysis.decision ? "Analysis: hypotheses and decision" : "Analysis: hypotheses", by: analysis.provenance.author_model, at: analysis.provenance.written_utc, from: analysis.provenance.inputs }] : []),
-    ...(decision_study ? [{ origin: "decision_recommendation" as const, what: "Decision study", by: [...new Set(decision_study.arms.flatMap((arm) => arm.models))].join("; ") || null, at: null, from: [decision_study.input.description] }] : []),
-    ...(digests ?? []).map((d) => ({ origin: d.origin, what: `Plain-language account (${d.lang})`, by: d.provenance.author_model, at: d.provenance.written_utc, from: d.provenance.inputs })),
-    ...reader_reports.map((r) => ({ origin: "post_hoc_analysis" as const, what: `Reader report (${r.lang}, ${r.edition})`, by: r.author.model, at: r.author.written_utc, from: [] })),
+    ...(analysis ? [{ origin: "post_hoc_analysis" as const, what: analysis.decision ? "Analysis: hypotheses and decision" : "Analysis: hypotheses", by: analysis.provenance.author_model, at: analysis.provenance.written_utc, from: analysis.provenance.inputs, checked: null }] : []),
+    ...(decision_study ? [{ origin: "decision_recommendation" as const, what: "Decision study", by: [...new Set(decision_study.arms.flatMap((arm) => arm.models))].join("; ") || null, at: null, from: [decision_study.input.description], checked: null }] : []),
+    ...(digests ?? []).map((d) => ({ origin: d.origin, what: `Plain-language account (${d.lang})`, by: d.provenance.author_model, at: d.provenance.written_utc, from: d.provenance.inputs, checked: checkText(d) })),
+    ...reader_reports.map((r) => ({ origin: "post_hoc_analysis" as const, what: `Reader report (${r.lang}, ${r.edition})`, by: r.author.model, at: r.author.written_utc, from: [], checked: null })),
   ];
+}
+
+/** "claude-x, which took part, also wrote some of it." For every author that a run reports as one of its models. */
+export function alsoWrote(bundle: Pick<Bundle, "arms" | "analysis" | "decision_study" | "digests" | "reader_reports">): string[] {
+  const took = new Set(bundle.arms.flatMap((arm) => Object.values(arm.roles).flatMap((role) => role.reported_models)));
+  const texts = writtenAfter(bundle);
+  const authors = [...new Set(texts.flatMap(({ by }) => by?.split("; ") ?? []))].filter((name) => took.has(name));
+  return authors.map((name) => `${name}, which took part in it, also wrote ${texts.every(({ by }) => by === name) ? "all" : "some"} of this.`);
 }

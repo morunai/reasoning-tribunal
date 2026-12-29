@@ -41,7 +41,7 @@ function ItemBox({ item }: { item: MapItem }) {
     return (
       <div className={cn(box, "border-border-strong bg-popover p-3.5")}>
         <p className="label text-muted-foreground">The decision</p>
-        <p className="mt-2 text-[15px] leading-snug font-semibold">{state.question}</p>
+        <p className="mt-2 text-[16px] leading-snug font-semibold">{state.question}</p>
         <p className="mt-2 type-note text-muted-foreground">The options are in the order of the analysis, not of preference.</p>
       </div>
     );
@@ -63,7 +63,7 @@ function ItemBox({ item }: { item: MapItem }) {
       <p className="label mb-1.5 text-muted-foreground">
         Option <Id>{option.id}</Id>
       </p>
-      <p className="mb-2 text-[15px] leading-snug font-semibold">{option.label}</p>
+      <p className="mb-2 text-[16px] leading-snug font-semibold">{option.label}</p>
       <OptionStamps option={option} chosen={option.id === state.chosen} rules={rules} />
       {option.description && <p className="mt-2">{option.description}</p>}
       <p className="mt-1.5 type-note text-muted-foreground">{REVERSIBILITY[option.reversibility.level]}</p>

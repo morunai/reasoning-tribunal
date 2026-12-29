@@ -17,7 +17,7 @@ import { OUTCOME, OUTCOMES } from "@/lib/labels";
 import { armAnswer, outcomeCounts, revisedStanding } from "@/lib/selectors";
 import { DidNotHelp, Recorded } from "./benchmark/changed";
 import { Effort, EffortTables } from "./benchmark/effort";
-import { armName } from "./benchmark/model";
+import { wayNames } from "@/lib/ways";
 
 const TABS = ["changed", "record", "answers"] as const;
 
@@ -70,7 +70,7 @@ function standingNote({ label, tribunal }: { label: string; tribunal: TribunalRu
 function Record() {
   const { arms } = useArms();
   if (!arms.length) {
-    return <EmptyState title="No tribunal run has a result" description="Findings and challenges are recorded only by tribunal arms." />;
+    return <EmptyState title="No run here recorded findings or challenges" description="Only runs in which several models challenge each other do." />;
   }
   const counts = arms.map((arm) => ({ arm, by: outcomeCounts(arm.tribunal.challenges) }));
   const most = Math.max(1, ...counts.flatMap(({ by }) => Object.values(by)));
@@ -101,6 +101,7 @@ function Record() {
 function Answers() {
   const { bundle } = useBundle();
   const { arms } = bundle;
+  const names = wayNames(arms);
   const first = arms.find((arm) => arm.base_id === "A") ?? arms[0]!;
   const second = arms.find((arm) => arm.id === bundle.bundle.primary_arm) ?? arms.at(-1)!;
   const [chosen, setChosen] = useState([first.id, second.id]);
@@ -116,7 +117,7 @@ function Answers() {
               label={side ? "Second answer" : "First answer"}
               value={id}
               onChange={(value) => setChosen(chosen.map((c, i) => (i === side ? value : c)))}
-              choices={arms.map((a) => ({ value: a.id, code: a.id, label: armName(a) }))}
+              choices={arms.map((a) => ({ value: a.id, code: a.id, label: names.get(a.id)! }))}
             />
             <p className="type-note mb-5 border-b border-border pb-4 text-muted-foreground tabular-nums">
               {plural(arm.calls, "call")}, {duration(arm.wall_seconds)}, {integer(arm.input_tokens.sum)} tokens in, {integer(arm.output_tokens.sum)} out

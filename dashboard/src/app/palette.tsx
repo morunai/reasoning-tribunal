@@ -1,5 +1,5 @@
 /** What the command palette finds: parts of the Reader, tools of Research, the plain-language account, and every recorded object. */
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Contrast } from "lucide-react";
 import { useCallback, useMemo } from "react";
 import { FlagGlyph } from "@/components/shared/glyph";
 import { KindGlyph } from "@/components/shared/ref-link";
@@ -15,6 +15,7 @@ import { changeHref, showChanges } from "@/reader/review/address";
 import { reviewItems } from "@/reader/review/model";
 import { useBundle } from "./bundle-context";
 import { navigate } from "./router";
+import { APPEARANCES, useAppearance } from "./settings";
 import { goToPart } from "./scroll";
 import { TOOLS } from "./tools";
 
@@ -37,6 +38,14 @@ export function Palette({ open, onOpenChange }: { open: boolean; onOpenChange: (
   const evidence = useEvidence();
   const objects = useMemo(() => resolver.all(), [resolver]);
   const show = evidence.open;
+  const [appearance, setAppearance] = useAppearance();
+  const looks = useMemo(
+    () =>
+      APPEARANCES.filter(({ value }) => value !== appearance).map(
+        ({ value, label }): Command => ({ id: `appearance:${value}`, label: `Switch to ${label}`, meta: "Appearance", icon: <Contrast strokeWidth={1.75} />, onSelect: () => setAppearance(value) }),
+      ),
+    [appearance, setAppearance],
+  );
 
   const fixed = useMemo(() => {
     const parts = sections.map(({ id, label }): Command => ({ id: `part:${id}`, label, meta: "Go to", icon: <ArrowRight />, onSelect: () => goToPart(id) }));
@@ -85,11 +94,12 @@ export function Palette({ open, onOpenChange }: { open: boolean; onOpenChange: (
             { name: "On this page", commands: parts },
             { name: "Key findings", commands: first.map((o) => object(o, "")) },
             { name: "Research tools", commands: tools },
+            { name: "Settings", commands: looks },
           ],
         };
       }
       const named = (commands: Command[]) => commands.filter((c) => matches(`${c.label} ${typeof c.meta === "string" ? c.meta : ""}`, query));
-      const [toParts, toTools] = [named(parts), named(tools)];
+      const [toParts, toTools, toLooks] = [named(parts), named(tools), named(looks)];
       const inAccount = account.filter((a) => matches(a.text, query)).map((a) => a.command);
       const { shown, total } = findObjects(objects, query);
       const recorded = FOUND_KINDS.flatMap((kind) => {
@@ -103,14 +113,15 @@ export function Palette({ open, onOpenChange }: { open: boolean; onOpenChange: (
       const pages: CommandGroup[] = [
         { name: "On this page", commands: toParts },
         { name: "Research tools", commands: toTools },
+        { name: "Settings", commands: toLooks },
         { name: "In plain words, written after the run", commands: inAccount },
       ];
       return {
         groups: exact ? [...recorded.sort((a, b) => kindOf(b) - kindOf(a)), ...pages] : [...pages, ...recorded],
-        total: total + toParts.length + toTools.length + inAccount.length,
+        total: total + toParts.length + toTools.length + toLooks.length + inAccount.length,
       };
     },
-    [fixed, objects, object, resolver, run],
+    [fixed, looks, objects, object, resolver, run],
   );
 
   return (

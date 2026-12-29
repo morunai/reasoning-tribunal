@@ -1,5 +1,5 @@
 /** One conclusion and what it rests on, opened one step at a time: as a map, or as an outline. */
-import { Check, ChevronLeft, ChevronRight, GitFork, RotateCcw } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, RotateCcw } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useArms } from "@/app/arm-context";
 import { useBundle } from "@/app/bundle-context";
@@ -9,17 +9,17 @@ import { useMedia } from "@/app/use-media";
 import { DisclosureLine } from "@/components/shared/disclosure";
 import { ViewHeader } from "@/components/shared/layout";
 import { Select, type Choice } from "@/components/shared/select";
-import { Button, ButtonLink } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { useEvidence } from "@/evidence/evidence-context";
 import type { TribunalRun } from "@/lib/bundle-types";
-import { plural } from "@/lib/format";
+import { integer, plural } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { claimLine } from "./claim";
 import { factsOf, quotedIn, type Facts } from "./facts";
 import { ArgumentMap, type ArgumentParts } from "./map";
-import { close, createModel, LIMIT, open as openStep, openedStep, reach, shown as shownOf, stage, STAGES, startView, type Facet, type View } from "./model";
+import { close, createModel, deeper, LIMIT, open as openStep, openedStep, openWay, reach, shown as shownOf, stage, STAGES, startView, type Facet, type View } from "./model";
 import { ArgumentOutline } from "./outline";
 import { beyondWords, countWords, GROUP, STAGE, UPWARDS } from "./words";
 import "./argument.css";
@@ -96,12 +96,16 @@ function Argument({ run, arm, start, lost, mode, onMode }: { run: TribunalRun; a
     return beyondWords(without(target.data.trace.ledger), without(target.data.trace.challenges));
   }, [target, model, root]);
   const [here, hidden] = countWords(shown);
+  /** Named by the run itself as serious and unsettled beneath the conclusion. */
+  const serious = target?.kind === "answer" ? target.data.serious_challenges : target?.kind === "finding" ? target.data.trace.serious_challenges : [];
   const fresh = JSON.stringify(view) === JSON.stringify(startView(model, root));
   const parts: ArgumentParts = { model, root, view, facts, quoted, selected, onInspect: inspect, onStep: step, onStart: startFrom };
 
   return (
     <>
-      <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
+      {/* The head of the tool and its menu are not printed. The outline begins with the conclusion itself. */}
+      <h2 className="type-section mb-5 hidden print:block">Argument, run {arm}</h2>
+      <div className="no-print flex flex-wrap items-end gap-x-4 gap-y-3">
         <div className="flex min-w-0 flex-1 basis-72 items-end gap-1.5">
           <Select label="Start from" className="max-w-[34rem] min-w-0 flex-1" value={root} onChange={goTo} choices={choices} />
           <Button variant="ghost" size="sm" aria-label="Previous conclusion" title="Previous" aria-disabled={at <= 0} className="aria-disabled:opacity-40" onClick={() => turn(-1)} icon={<ChevronLeft />} />
@@ -111,7 +115,7 @@ function Argument({ run, arm, start, lost, mode, onMode }: { run: TribunalRun; a
       </div>
 
       {(above.length > 0 || lost) && (
-        <p className="type-note mt-3 flex flex-wrap items-baseline gap-x-1.5 gap-y-1 text-muted-foreground">
+        <p className="no-print type-note mt-3 flex flex-wrap items-baseline gap-x-1.5 gap-y-1 text-muted-foreground">
           {lost && <span role="status">{lost}</span>}
           {above.slice(0, LEADS).map((parent, i) => {
             const words = UPWARDS[parent.edges[0]!.relation];
@@ -132,13 +136,18 @@ function Argument({ run, arm, start, lost, mode, onMode }: { run: TribunalRun; a
         </p>
       )}
 
-      <div className="mt-6 mb-5 flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-border pt-4">
+      <div className="no-print mt-6 mb-5 flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-border pt-4">
         <div role="group" aria-label="Open for everything shown" className="flex flex-wrap items-center gap-1.5">
           {STAGES.map((which) => {
             const { count, open, fits, next } = stage(model, root, view, which, limit);
             const { label, explain } = STAGE[which];
-            const off = !open && (count === 0 || !fits);
-            const why = count === 0 ? "None recorded for what is on screen" : fits || open ? explain : `${plural(count, "object")}: more than the map holds. Open one card at a time, or use the outline.`;
+            // Nothing on these cards is not nothing at all: what lies further down is counted, and one press leads there.
+            const below = count === 0 && which !== "beneath" ? deeper(model, root, view, which, which === "challenges" ? serious : []) : [];
+            // The run's own trace can name more than the links lead to, so its count is the one that is shown.
+            const total = which === "challenges" && serious.length ? serious.length : below.length;
+            const kind = which === "challenges" && below.some((id) => serious.includes(model.items.get(id)!.ref)) ? " serious" : "";
+            const off = !open && !below.length && (count === 0 || !fits);
+            const why = below.length ? `None on these cards. Opens the way to the first of ${integer(total)}${kind} further down` : count === 0 ? "None recorded beneath this conclusion" : fits || open ? explain : `${plural(count, "object")}: more than the map holds. Open one card at a time, or use the outline.`;
             return (
               <button
                 key={which}
@@ -147,6 +156,12 @@ function Argument({ run, arm, start, lost, mode, onMode }: { run: TribunalRun; a
                 aria-disabled={off || undefined}
                 title={why}
                 onClick={() => {
+                  if (below.length) {
+                    const way = openWay(model, root, view, below[0]!, limit);
+                    setView(way.view);
+                    const others = below.length > 1 ? " Open the others from their own cards or in the outline." : "";
+                    return setNotice({ root, text: `Opened the way to ${facts(below[0]!).ref}.${others}${way.closed ? ` ${plural(way.closed, "earlier step")} closed to keep the map readable.` : ""}` });
+                  }
                   if (off) return setNotice({ root, text: `${label}: ${why.charAt(0).toLowerCase()}${why.slice(1)}${why.endsWith(".") ? "" : "."}` });
                   setNotice(null);
                   setView(next);
@@ -155,7 +170,7 @@ function Argument({ run, arm, start, lost, mode, onMode }: { run: TribunalRun; a
               >
                 {open && <Check aria-hidden className="size-3.5 text-primary" />}
                 {label}
-                <span className="machine text-muted-foreground">{count}</span>
+                <span className="font-normal text-muted-foreground tabular-nums">{below.length ? `none here, ${integer(total)}${kind} further down` : count}</span>
               </button>
             );
           })}
@@ -169,13 +184,15 @@ function Argument({ run, arm, start, lost, mode, onMode }: { run: TribunalRun; a
         </p>
       </div>
 
-      {mode === "map" ? (
-        <ArgumentMap key={root} {...parts} shown={shown} />
-      ) : (
-        <div className="max-w-[60rem] max-md:-mx-3">
-          <ArgumentOutline key={root} {...parts} onClose={(id) => setView(close(model, root, view, id))} />
+      {mode === "map" && (
+        <div className="print:hidden">
+          <ArgumentMap key={root} {...parts} shown={shown} />
         </div>
       )}
+      {/* A map is wider than paper and its cards cannot wrap there. The outline has the same objects and steps as running text. */}
+      <div className={mode === "map" ? "hidden print:block" : "max-w-[60rem] max-md:-mx-3"}>
+        <ArgumentOutline key={root} {...parts} onClose={(id) => setView(close(model, root, view, id))} />
+      </div>
 
       <DisclosureLine className="no-print mt-8 border-t border-border pt-4" line="How to read this">
         <div className="space-y-2 text-muted-foreground">
@@ -229,17 +246,16 @@ export function ArgumentTool() {
       <ViewHeader title="Argument" lead="Start from one conclusion and open what it rests on, one step at a time." />
       {!run || !selected ? (
         <EmptyState
-          icon={<GitFork />}
-          title="No tribunal run has a result"
-          description="Only a tribunal run records links between findings, statements, challenges and passages. This bundle holds arms in which one model worked alone, or runs that failed."
+          title="No run here recorded how its conclusions hang together"
+          description="Only a run in which several models challenge each other records these links."
           actions={
-            <ButtonLink variant="secondary" size="sm" href={href("research/benchmark")}>
-              See the arms in Benchmark
-            </ButtonLink>
+            <a className="link" href={href("research/benchmark")}>
+              See what the runs did in Benchmark
+            </a>
           }
         />
       ) : run.graph.nodes.length === 0 ? (
-        <EmptyState icon={<GitFork />} title={`Run ${selected.id} has no recorded links`} description="The bundle lists no objects for its argument, so there is nothing to follow." />
+        <EmptyState title={`Run ${selected.id} has no recorded links`} description="So there is nothing to follow here." />
       ) : (
         <Argument key={selected.id} run={run} arm={selected.id} start={start} lost={lost} mode={chosen ?? (roomy ? "map" : "outline")} onMode={setChosen} />
       )}

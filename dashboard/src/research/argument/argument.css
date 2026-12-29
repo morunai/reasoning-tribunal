@@ -68,7 +68,7 @@
   align-items: baseline;
   justify-content: space-between;
   gap: 12px;
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 18px;
   color: var(--muted-foreground);
 }
@@ -88,7 +88,7 @@
 }
 .arg-card[data-root] .arg-text {
   margin-top: 10px;
-  font-size: 18px;
+  font-size: 17px;
   font-weight: 600;
   line-height: 1.42;
   letter-spacing: -0.02em;
@@ -107,7 +107,7 @@
   flex-wrap: wrap;
   gap: 2px 12px;
   margin-top: 7px;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 18px;
   color: var(--muted-foreground);
 }
@@ -129,7 +129,7 @@
   height: 26px;
   padding: 0 6px;
   border-radius: 6px;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 500;
   color: var(--muted-foreground);
   white-space: nowrap;

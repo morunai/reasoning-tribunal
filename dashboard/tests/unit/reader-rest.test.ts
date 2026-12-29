@@ -2,9 +2,11 @@
 import { describe, expect, it } from "vitest";
 import { TOOLS } from "@/app/tools";
 import type { Bundle, Hypothesis } from "@/lib/bundle-types";
+import { digestCheck } from "@/lib/narrative";
 import { createResolver } from "@/lib/resolver";
-import { alsoOpen, doorOf, effortBars, effortOf, explanationRefs, methodsLine, methodText, openItems, optionLabels, pieces, secondOpinion, wayNames } from "@/reader/rest/model";
-import { bare, demo, digested, full } from "../fixtures/bundles";
+import { alsoOpen, checkText, doorOf, effortBars, effortOf, methodsLine, methodText, openItems, pieces, recordedParts, secondOpinion, whoTookPart } from "@/reader/rest/model";
+import { wayNames } from "@/lib/ways";
+import { bare, demo, digested, full, published } from "../fixtures/bundles";
 
 const primary = (bundle: Bundle) => bundle.arms.find((arm) => arm.id === bundle.bundle.primary_arm)!;
 
@@ -12,9 +14,10 @@ describe("identifiers in the text of an analysis", () => {
   const { resolveRef } = createResolver(full());
   const options = new Map([["O1", "Ask first"]]);
 
-  it("become numbers in brackets, words in a sentence, and names for options", () => {
-    expect(pieces("The date is open (F7, OQ3), so she waits.", resolveRef)).toEqual([{ text: "The date is open" }, { refs: ["F7", "OQ3"] }, { text: ", so she waits." }]);
-    expect(pieces("Answer OQ1 first.", resolveRef)).toEqual([{ text: "Answer " }, { noun: "open question", ref: "OQ1" }, { text: " first." }]);
+  it("become numbers in brackets, behind the punctuation, and stay words where they are words", () => {
+    expect(pieces("The date is open (F7, OQ3), so she waits.", resolveRef)).toEqual([{ text: "The date is open," }, { refs: ["F7", "OQ3"] }, { text: " so she waits." }]);
+    expect(pieces("It is not in the record (F7).", resolveRef)).toEqual([{ text: "It is not in the record." }, { refs: ["F7"] }]);
+    expect(pieces("Answer OQ1 first.", resolveRef)).toEqual([{ text: "Answer " }, { ref: "OQ1" }, { text: " first." }]);
     expect(pieces("Then O1 is better.", resolveRef, options)).toEqual([{ text: "Then “Ask first” is better." }]);
     expect(pieces("A decline (O1) is better.", resolveRef, options)).toEqual([{ text: "A decline is better." }]);
     expect(pieces("As the auditor says (audit1.O2, C:F1).", resolveRef)[1]).toEqual({ refs: ["audit1.O2", "C:F1"] });
@@ -27,13 +30,14 @@ describe("identifiers in the text of an analysis", () => {
     }
   });
 
-  it("leave no identifier of the demonstration in sight", () => {
+  it("are all still there in Research, in the sentence as it was recorded", () => {
     const bundle = demo();
     const { verdict } = bundle.analysis!.decision!;
     const { resolveRef: resolve } = createResolver(bundle);
-    const texts = [...verdict.next_actions, ...verdict.because, ...verdict.would_reverse_if].map((item) => item.text);
-    const shown = texts.flatMap((text) => pieces(text, resolve, optionLabels(bundle))).flatMap((p) => ("text" in p ? [p.text] : []));
-    expect(shown.filter((text) => /\b(?:F|OQ|CC|NS|O)\d+\b/.test(text))).toEqual([]);
+    for (const { text } of [...verdict.next_actions, ...verdict.because, ...verdict.would_reverse_if]) {
+      expect(recordedParts(text, resolve).map((p) => ("text" in p ? p.text : p.ref)).join("")).toBe(text);
+    }
+    expect(recordedParts("Privately answer NS5 one condition at a time", resolve)).toEqual([{ text: "Privately answer " }, { ref: "NS5" }, { text: " one condition at a time" }]);
   });
 });
 
@@ -45,16 +49,10 @@ describe("other explanations", () => {
     expect(secondOpinion(h, "supporting", "invented-model").link?.ref).toBe("F1");
     expect(secondOpinion(by("invented-model"), "supporting", "invented-model").link).toBeNull();
     expect(secondOpinion(by(null), "supporting", "invented-model").link).toBeNull();
-    expect(secondOpinion(h, "counter", "invented-model")).toEqual({ link: null, none: "A second model confirmed none of the items here." });
-    expect(secondOpinion({ ...h, counter: [] }, "counter", "x")).toEqual({ link: null, none: "The analysis lists nothing here." });
+    expect(secondOpinion(h, "counter", "invented-model")).toEqual({ link: null, none: "None confirmed." });
+    expect(secondOpinion({ ...h, counter: [] }, "counter", "x")).toEqual({ link: null, none: "None listed." });
     const rejected = { ...h, counter: [{ ...h.counter[0]!, review: { status: "rejected" as const, reviewer_model: "other", note: null } }] };
-    expect(secondOpinion(rejected, "counter", "x")).toEqual({ link: null, none: "A reviewer rejected every item here." });
-  });
-
-  it("list only references that lead somewhere", () => {
-    const { resolveRef } = createResolver(demo());
-    expect(explanationRefs(demo()).filter((ref) => !resolveRef(ref))).toEqual([]);
-    expect(explanationRefs(bare())).toEqual([]);
+    expect(secondOpinion(rejected, "counter", "x")).toEqual({ link: null, none: "A reviewer rejected all of them." });
   });
 });
 
@@ -89,11 +87,11 @@ describe("still uncertain", () => {
 describe("recommendation", () => {
   it("says whether the methods chose the same option", () => {
     const { analysis, decision_study: study } = demo();
-    expect(methodsLine(analysis!.decision!, study)).toBe("3 methods gave a verdict. All of them chose this option.");
+    expect(methodsLine(analysis!.decision!, study)).toBe("All 3 ways of deciding came to the same kind of option. That does not show it is right.");
     const mixed = full();
-    expect(methodsLine(mixed.analysis!.decision!, mixed.decision_study)).toBe("2 methods gave a verdict. None of them chose this option. 1 other method gave none.");
+    expect(methodsLine(mixed.analysis!.decision!, mixed.decision_study)).toBe("None of 2 ways of deciding came to this kind of option. 1 other way gave no verdict.");
     mixed.analysis!.decision!.verdict.chosen_option = "stay";
-    expect(methodsLine(mixed.analysis!.decision!, mixed.decision_study)).toContain("1 of them chose this option.");
+    expect(methodsLine(mixed.analysis!.decision!, mixed.decision_study)).toContain("1 of 2 ways of deciding came to this kind of option.");
     expect(methodsLine({ ...mixed.analysis!.decision!, verdicts_by_source: [] }, null)).toBeNull();
   });
 });
@@ -106,6 +104,8 @@ describe("how it was done", () => {
     expect(names.get("D")).toBe("Claude and Codex, with review");
     expect(new Set(names.values()).size).toBe(arms.length);
     const twice = wayNames([arms[0]!, { ...arms[0]!, id: "A.2" }, { ...arms[0]!, id: "A.3", participants: ["claude:other"] }]);
+    expect(wayNames(arms, { short: true }).get("D")).toBe("With review");
+    expect(wayNames(arms, { short: true }).get("A")).toBe("Claude, one call");
     expect([...twice.values()]).toEqual(["Claude fable, one call", "Claude fable, one call, run 2", "Claude other, one call"]);
   });
 
@@ -143,5 +143,28 @@ describe("go deeper", () => {
       }
     }
     expect(doorOf("a tool of tomorrow", demo(), null)).toBeNull();
+    expect(doorOf("provenance", demo(), null)).toMatchObject({ count: 32, unit: "model calls across the 6 ways" });
+  });
+});
+
+describe("who did what, and what was checked", () => {
+  it("explains the roles before they are used", () => {
+    const text = whoTookPart(primary(demo()).tribunal!);
+    for (const word of ["the readers", "the summary", "the auditor"]) expect(text).toContain(word);
+    const run = primary(demo()).tribunal!;
+    expect(whoTookPart({ ...run, calls: run.calls.filter((c) => c.role !== "audit"), rounds: 0 })).not.toMatch(/auditor|challenged/);
+  });
+
+  it("counts the parts of the account that a second model checked, and names those it did not", () => {
+    expect(checkText(published().digests![0]!)).toBe(
+      "A second model checked 14 of the 34 parts of this account. Not checked: the conclusion, the claim it turns on, the statement on its support, why it matters, 2 of the 7 key findings, everything under What it revealed, 1 of the 4 disagreements, 5 of the 6 retold changes, the recommendation and how it was done.",
+    );
+    // The list leaves nothing out: what it names adds up to what nobody checked.
+    const { checked, total } = digestCheck(published().digests![0]!);
+    expect(total - checked).toBe(4 + 2 + 6 + 1 + 5 + 2);
+    const digest = digested().digests[0];
+    expect(checkText(digest)).toMatch(/^A second model checked (\d+) of the \1 parts of this account\.$/);
+    digest.support.review = { status: "disputed", reviewer_model: "x", note: null };
+    expect(checkText(digest)).toContain("and disputes 1.");
   });
 });

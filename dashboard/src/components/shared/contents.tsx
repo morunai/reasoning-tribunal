@@ -20,7 +20,7 @@ export function Contents({ items, lang, children }: { items: Heading[]; lang?: s
   const list = (
     <ol lang={lang} className="space-y-1 text-[13px]">
       {shown.map((item) => (
-        <li key={item.id} className={cn(item.part && "pl-3 text-[12.5px]")}>
+        <li key={item.id} className={cn(item.part && "pl-3 text-[13px]")}>
           <button
             type="button"
             aria-current={item.id === current ? "location" : undefined}

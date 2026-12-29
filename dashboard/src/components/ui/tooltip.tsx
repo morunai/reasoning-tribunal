@@ -26,7 +26,7 @@ export function Tooltip({ text, children }: { text: string; children: ReactNode 
       onClick={hide}
     >
       {children}
-      <span ref={tip} id={id} role="tooltip" popover="manual" className="fixed inset-auto m-0 max-w-64 rounded-control bg-button px-2.5 py-1.5 text-[12.5px] leading-snug text-button-foreground">
+      <span ref={tip} id={id} role="tooltip" popover="manual" className="fixed inset-auto m-0 max-w-64 rounded-control bg-button px-2.5 py-1.5 text-[13px] leading-snug text-button-foreground">
         {text}
       </span>
     </span>

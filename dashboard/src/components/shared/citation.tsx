@@ -1,88 +1,121 @@
-/** The quiet way to the evidence: small numbers behind a sentence, or a phrase that opens its source. */
-import { createContext, useContext, useState, type ReactNode } from "react";
-import { focusAfter } from "@/app/focus";
+/** The quiet way to the evidence: one small number behind a sentence, or a phrase that opens its source. */
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from "react";
 import { useArmScope } from "@/app/arm-context";
+import { useBundle } from "@/app/bundle-context";
 import { useEvidence } from "@/evidence/evidence-context";
 import { KIND } from "@/lib/labels";
-import type { Citation, Citations } from "@/lib/narrative";
+import { citeKey, createNumbers, type CiteNumbers } from "@/lib/narrative";
+import type { Resolved } from "@/lib/resolver";
 import { RefList } from "./ref-link";
 
-const Numbers = createContext<Citations | null>(null);
-/** The numbers of one page, from `createCitations`. The Reader sets it; a section only uses `Cite`. */
-export const CitationNumbers = Numbers.Provider;
+interface Page {
+  numbers: CiteNumbers;
+  /** A marker has been drawn that may have no number yet. */
+  met: () => void;
+}
+const Context = createContext<Page | null>(null);
 
-const describe = ({ number, ref, target }: Citation) =>
-  target ? `Source ${number}. ${KIND[target.kind]}: ${target.text.length > 90 ? `${target.text.slice(0, 90).trimEnd()} …` : target.text}` : `Source ${number}: ${ref} was not found in this bundle`;
-
-function Mark({ citation }: { citation: Citation }) {
-  const { open, current } = useEvidence();
-  const { target, number } = citation;
+/**
+ * Numbers the markers inside it from 1 in the order in which they stand on the page. What is folded away comes after
+ * everything that is in sight, so the numbers of the open text have no gaps, and none changes when a part is opened.
+ * `of`: a new one starts the numbers again, such as another bundle.
+ */
+export function CitationNumbers({ of, children }: { of: unknown; children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  const page = useMemo((): Page => {
+    const numbers = createNumbers();
+    let waiting = false;
+    return {
+      numbers,
+      met() {
+        if (waiting) return;
+        waiting = true;
+        // Once for all markers of a drawing, and before anything is painted.
+        queueMicrotask(() => {
+          waiting = false;
+          const marks = [...(box.current?.querySelectorAll<HTMLElement>("[data-cite]") ?? [])];
+          const folded = (mark: HTMLElement) => mark.closest("details") !== null;
+          numbers.add([...marks.filter((m) => !folded(m)), ...marks.filter(folded)].map((m) => m.dataset.cite!));
+        });
+      },
+    };
+    // `of` is what the numbers belong to.
+  }, [of]);
   return (
-    <button
-      type="button"
-      disabled={!target}
-      aria-label={describe(citation)}
-      aria-pressed={target ? current?.id === target.id : undefined}
-      onClick={() => target && open(target.id)}
-      className={target ? "cite-number" : "cite-number text-critical line-through"}
-    >
-      {number}
-    </button>
+    <Context value={page}>
+      <div ref={box} className="contents">
+        {children}
+      </div>
+    </Context>
   );
 }
 
+const NOTHING = () => () => {};
+// The server has no layout, and the tests draw without a browser.
+const useBeforePaint = typeof window === "undefined" ? useEffect : useLayoutEffect;
+
+function useNumber(page: Page | null, key: string): number | undefined {
+  const get = () => page?.numbers.get(key);
+  const number = useSyncExternalStore(page?.numbers.subscribe ?? NOTHING, get, get);
+  useBeforePaint(() => {
+    if (key && number === undefined) page?.met();
+  }, [page, key, number]);
+  return number;
+}
+
+const describe = (number: number | undefined, target: Resolved, others: number) =>
+  `Source${number ? ` ${number}` : ""}. ${KIND[target.kind]}: ${target.text.length > 90 ? `${target.text.slice(0, 90).trimEnd()} …` : target.text}${others ? ` First of ${others + 1} sources.` : ""}`;
+
 /**
- * `<Cite refs={item.refs} />` after a sentence (no space in front) puts up to `max` numbers there and folds the others behind "+4".
- * `<Cite refs={["F3"]}>his one reply</Cite>` underlines the phrase, which opens the first reference.
+ * `<Cite refs={item.refs} />` after a sentence (no space in front) puts one number there. It opens the panel, which goes
+ * through all sources of the sentence. The same sources have the same number everywhere on the page. A reference that
+ * leads nowhere is shown, struck.
+ * `<Cite refs={["F3"]}>his one reply</Cite>` underlines the phrase, which opens the same.
  * Outside the Reader, where no numbers are set, it shows identifiers instead.
  */
-export function Cite({ refs, max = 3, children }: { refs: readonly string[]; max?: number; children?: ReactNode }) {
-  const numbers = useContext(Numbers);
+export function Cite({ refs, children }: { refs: readonly string[]; children?: ReactNode }) {
+  const page = useContext(Context);
   const scope = useArmScope();
+  const { resolver } = useBundle();
   const { open, current } = useEvidence();
-  const [all, setAll] = useState(false);
+  const found = [...new Map(refs.flatMap((ref) => resolver.resolveRef(ref, scope) ?? []).map((target) => [target.id, target])).values()];
+  const lost = [...new Set(refs.filter((ref) => !resolver.resolveRef(ref, scope)))];
+  const key = citeKey(found);
+  const number = useNumber(page, key);
   if (!refs.length) return children;
-  if (!numbers) {
+  if (!page) {
     return (
       <>
         {children} <RefList refs={refs} arm={scope} />
       </>
     );
   }
-  const citations = numbers.cite(refs);
-  // One more is shown rather than a "+1" that takes the same room.
-  const shown = all || citations.length <= max + 1 ? citations : citations.slice(0, max);
-  const first = citations[0]!.target;
+  const first = found[0];
+  const on = found.some((target) => target.id === current?.id);
+  const show = () => open(first!.id, null, found.map((target) => target.id));
   return (
     <>
       {children &&
         (first ? (
-          <button type="button" className="cite-phrase" aria-pressed={current?.id === first.id} onClick={() => open(first.id)}>
+          <button type="button" className="cite-phrase" aria-pressed={on} onClick={show}>
             {children}
           </button>
         ) : (
           children
         ))}
       {/* The joiner keeps the first number on the line of the last word. */}
-      <span className="cite-list" data-all={all || undefined}>
+      <span className="cite-list">
         {!children && "\u2060"}
-        {shown.map((citation) => (
-          <Mark key={citation.number} citation={citation} />
-        ))}
-        {shown.length < citations.length && (
-          <button
-            type="button"
-            className="cite-number"
-            aria-label={`Show ${citations.length - shown.length} more sources`}
-            onClick={(event) => {
-              const list = event.currentTarget.parentElement;
-              setAll(true);
-              focusAfter(() => list?.querySelectorAll<HTMLElement>("button")[shown.length]);
-            }}
-          >
-            +{citations.length - shown.length}
+        {first && (
+          <button type="button" data-cite={key} aria-label={describe(number, first, found.length - 1)} title={found.length > 1 ? `${found.length} sources` : undefined} aria-pressed={on} onClick={show} className="cite-number">
+            {number}
           </button>
         )}
+        {lost.map((ref) => (
+          <button key={ref} type="button" disabled aria-label={`${ref} was not found in this bundle`} className="cite-number text-critical line-through">
+            {ref}
+          </button>
+        ))}
       </span>
     </>
   );

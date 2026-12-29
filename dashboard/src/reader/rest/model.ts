@@ -1,9 +1,9 @@
 /** What the last sections of the Reader show, as plain data. Nothing here weighs, scores or orders anything. */
 import { splitLead } from "@/components/shared/long-text";
-import type { Arm, ArmKind, Bundle, Decision, DecisionStudy, Digest, Hypothesis, NextAction, ReviewedLink, Total, TribunalRun } from "@/lib/bundle-types";
+import type { Arm, Bundle, Decision, DecisionStudy, Digest, Hypothesis, NextAction, ReviewedLink, Total, TribunalRun } from "@/lib/bundle-types";
 import { compact, duration, integer, plural } from "@/lib/format";
-import { KIND, type ObjectStatus } from "@/lib/labels";
-import { effortComparison, uncertainty, type MeasuredEffort } from "@/lib/narrative";
+import type { ObjectStatus } from "@/lib/labels";
+import { digestCheck, effortComparison, uncertainty, type MeasuredEffort } from "@/lib/narrative";
 import type { Resolved } from "@/lib/resolver";
 import { evidenceSize, studyOptions } from "@/lib/selectors";
 import { participantName } from "@/components/shared/participant";
@@ -12,16 +12,17 @@ type Resolve = (ref: string) => Resolved | null;
 
 // ---------------------------------------------------------------- Text of an analysis, which names objects by identifier
 
-export type Piece = { text: string } | { refs: string[] } | { noun: string; ref: string };
+/** `ref`: an identifier that is a word of the sentence. */
+export type Piece = { text: string } | { refs: string[] } | { ref: string };
 
 /** `F3`, `OQ10`, `audit1.O2`, `claude.r1.X4`, `C:F3`. A word without a digit is never taken for one. */
 const ID = /(?<![\w.:-])(?:[A-Za-z][\w-]*:)?(?:[a-z][\w-]*\.)*[A-Z]{1,2}\d+(?![\w-])/g;
 const isId = (text: string) => text.replace(ID, "") === "" && text !== "";
 
 /**
- * Identifiers are no language, so in the Reader they become what they stand for: in brackets a number that opens the
- * source, in the sentence the kind of thing with its number, for an option its name. What resolves to nothing stays as
- * it was written.
+ * A recorded sentence, taken apart for the Reader. References in brackets become one number, which stands behind the
+ * punctuation as everywhere else. One that is a word of the sentence stays that word, because another would change what was
+ * recorded; only an option is called by its name. What resolves to nothing stays as it was written.
  */
 export function pieces(text: string, resolve: Resolve, options: ReadonlyMap<string, string> = new Map()): Piece[] {
   const out: Piece[] = [];
@@ -39,7 +40,7 @@ export function pieces(text: string, resolve: Resolve, options: ReadonlyMap<stri
       const option = options.get(id);
       if (!target && !option) continue;
       say(words.slice(at, match.index));
-      if (target) out.push({ noun: KIND[target.kind].toLowerCase(), ref: id });
+      if (target) out.push({ ref: id });
       else say(`“${option}”`);
       at = match.index + id.length;
     }
@@ -51,8 +52,11 @@ export function pieces(text: string, resolve: Resolve, options: ReadonlyMap<stri
     if (!ids.every((id) => isId(id) && (resolve(id) || options.has(id)))) continue;
     inline(text.slice(at, match.index));
     const refs = ids.filter((id) => resolve(id));
-    if (refs.length) out.push({ refs });
     at = match.index + match[0].length;
+    const stop = /^[.,;:!?]+/.exec(text.slice(at))?.[0] ?? "";
+    say(stop);
+    at += stop.length;
+    if (refs.length) out.push({ refs });
   }
   inline(text.slice(at));
   return out;
@@ -69,18 +73,11 @@ export type Side = "supporting" | "counter";
 export function secondOpinion(h: Hypothesis, side: Side, author: string): { link: ReviewedLink } | { link: null; none: string } {
   const link = h[side].find(({ review }) => review.status === "confirmed" && review.reviewer_model && review.reviewer_model !== author);
   if (link) return { link };
-  if (!h[side].length) return { link: null, none: "The analysis lists nothing here." };
-  return { link: null, none: h[side].every((l) => l.review.status === "rejected") ? "A reviewer rejected every item here." : "A second model confirmed none of the items here." };
+  if (!h[side].length) return { link: null, none: "None listed." };
+  return { link: null, none: h[side].every((l) => l.review.status === "rejected") ? "A reviewer rejected all of them." : "None confirmed." };
 }
 
 export const claimOf = (h: Hypothesis) => splitLead(h.statement)[0];
-
-/** What the section cites, in reading order, for `readerRefs`. */
-export const explanationRefs = (bundle: Bundle): string[] =>
-  (bundle.analysis?.hypotheses ?? []).flatMap((h) => [
-    h.id,
-    ...(["supporting", "counter"] as const).flatMap((side) => secondOpinion(h, side, bundle.analysis!.provenance.author_model).link?.ref ?? []),
-  ]);
 
 // ---------------------------------------------------------------- Still uncertain
 
@@ -120,7 +117,10 @@ export const optionLabels = (bundle: Bundle): Map<string, string> => {
   return new Map([...[...study].map(([id, { label }]) => [id, label] as const), ...(decision?.options ?? []).map((o) => [o.id, o.label] as const)]);
 };
 
-/** One line on the methods, or null when fewer than two of them gave a verdict. That they agree does not make it right. */
+/**
+ * One line on the methods, or null when fewer than two of them gave a verdict. "The same kind", because each method can have
+ * worded a list of options of its own, and which of them count as one is the study's judgment.
+ */
 export function methodsLine(decision: Decision, study: DecisionStudy | null): string | null {
   const verdicts = new Map(decision.verdicts_by_source.map(({ source, verdict }) => [source, verdict.chosen_option]));
   for (const { id, verdict } of study?.arms ?? []) if (verdict && !verdicts.has(id)) verdicts.set(id, verdict.chosen_option);
@@ -128,8 +128,11 @@ export function methodsLine(decision: Decision, study: DecisionStudy | null): st
   if (total < 2) return null;
   const same = [...verdicts.values()].filter((option) => option === decision.verdict.chosen_option).length;
   const silent = (study?.arms ?? []).filter((arm) => !arm.verdict && !verdicts.has(arm.id)).length;
-  const who = same === total ? (total === 2 ? "Both" : "All of them") : same === 0 ? "None of them" : `${integer(same)} of them`;
-  return `${integer(total)} methods gave a verdict. ${who} chose this option.${silent ? ` ${plural(silent, "other method")} gave none.` : ""}`;
+  const said =
+    same === total
+      ? `${total === 2 ? "Both" : `All ${integer(total)}`} ways of deciding came to the same kind of option. That does not show it is right.`
+      : `${same ? integer(same) : "None"} of ${integer(total)} ways of deciding came to this kind of option.`;
+  return `${said}${silent ? ` ${plural(silent, "other way", "other ways")} gave no verdict.` : ""}`;
 }
 
 export const undoWord = ({ reversible }: NextAction) => (reversible ? "Can be undone" : "Cannot be undone");
@@ -139,36 +142,6 @@ export const capital = (text: string) => text.charAt(0).toUpperCase() + text.sli
 
 export function list(names: readonly string[]): string {
   return names.length < 2 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
-}
-
-const WAY: Record<ArmKind, string> = {
-  single: "one call",
-  self_critique: "checking itself",
-  tribunal_no_review: "without review",
-  tribunal: "with review",
-};
-
-/** Short names that tell the ways of asking apart: "Claude, one call". With the model where two would read the same. */
-export function wayNames(arms: readonly Arm[]): Map<string, string> {
-  const name = (arm: Arm, full: boolean) => {
-    const who = arm.participants.map((p) => {
-      const [id = p, model] = p.split(":");
-      return full && model ? `${participantName(id)} ${model}` : participantName(id);
-    });
-    return who.length ? `${list(who)}, ${WAY[arm.kind]}` : capital(WAY[arm.kind]);
-  };
-  const taken = (names: string[], own: string) => names.filter((n) => n === own).length > 1;
-  const short = arms.map((arm) => name(arm, false));
-  const long = arms.map((arm, i) => (taken(short, short[i]!) || new Set(arm.participants.map((p) => p.split(":")[0])).size < arm.participants.length ? name(arm, true) : short[i]!));
-  const seen = new Map<string, number>();
-  return new Map(
-    arms.map((arm, i) => {
-      const own = long[i]!;
-      const nth = (seen.get(own) ?? 0) + 1;
-      seen.set(own, nth);
-      return [arm.id, nth > 1 ? `${own}, run ${nth}` : own];
-    }),
-  );
 }
 
 export type Measure = "time" | "written" | "calls";
@@ -188,6 +161,36 @@ export function effortBars(measured: readonly MeasuredEffort[], names: ReadonlyM
     const state = { complete: "", partial: " (cut short)", failed: " (failed)", not_run: " (not run)" }[e.status];
     return { id: e.arm, name: `${names.get(e.arm) ?? e.label}${state}`, value: e.status === "not_run" ? null : value, text: e.status === "not_run" ? "not run" : text, marked: e.arm === marked };
   });
+}
+
+/** Who the readers, the summary and the auditor are, in one or two sentences from the record of the calls. It stands before these words are used. */
+export function whoTookPart(run: TribunalRun): string {
+  const who = list(run.participants.map((p) => participantName(p.id)));
+  const one = run.participants.length === 1;
+  const audited = run.calls.some((c) => c.role === "audit");
+  const read = one ? `${who} read the case.` : `${who}, the readers, each read the case alone${run.rounds > 0 ? " and then challenged each other" : ""}.`;
+  return `${read} One more step merged ${one ? "its answer" : "their answers"} into the summary${audited ? `, and the auditor, ${run.audit.independent ? "another model than the one that merged them" : "the same model that merged them"}, checked it` : ""}.`;
+}
+
+/** What a second model checked of the account, counted, and which of its main statements it did not. */
+export function checkText(digest: Digest): string {
+  const { checked, disputed, total, unchecked } = digestCheck(digest);
+  const head = checked ? `A second model checked ${integer(checked)} of the ${integer(total)} parts of this account${disputed ? ` and disputes ${integer(disputed)}` : ""}.` : `No second model has checked any of the ${integer(total)} parts of this account.`;
+  return checked && unchecked.length ? `${head} Not checked: ${list(unchecked)}.` : head;
+}
+
+/** One recorded sentence cut at its references, which Research shows as they were written. */
+export function recordedParts(text: string, resolve: Resolve): ({ text: string } | { ref: string })[] {
+  const out: ({ text: string } | { ref: string })[] = [];
+  let at = 0;
+  for (const match of text.matchAll(ID)) {
+    if (!resolve(match[0])) continue;
+    if (match.index > at) out.push({ text: text.slice(at, match.index) });
+    out.push({ ref: match[0] });
+    at = match.index + match[0].length;
+  }
+  if (at < text.length) out.push({ text: text.slice(at) });
+  return out;
 }
 
 /** Two or three sentences on the run, from its record alone. For bundles without a digest. */
@@ -232,6 +235,8 @@ export interface Door {
 export function doorOf(id: string, bundle: Bundle, run: TribunalRun | null): Door | null {
   const door = (question: string, count: number, one: string, many = `${one}s`): Door => ({ question, count, unit: count === 1 ? one : many });
   const decision = bundle.analysis?.decision;
+  /** "How it was done" counts the calls of one way, so this says that it means all of them. */
+  const all = bundle.arms.length > 1 ? ` across the ${integer(bundle.arms.length)} ways` : "";
   switch (id) {
     case "evidence":
       return door("What was actually said, and who cites it?", bundle.case.entries.length, "passage");
@@ -251,7 +256,7 @@ export function doorOf(id: string, bundle: Bundle, run: TribunalRun | null): Doo
       // The research report is made from the bundle itself, so there is always one.
       return door("Where is it all written out?", bundle.reader_reports.length + 1, "report");
     case "provenance":
-      return door("Which models and files were used?", bundle.arms.reduce((sum, arm) => sum + arm.calls, 0), "model call");
+      return door("Which models and files were used?", bundle.arms.reduce((sum, arm) => sum + arm.calls, 0), `model call${all}`, `model calls${all}`);
     default:
       return null;
   }

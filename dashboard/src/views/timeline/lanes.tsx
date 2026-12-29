@@ -18,7 +18,7 @@ import { inPeriod, isoDay, tensionLabel, type DatedEntry, type Gap, type Mark, t
 import { hatch } from "./strip";
 import { useWidth } from "./use-width";
 
-/** The edge of each layer, as everywhere: solid, dashed, double. */
+/** The line of each layer in the lanes, where there is no room for its square: solid, dashed, double. */
 const RULE: Record<Origin, string> = { experiment: "border-l-2 border-faint", post_hoc_analysis: "border-l-2 border-dashed border-faint", decision_recommendation: "border-l-4 border-double border-faint" };
 
 const HEAD = 42;
@@ -264,7 +264,7 @@ export function Lanes({
           style={{ left: start, width: x1 - start + 7, top: row * SPAN_ROW + 1 }}
         >
           <span
-            className={cn("absolute top-[3px] left-0 inline-flex h-5 items-center gap-1 rounded-[5px] border bg-raise px-1 font-mono text-[12px] text-foreground group-hover:border-control", on ? "border-primary-fill bg-primary-soft" : "border-border-strong", dashed && "border-dashed")}
+            className={cn("absolute top-[3px] left-0 inline-flex h-5 items-center gap-1 rounded-[5px] border bg-raise px-1 font-mono text-[11px] text-foreground group-hover:border-control", on ? "border-primary-fill bg-primary-soft" : "border-border-strong", dashed && "border-dashed")}
                       >
             {target && <KindGlyph target={target} />}
             {item.ref}
@@ -307,7 +307,7 @@ export function Lanes({
             className="group absolute h-9 text-left outline-offset-0"
             style={{ left: start, width: end - start, top: row * RAIL_ROW }}
           >
-            <span className={cn("absolute top-0 left-1 inline-flex items-center gap-1.5 bg-panel px-1 text-[12.5px] leading-[18px] whitespace-nowrap group-hover:text-foreground", on ? "text-foreground" : "text-muted-foreground")}>
+            <span className={cn("absolute top-0 left-1 inline-flex items-center gap-1.5 bg-panel px-1 text-[11px] leading-[18px] whitespace-nowrap group-hover:text-foreground", on ? "text-foreground" : "text-muted-foreground")}>
               <span aria-hidden className={cn("h-2 w-2.5 border-x border-b border-current", item.origin !== "experiment" && "border-dashed")} />
               {tensionLabel(item)}
             </span>
@@ -350,7 +350,7 @@ export function Lanes({
                 if (size < 12) return null;
                 return (
                   <div key={gap.from} className="absolute overflow-hidden border-x border-border" style={{ left: x(from), width: size, top: AXIS + HEAD, height: base - AXIS - HEAD, background: hatch }}>
-                    {size > 150 && <span className="absolute top-1 left-1/2 -translate-x-1/2 bg-panel px-1.5 text-[11.5px] whitespace-nowrap text-muted-foreground">none shown, {plural(gap.weeks, "week")}</span>}
+                    {size > 150 && <span className="absolute top-1 left-1/2 -translate-x-1/2 bg-panel px-1.5 text-[11px] whitespace-nowrap text-muted-foreground">none shown, {plural(gap.weeks, "week")}</span>}
                   </div>
                 );
               })}
@@ -425,7 +425,7 @@ export function Lanes({
                           aria-label={`${size} sent in ${group.key}. Show this ${level === "years" ? "year by month" : "month by passage"}.`}
                           onClick={() => onGroup(group)}
                           {...hints({ ref: group.key, when: size, text: `Select it to show this ${level === "years" ? "year by month" : "month by passage"}.` })}
-                          className={cn("absolute inline-flex items-center justify-center gap-2 rounded-[5px] border bg-raise font-mono text-[12px] whitespace-nowrap text-muted-foreground hover:border-control", bright ? "border-primary-fill bg-accent" : "border-border-strong")}
+                          className={cn("absolute inline-flex items-center justify-center gap-2 rounded-[5px] border bg-raise font-mono text-[11px] whitespace-nowrap text-muted-foreground hover:border-control", bright ? "border-primary-fill bg-accent" : "border-border-strong")}
                           style={{ left: place.x0, width: place.x1 - place.x0, height: shelf.row - 6, top: shelf.height - (shelf.rows[i]! + 1) * shelf.row - 2 }}
                         >
                           {shelf.labels && <span>{group.key}</span>}
@@ -447,7 +447,7 @@ export function Lanes({
                           aria-label={`Passage ${entry.id}, sent ${sentTime(entry.sent)}${entry.thread ? `, thread ${entry.thread}` : ""}. ${entry.text}`}
                           onClick={() => open(entry.id)}
                           {...hints({ ref: entry.id, when: [sentTime(entry.sent), entry.thread, ...entry.flags].filter(Boolean).join(", "), text: entry.text })}
-                          className={cn("absolute", shelf.labels ? "rounded-[5px] border bg-raise font-mono text-[12px] text-foreground hover:border-control" : "flex items-center justify-center", shelf.labels && (bright ? "border-primary-fill bg-accent" : "border-border-strong"))}
+                          className={cn("absolute", shelf.labels ? "rounded-[5px] border bg-raise font-mono text-[11px] text-foreground hover:border-control" : "flex items-center justify-center", shelf.labels && (bright ? "border-primary-fill bg-accent" : "border-border-strong"))}
                           style={{ left: place.x0, width: place.x1 - place.x0, height: shelf.row - (shelf.labels ? 6 : 2), top: shelf.height - (shelf.rows[i]! + 1) * shelf.row - 2 }}
                         >
                           {shelf.labels ? entry.id : <span className={cn("size-[9px] rounded-full border", bright ? "border-primary-fill bg-primary-fill" : "border-muted-foreground bg-background", on && "outline-2 outline-offset-2 outline-primary")} />}
@@ -490,7 +490,7 @@ export function Lanes({
                         aria-label={`Recommended next action, when: ${item.action.by_when}. ${item.action.text} From ${sourceNames(item.sources)}. Open the recommendation.`}
                         onClick={onAction}
                         {...hints({ ref: label, when: `written as "${item.action.by_when}"; recommended by ${sourceNames(item.sources)}; ${item.action.reversible ? "can be undone" : "cannot be undone"}`, text: item.action.text })}
-                        className="absolute h-[22px] rounded-[5px] border-[3px] border-double border-control bg-background font-mono text-[12px] whitespace-nowrap hover:bg-accent"
+                        className="absolute h-[22px] rounded-[5px] border-[3px] border-double border-control bg-background font-mono text-[11px] whitespace-nowrap hover:bg-accent"
                         style={{ left: x0, width: x1 - x0, top: dueRows.rows[i]! * SPAN_ROW + 3 }}
                       >
                         {label}

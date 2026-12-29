@@ -1,13 +1,14 @@
 /** "How it was reached": ways of deciding, side by side. A separate experiment, never a ranking. */
-import { ChevronDown, Scale } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { Fragment, useState, type ReactNode } from "react";
 import { ArmScope } from "@/app/arm-context";
 import { useBundle } from "@/app/bundle-context";
+import { href } from "@/app/router";
 import { useMedia } from "@/app/use-media";
 import { BarSet } from "@/components/shared/charts";
 import { DataTable } from "@/components/shared/data-table";
 import { DisclosureLine, DisclosureSection } from "@/components/shared/disclosure";
-import { Facts, ViewHeader } from "@/components/shared/layout";
+import { Facts } from "@/components/shared/layout";
 import { LongText, splitLead } from "@/components/shared/long-text";
 import { LayerMark } from "@/components/shared/layer-mark";
 import { RefList } from "@/components/shared/ref-link";
@@ -77,14 +78,20 @@ export function DecisionStudyTab() {
   const study = bundle.decision_study;
   if (!study) {
     return (
-      <>
-        <ViewHeader title="Decision study" />
-        <EmptyState
-          icon={<Scale />}
-          title="This bundle has no decision study"
-          description="A decision study gives the same frozen findings to several ways of deciding and compares their verdicts. It is a separate experiment, added with the option --decision-study of scripts/export_bundle.py."
-        />
-      </>
+      <EmptyState
+        title="Nobody has compared ways of deciding"
+        description="Such a study gives the same findings to several methods and compares what they recommend."
+        actions={
+          <a className="link" href={href("reader")}>
+            See what the run concluded in the Reader
+          </a>
+        }
+        help={
+          <p>
+            It is a separate experiment, added with the option <code className="machine whitespace-nowrap">--decision-study</code> of scripts/export_bundle.py.
+          </p>
+        }
+      />
     );
   }
   return (
@@ -95,14 +102,14 @@ export function DecisionStudyTab() {
 }
 
 function Study({ study }: { study: DecisionStudy }) {
+  const { bundle } = useBundle();
   const summary = studySummary(study);
   return (
     <>
-      <ViewHeader title="Decision study" lead={`${plural(study.arms.length, "way")} of deciding, given the same frozen findings.`}>
-        <DisclosureLine className="mt-2" line="How to read this">
-          A verdict is a conditional recommendation from a model, not a finding of the run. The columns keep a fixed order and are not ranked. A longer list of reasons is not a better one.
-        </DisclosureLine>
-      </ViewHeader>
+      <p className="measure text-muted-foreground">{plural(study.arms.length, "way")} of deciding, given the same frozen findings.</p>
+      <DisclosureLine className="mt-1.5 mb-10" line="How to read this">
+        A verdict is a conditional recommendation from a model, not a finding of the run. The columns keep a fixed order and are not ranked. A longer list of reasons is not a better one.
+      </DisclosureLine>
 
       <div className="mb-12">
         <p className="label mb-2 text-muted-foreground">The question they were given</p>
@@ -123,7 +130,15 @@ function Study({ study }: { study: DecisionStudy }) {
       </div>
 
       <h2 className="type-section">What each one recommended</h2>
-      <p className="measure mt-1 mb-5 text-muted-foreground">{choiceText(summary)}</p>
+      <p className="measure mt-1 text-muted-foreground">{choiceText(summary)}</p>
+      {bundle.analysis?.decision?.note && (
+        // Open: it says by which rule the verdict on display was chosen, and how narrow that was.
+        <details open className="disclosure mt-3">
+          <summary className="type-note w-fit text-muted-foreground hover:text-foreground">How the verdict on display was chosen and the options were matched, in the author's words</summary>
+          <div className="type-small measure mt-2 space-y-3 border-l border-border-strong pl-4 whitespace-pre-line text-muted-foreground">{bundle.analysis.decision.note}</div>
+        </details>
+      )}
+      <div className="mt-5" />
       <Verdicts study={study} />
       <Differences study={study} />
 
@@ -161,7 +176,7 @@ const MethodName = ({ arm }: { arm: StudyArm }) => {
   const name = METHOD[arm.method];
   return (
     <>
-      <span className="block text-[15px] leading-snug font-semibold tracking-[-0.012em] text-strong">{name.charAt(0).toUpperCase() + name.slice(1)}</span>
+      <span className="block text-[16px] leading-snug font-semibold tracking-[-0.012em] text-strong">{name.charAt(0).toUpperCase() + name.slice(1)}</span>
       <span className="type-note mt-1 block font-normal text-muted-foreground">
         <span className="machine">{arm.id}</span>, {plural(arm.calls, "model call")}
       </span>
@@ -186,7 +201,7 @@ function Verdicts({ study }: { study: DecisionStudy }) {
     {
       name: "Recommends",
       cell: given((v) => (
-        <p className="text-[15px] leading-snug font-medium text-strong">
+        <p className="text-[16px] leading-snug font-medium text-strong">
           {options.get(v.chosen_option)?.label ?? v.chosen_option} <span className="machine font-normal text-faint">{v.chosen_option}</span>
         </p>
       )),
@@ -344,7 +359,7 @@ function Differences({ study }: { study: DecisionStudy }) {
       <DisclosureSection title="Where they differ" hint="conditions, references and lengths" origin="decision_recommendation">
         <div className="grid gap-x-12 gap-y-7 @4xl:grid-cols-2">
           <div>
-            <h3 className="mb-2 text-[15px] font-medium">Conditions</h3>
+            <h3 className="mb-2 text-[16px] font-medium">Conditions</h3>
             <ul className="type-small space-y-2">
               {listing.map(({ arm, ids }) => (
                 <li key={arm}>
@@ -371,7 +386,7 @@ function Differences({ study }: { study: DecisionStudy }) {
           </div>
           {cited && (
             <div>
-              <h3 className="mb-2 text-[15px] font-medium">What their reasons cite</h3>
+              <h3 className="mb-2 text-[16px] font-medium">What their reasons cite</h3>
               <dl className="type-small grid grid-cols-[auto_1fr] items-baseline gap-x-4 gap-y-2.5">
                 {[{ name: "in every verdict", refs: cited.byAll }, ...cited.onlyBy.map(({ arm, refs }) => ({ name: `only in ${arm}`, refs }))].map(({ name, refs }) => (
                   <Fragment key={name}>
@@ -438,14 +453,19 @@ function Scores({ assessment, arms }: { assessment: StudyAssessment; arms: Study
   const toggle = (id: string) => setOpen((now) => (now.has(id) ? new Set([...now].filter((x) => x !== id)) : new Set([...now, id])));
   const several = assessment.rubric.some(({ criterion }) => arms.some((arm) => scoresOf(assessment, arm.id, criterion).length > 1));
   const wide = useMedia("(min-width: 640px)");
-  const by = assessment.by === "human" ? "a person" : assessment.by;
+  const noted = Boolean(useBundle().bundle.analysis?.decision?.note);
+  /** The author's words for the assessors. What they claim about blinding, the notes of the study qualify. */
+  const by = assessment.by === "human" ? "a person" : `“${assessment.by}”, in the words of the study`;
+  const blind = /\bblind/i.test(assessment.by) && /\bblind/i.test(assessment.notes ?? "");
   return (
     <div className="panel overflow-hidden p-0!">
       <p className="type-note border-b border-border px-5 py-3.5 text-muted-foreground">
-        Scored by {by}.{several && " Where a method has several numbers, each is one assessor's, always in the same order."} The scores are not added up.
+        Scored by {by}.{blind && " How far the blinding held is in the study's own notes, below."}
+        {several && " Where a method has several numbers, each is one assessor's, always in the same order."} This table does not add the scores up.
+        {noted && " Whether the author did, to choose which verdict to show, is in the author's note above."}
       </p>
       <div role="region" aria-label="Scores per criterion" tabIndex={0} className="overflow-x-auto outline-offset-[-2px]">
-        <table className="w-full border-collapse text-[13.5px]">
+        <table className="w-full border-collapse text-[13px]">
           <thead>
             <tr className="border-b border-border">
               {wide && (
@@ -467,7 +487,7 @@ function Scores({ assessment, arms }: { assessment: StudyAssessment; arms: Study
             const shown = open.has(criterion);
             const name = (
               <th scope={wide ? "row" : "rowgroup"} colSpan={wide ? undefined : arms.length} className="px-5 pt-3.5 text-left align-top font-normal sm:pb-3.5">
-                <span className="block text-[14.5px] font-medium text-foreground">{criterionName(criterion)}</span>
+                <span className="block text-[14px] font-medium text-foreground">{criterionName(criterion)}</span>
                 <span className="type-note mt-0.5 block max-w-[46ch] text-muted-foreground first-letter:uppercase">{definition}</span>
                 {noted && (
                   <button type="button" aria-expanded={shown} onClick={() => toggle(criterion)} className="type-note mt-1.5 text-left text-primary hover:underline pointer-coarse:py-1.5">

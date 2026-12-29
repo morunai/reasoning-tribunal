@@ -14,7 +14,7 @@ import { Fold, Onward, Prose } from "../rest/parts";
 import { ReaderSection } from "../section";
 
 const SHOWN = 4;
-const HEAD: Record<Side, string> = { supporting: "First item for it that a second model confirmed", counter: "First item against it that a second model confirmed" };
+const HEAD: Record<Side, string> = { supporting: "For it", counter: "Against it" };
 /** Explanation, for, against. From 700 px on; below that every explanation is a card of its own. */
 const COLUMNS = "min-[700px]:grid min-[700px]:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_minmax(0,1fr)] min-[700px]:gap-x-8";
 
@@ -34,7 +34,7 @@ function Explanation({ h, author }: { h: Hypothesis; author: string }) {
   const { status, word } = EXPLANATION_STATUS[h.epistemic_status];
   const open = h.unknowns[0];
   return (
-    <li className="w-[min(84vw,22rem)] flex-none snap-start rounded-panel border border-dashed border-dash p-5 min-[700px]:w-auto min-[700px]:rounded-none min-[700px]:border-0 min-[700px]:border-t min-[700px]:px-6 min-[700px]:py-6">
+    <li className="w-[min(84vw,22rem)] flex-none snap-start rounded-panel border border-border p-5 min-[700px]:w-auto min-[700px]:rounded-none min-[700px]:border-0 min-[700px]:border-t min-[700px]:px-6 min-[700px]:py-6">
       <article aria-label={h.title} className={`${COLUMNS} min-[700px]:grid-rows-[auto_1fr]`}>
         <div className="min-w-0 min-[700px]:row-span-2">
           <h3 className="text-[17px] leading-snug font-semibold tracking-[-0.018em] text-strong">{h.title}</h3>
@@ -49,7 +49,7 @@ function Explanation({ h, author }: { h: Hypothesis; author: string }) {
         <dl className="contents">
           <Item h={h} side="supporting" author={author} />
           <Item h={h} side="counter" author={author} />
-          <div className="mt-5 min-[700px]:col-span-2 min-[700px]:col-start-2 min-[700px]:mt-4 min-[700px]:border-t min-[700px]:border-dashed min-[700px]:border-border min-[700px]:pt-3">
+          <div className="mt-5 min-[700px]:col-span-2 min-[700px]:col-start-2 min-[700px]:mt-4 min-[700px]:border-t min-[700px]:border-border min-[700px]:pt-3">
             <dt className="label mb-1 text-foreground">What it does not explain</dt>
             <dd className="type-small text-muted-foreground">{open ? <Prose text={open} /> : <span className="text-faint">The analysis names nothing.</span>}</dd>
           </div>
@@ -69,9 +69,10 @@ function Written() {
       id="interpretations"
       origin="post_hoc_analysis"
       layer="Written by a model after the run. Possible, not established"
-      aside={others.length ? `${shown.length} of ${integer(hypotheses.length)}, in no particular order.` : "In no particular order."}
+      lead="For each, the first point on either side that a second model confirmed."
+      meta={others.length ? `${shown.length} of ${integer(hypotheses.length)}, in no particular order.` : "In no particular order."}
     >
-      <div className="min-[700px]:rounded-panel min-[700px]:border min-[700px]:border-dashed min-[700px]:border-dash">
+      <div className="min-[700px]:rounded-panel min-[700px]:border min-[700px]:border-border">
         <div aria-hidden className={`${COLUMNS} label hidden px-6 py-3.5 text-muted-foreground max-[699px]:hidden`}>
           <span>Explanation</span>
           <span>{HEAD.supporting}</span>
@@ -99,7 +100,7 @@ function Written() {
       <div className="mt-4 flex flex-wrap items-baseline justify-between gap-x-8 gap-y-2">
         <Onward href={href("research/hypotheses")}>{hypotheses.length > 1 ? `Compare all ${integer(hypotheses.length)} in Research` : "See everything on it in Research"}</Onward>
         <DisclosureLine line="How to read this">
-          For each side you see one item: the first in the order of the analysis that another model than its author checked and confirmed. It need not be the strongest. More than one explanation can hold at once, and none is a finding.
+          The point shown is the first in the order of the analysis that another model than its author checked and confirmed. It need not be the strongest. More than one explanation can hold at once, and none is a finding.
         </DisclosureLine>
       </div>
     </ReaderSection>
