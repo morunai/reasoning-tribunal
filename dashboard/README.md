@@ -125,7 +125,7 @@ To let the panel show a new kind of object, add it to `Resolved` in `src/lib/res
 | `#/reader?part=<section id>` | The Reader, scrolled to a section |
 | `#/reader?change=<ref>` | The Reader with one recorded change open, such as `claude.S3` |
 | `#/research/<tool>` | One tool: `evidence`, `argument`, `timeline`, `hypotheses`, `benchmark`, `decision-study`, `reports`, `provenance` |
-| `#/research` and an unknown tool | The first tool, Evidence |
+| `#/research` and a tool that does not exist | The first tool, Evidence |
 
 Parameters of the tools: `evidence?cited=<ref>` (what an object quotes), `evidence?show=<entry id>`, `argument?focus=<ref>` (`C:F3` also chooses run C), `timeline?view=detailed`, `hypotheses?layout=comparison|matrix|board|map&h=H1&links=confirmed`, `benchmark?tab=changed|record|answers`, `decision-study?tab=recommendation|study`, `reports?report=reader|research`.
 

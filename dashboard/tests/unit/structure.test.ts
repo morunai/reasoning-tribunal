@@ -33,7 +33,7 @@ describe("addresses", () => {
       expect(toolOf(`research/${id}`)?.id).toBe(id);
     }
     for (const old of ["overview", "evidence", "graph", "timeline", "hypotheses", "decision", "benchmark", "research"]) expect(redirect(redirect(`#/${old}`)!)).toBeNull();
-    // An unknown tool is the first one, an unknown path the Reader.
+    // A tool that does not exist becomes the first one, an unknown path the Reader.
     expect(toolOf("research/nothing")).toBe(TOOLS[0]);
     expect(toolOf("nothing")).toBeNull();
   });
