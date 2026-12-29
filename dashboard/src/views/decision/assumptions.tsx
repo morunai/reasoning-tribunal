@@ -1,7 +1,7 @@
 /** What the reader can switch, and what the rules of the analysis make of it. */
-import { OriginTag } from "@/components/shared/origin";
+import { LayerMark } from "@/components/shared/layer-mark";
 import { RefList } from "@/components/shared/ref-link";
-import { Button } from "@/components/ui/knowns/button";
+import { Button } from "@/components/ui/button";
 import type { Condition, Decision } from "@/lib/bundle-types";
 import { cn } from "@/lib/utils";
 import { Id, None } from "./marks";
@@ -30,7 +30,7 @@ function Switches({
       <legend className="label mb-1">{title}</legend>
       <p className="measure type-note mb-2 text-muted-foreground">{explain}</p>
       {items.length ? (
-        <ul className="divide-y divide-border border-y border-border">
+        <ul className="divide-y divide-border border-t border-border">
           {items.map((item) => {
             const on = isOn(item.id);
             return (
@@ -40,15 +40,15 @@ function Switches({
                   <span className="min-w-0 flex-1">
                     <Id>{item.id}</Id> {item.label}
                   </span>
-                  <span aria-hidden className={cn("label mt-0.5 w-7 text-right", on ? "text-primary" : "text-muted-foreground")}>
-                    {on ? "on" : "off"}
+                  <span aria-hidden className={cn("label mt-0.5 w-24 flex-none text-right", on ? "text-foreground" : "text-muted-foreground")}>
+                    {on ? "assumed" : "not assumed"}
                   </span>
                 </label>
-                <p className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 pl-[26px] text-[12px] text-muted-foreground">
+                <p className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 pl-[26px] type-note text-muted-foreground">
                   {item.refs.length > 0 && <RefList refs={item.refs} />}
                   {needed.includes(item.id) && <span>The verdict depends on it</span>}
                   {!used.has(item.id) && <span>No rule uses this</span>}
-                  {on !== item.default && <span className="font-medium text-foreground">Changed by you; the analysis has it {item.default ? "on" : "off"}</span>}
+                  {on !== item.default && <span className="font-medium text-foreground">Changed by you; the analysis {item.default ? "assumes" : "does not assume"} it</span>}
                 </p>
               </li>
             );
@@ -71,9 +71,9 @@ function Rule({ result, isOn, names }: { result: RuleResult; isOn: (id: string) 
     const met = !unknown && isOn(id) === wanted;
     return (
       <li key={`${id}-${wanted}`} className="flex items-baseline gap-2.5">
-        <span className={cn("label w-14 flex-none", met ? "text-primary" : "text-muted-foreground")}>{met ? "met" : "not met"}</span>
+        <span className={cn("label w-14 flex-none", met ? "text-foreground" : "text-muted-foreground")}>{met ? "met" : "not met"}</span>
         <span>
-          <span className="text-muted-foreground">{wanted ? "on: " : "off: "}</span>
+          <span className="text-muted-foreground">{wanted ? "assumed: " : "not assumed: "}</span>
           {unknown ? <span className="text-critical">{id} (not defined in the analysis)</span> : (
             <>
               <Id>{id}</Id> {names.condition(id)}
@@ -84,10 +84,10 @@ function Rule({ result, isOn, names }: { result: RuleResult; isOn: (id: string) 
     );
   };
   return (
-    <li className={cn("border p-3.5 text-[13px]", applies ? "border-primary bg-panel" : "border-border")}>
+    <li className={cn("type-small rounded-panel border bg-panel p-5", applies ? "border-primary-fill" : "border-border")}>
       <p className="flex flex-wrap items-baseline justify-between gap-x-3">
-        <span className="machine text-primary">{rule.id}</span>
-        <span className={cn("label", applies ? "text-primary" : "text-muted-foreground")}>{STATE[state]}</span>
+        <span className="machine text-foreground">{rule.id}</span>
+        <span className={cn("label", applies ? "text-foreground" : "text-muted-foreground")}>{STATE[state]}</span>
       </p>
       <p className="label mt-2 mb-1 text-muted-foreground">When all of this is so</p>
       {rule.when.all.length + rule.when.none.length > 0 ? (
@@ -152,7 +152,7 @@ function Outcome({ evaluation, comparison: { unused }, names }: Pick<SwitchProps
 export function Criteria({ decision, evaluation, comparison, isOn, set, reset, names }: SwitchProps) {
   return (
     // The label is for the wording only: what somebody wants is not a recommendation.
-    <div className="grid gap-x-12 gap-y-6 border border-border-strong bg-panel p-4 @5xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] @5xl:p-5">
+    <div className="grid gap-x-12 gap-y-6 panel @5xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
       <Switches
         title="What you want"
         explain="Yours to set. A model can check a recommendation against them, but it does not set them. The wording is the analysis' reading of what was said; switch off what is not so."
@@ -165,7 +165,7 @@ export function Criteria({ decision, evaluation, comparison, isOn, set, reset, n
       <div>
         <Outcome evaluation={evaluation} comparison={comparison} names={names} />
         <p className="type-note text-muted-foreground">
-          Whether they hold is for you to say. Their wording, and the rules: <OriginTag origin="decision_recommendation" />
+          Whether they hold is for you to say. Their wording, and the rules: <LayerMark origin="decision_recommendation" />
         </p>
         <Reset changed={comparison.changed.length > 0} reset={reset} />
       </div>
@@ -176,13 +176,13 @@ export function Criteria({ decision, evaluation, comparison, isOn, set, reset, n
 export function Assumptions({ decision, evaluation, comparison, isOn, set, reset, names }: SwitchProps) {
   return (
     <div className="grid gap-x-12 gap-y-8 @5xl:grid-cols-2">
-      <div className="self-start @5xl:sticky @5xl:top-0">
-        <Switches title="Assumptions" explain="What is taken to be the case. A switch says what to assume, not what is true." items={decision.assumptions} isOn={isOn} set={set} needed={decision.verdict.conditional_on} used={usedConditions(decision)} />
+      <div className="self-start @5xl:sticky @5xl:top-(--bar-height)">
+        <Switches title="Suppose this holds" explain="A switch says what to take as given, not what is true." items={decision.assumptions} isOn={isOn} set={set} needed={decision.verdict.conditional_on} used={usedConditions(decision)} />
         <Reset changed={comparison.changed.length > 0} reset={reset} />
       </div>
       <div>
         {/* Stays in sight beside the switches, which are taller than the screen. */}
-        <div className="z-10 bg-background pb-1 @5xl:sticky @5xl:-top-6 @5xl:pt-2">
+        <div className="z-10 bg-background pb-1 @5xl:sticky @5xl:top-(--bar-height) @5xl:pt-2">
           <Outcome evaluation={evaluation} comparison={comparison} names={names} />
         </div>
         <p className="type-note mb-4 text-muted-foreground">

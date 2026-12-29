@@ -1,19 +1,24 @@
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type Ref } from "react";
 import { useArms } from "@/app/arm-context";
 import { useBundle } from "@/app/bundle-context";
 import { focusAfter } from "@/app/focus";
-import { href, navigate } from "@/app/router";
-import { DisclosureSection } from "@/components/shared/disclosure";
-import { Facts, ViewHeader } from "@/components/shared/layout";
-import { OriginBlock } from "@/components/shared/origin";
+import { href, navigate, useLocation } from "@/app/router";
+import { DisclosureLine, DisclosureSection } from "@/components/shared/disclosure";
+import { ViewHeader } from "@/components/shared/layout";
+import { LayerMark } from "@/components/shared/layer-mark";
 import { RefList } from "@/components/shared/ref-link";
 import { Select } from "@/components/shared/select";
-import { Button } from "@/components/ui/knowns/button";
-import { useInspector } from "@/inspector/inspector-context";
+import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { SegmentedControl } from "@/components/ui/segmented-control";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useEvidence } from "@/evidence/evidence-context";
 import type { Entry } from "@/lib/bundle-types";
 import { integer, plural } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { CONFLICT_NOTE, SOURCE_KIND } from "@/lib/labels";
+import { Chronicle } from "./timeline/chronicle";
+import { isQuoted, readingsOf } from "./timeline/chronology";
 import { Compare } from "./timeline/compare";
 import { decisionActions } from "./timeline/decisions";
 import { heldBackText, knownBy, type Cutoff } from "./timeline/known";
@@ -40,8 +45,14 @@ import {
 } from "./timeline/model";
 import { gapText, Strip } from "./timeline/strip";
 import { Tables } from "./timeline/tables";
+import "./timeline/timeline.css";
 
-const link = "text-primary underline underline-offset-2";
+/** Where the chronology starts with the passages that a finding quotes instead of all of them. A matter of length, not of the record. */
+const MANY = 40;
+const VIEWS = [
+  { value: "chronology", label: "Chronology" },
+  { value: "detailed", label: "Detailed view" },
+] as const;
 const SEND_TIME = "A date here is when a message was sent, not when the events in it happened.";
 
 export function TimelineView() {
@@ -50,30 +61,29 @@ export function TimelineView() {
   return dated.length ? <Dated dated={dated} undated={undated.length} /> : <Undated entries={undated} />;
 }
 
-/** What there is instead of a timeline: how many passages, of which kind, and what their order means. */
+/** What there is instead of a timeline. How many passages of which kind there are is a detail, and stands behind the help. */
 function Undated({ entries }: { entries: Entry[] }) {
-  const kinds = (["question", "context", "document"] as const).map((kind) => ({ kind, count: entries.filter((e) => e.source_kind === kind).length }));
+  const kinds = (["question", "context", "document"] as const).map((kind) => ({ kind, count: entries.filter((e) => e.source_kind === kind).length })).filter(({ count }) => count > 0);
   return (
     <>
-      <ViewHeader title="Timeline" />
-      <OriginBlock origin="experiment">
-        <h2 className="type-section">Chronology unavailable</h2>
-        <Facts
-          className="mt-3 max-w-md"
-          items={[
-            ["Dated passages", <span className="machine">0</span>],
-            ["Undated passages", <span className="machine">{integer(entries.length)}</span>],
-            ...kinds.filter(({ count }) => count > 0).map(({ kind, count }): [string, ReactNode] => [`of these, ${SOURCE_KIND[kind].toLowerCase()}`, <span className="machine">{integer(count)}</span>]),
-          ]}
-        />
-        <p className="measure mt-4">Source order is available. It is not chronological order.</p>
-        <p className="measure type-note mt-1 text-muted-foreground">No passage of this case has a date. A date is read only from a header line above a passage, never guessed from its text.</p>
-        <p className="mt-3">
-          <a className={link} href={href("evidence")}>
-            See the passages in source order in Evidence
+      <ViewHeader title="Timeline" lead="What was sent when." />
+      <EmptyState
+        title="No passage here has a date"
+        description="So there is no chronology to show. The passages can be read in the order of their source, which is not the order in time."
+        actions={
+          <a className="link" href={href("research/evidence")}>
+            Read the passages in source order
           </a>
-        </p>
-      </OriginBlock>
+        }
+        help={
+          <>
+            <p>A date is read only from a header line above a passage, never guessed from its text.</p>
+            <p>
+              {plural(entries.length, "passage")} without a date: {kinds.map(({ kind, count }) => `${integer(count)} from the ${SOURCE_KIND[kind].toLowerCase()}`).join(", ")}.
+            </p>
+          </>
+        }
+      />
     </>
   );
 }
@@ -115,7 +125,7 @@ function DayField({ label, day, bounds, take, field }: { label: string; day: num
         onKeyDown={(event) => event.key === "Enter" && enter()}
       />
       {wrong && (
-        <p id={`${id}-wrong`} role="alert" className="mt-1 w-32 text-[12px] leading-snug text-critical">
+        <p id={`${id}-wrong`} role="alert" className="type-note mt-1 w-32 leading-snug text-critical">
           Not a day of this case. Use {range}.
         </p>
       )}
@@ -126,7 +136,9 @@ function DayField({ label, day, bounds, take, field }: { label: string; day: num
 function Dated({ dated, undated }: { dated: DatedEntry[]; undated: number }) {
   const { bundle, resolver } = useBundle();
   const { selected } = useArms();
-  const { open } = useInspector();
+  const detailed = useLocation().params.get("view") === "detailed";
+  const show = (view: "chronology" | "detailed") => navigate("research/timeline", view === "detailed" ? { view } : {});
+  const { open } = useEvidence();
   const primary = bundle.bundle.primary_arm;
   const arm = selected?.id ?? null;
   const run = selected?.tribunal ?? null;
@@ -191,6 +203,13 @@ function Dated({ dated, undated }: { dated: DatedEntry[]; undated: number }) {
     };
   }, [known, thread, flag, first, last]);
 
+  const readings = useMemo(() => readingsOf(known), [known]);
+  const quoted = useMemo(() => shown.entries.filter(({ entry }) => isQuoted(readings.get(entry.id))), [shown, readings]);
+  const [asked, setAsked] = useState<"quoted" | "all" | null>(null);
+  // Without a quoted passage there is nothing to choose, and the switch is not shown.
+  const which = quoted.length ? (asked ?? (dated.length > MANY ? "quoted" : "all")) : "all";
+  const listed = which === "quoted" ? quoted : shown.entries;
+
   const most = useMemo(() => Math.max(1, ...bucketWeeks(known.entries.map((e) => e.at), first, last).map((w) => w.count)), [known, first, last]);
 
   const within = useMemo(() => {
@@ -252,11 +271,28 @@ function Dated({ dated, undated }: { dated: DatedEntry[]; undated: number }) {
 
   return (
     <>
-      <ViewHeader title="Timeline" lead="Dated passages on one axis, and below them what the models made of them." />
-      <p className="measure -mt-3 mb-5 border-l-2 border-border-strong pl-3 text-[13px]">
-        {SEND_TIME}
-        {undated > 0 && ` ${plural(undated, "passage")} of this case ${undated === 1 ? "has" : "have"} no send time and ${undated === 1 ? "is" : "are"} not on the axis.`}
-      </p>
+      <ViewHeader title="Timeline" lead={SEND_TIME}>
+        {undated > 0 && (
+          <p className="type-note mt-1.5 text-muted-foreground">
+            {plural(undated, "passage")} of this case {undated === 1 ? "has" : "have"} no send time and {undated === 1 ? "is" : "are"} not listed here.
+          </p>
+        )}
+        {!detailed && (
+          <DisclosureLine className="mt-1.5" line="How to read this">
+            Every line is a passage of the input, at the time it was sent; the bundle does not record who wrote it. A filled dot marks one that a finding of the chosen run quotes. That says that the models used it, not that it matters more or that it is true.
+          </DisclosureLine>
+        )}
+      </ViewHeader>
+      <Tabs value={detailed ? "detailed" : "chronology"} onValueChange={(view) => show(view as "chronology" | "detailed")}>
+        <TabsList aria-label="How to show the time">
+          {VIEWS.map(({ value, label }) => (
+            <TabsTrigger key={value} value={value}>
+              {label}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+        {/* One panel for both: they share the filters, which keep their places. */}
+        <TabsContent value={detailed ? "detailed" : "chronology"}>
 
       <div role="group" aria-label="Filters and period" className="flex flex-wrap items-start gap-x-4 gap-y-3">
         {threads.length > 0 && (
@@ -265,56 +301,71 @@ function Dated({ dated, undated }: { dated: DatedEntry[]; undated: number }) {
         {flags.length > 0 && (
           <Select className="w-40" label="Flag" value={flag} onChange={setFlag} choices={[{ value: "", label: "All" }, ...flags.map((t) => ({ value: t, label: t }))]} />
         )}
-        {(["from", "to"] as const).map((edge) => (
-          <DayField key={edge} field={edge === "from" ? start : undefined} label={edge === "from" ? "Shown from" : "to"} day={period[edge]} bounds={bounds} take={(value) => typed(edge, value)} />
-        ))}
-        <DayField field={asKnown} label="As known on" day={cutoff} bounds={all} take={typedCutoff} />
-        <div role="group" aria-label="Zoom level">
-          <p aria-hidden className="label mb-1 text-muted-foreground">
-            Zoom level
-          </p>
-          <div className="flex border border-border">
-            {LEVELS.map((l) => (
-              <button
-                key={l}
-                type="button"
-                title={LEVEL[l].explain}
-                aria-pressed={level === l}
-                onClick={() => choose(l)}
-                className="h-[30px] px-3 type-note text-muted-foreground not-first:border-l not-first:border-border hover:text-foreground aria-pressed:bg-accent aria-pressed:font-semibold aria-pressed:text-accent-foreground pointer-coarse:h-10"
-              >
-                {LEVEL[l].label}
-              </button>
-            ))}
+        {!detailed && <DayField field={asKnown} label="As known on" day={cutoff} bounds={all} take={typedCutoff} />}
+        {!detailed && quoted.length > 0 && (
+          <div>
+            <p aria-hidden className="label mb-1 text-muted-foreground">
+              Passages
+            </p>
+            <SegmentedControl label="Which passages" value={which} onChange={setAsked} segments={[{ value: "all", label: `All ${shown.entries.length}` }, { value: "quoted", label: `Quoted by a finding ${quoted.length}` }]} />
           </div>
-        </div>
-        <div role="group" aria-label="Move the period" className="flex flex-wrap gap-2 self-start pt-5">
-          <Button variant="secondary" className={INERT} aria-disabled={period.from === bounds.from} onClick={() => !(period.from === bounds.from) && setPeriod(shiftPeriod(period, -1, bounds))}>
-            Earlier
-          </Button>
-          <Button variant="secondary" className={INERT} aria-disabled={period.to === bounds.to} onClick={() => !(period.to === bounds.to) && setPeriod(shiftPeriod(period, 1, bounds))}>
-            Later
-          </Button>
-          <Button variant="secondary" className={INERT} aria-disabled={period.from === period.to} onClick={() => !(period.from === period.to) && setPeriod(zoomPeriod(period, 0.5, bounds))}>
-            Zoom in
-          </Button>
-          <Button variant="secondary" className={INERT} aria-disabled={whole} onClick={() => !(whole) && setPeriod(zoomPeriod(period, 2, bounds))}>
-            Zoom out
-          </Button>
-        </div>
+        )}
+        {detailed && (
+          <>
+            {(["from", "to"] as const).map((edge) => (
+              <DayField key={edge} field={edge === "from" ? start : undefined} label={edge === "from" ? "Shown from" : "to"} day={period[edge]} bounds={bounds} take={(value) => typed(edge, value)} />
+            ))}
+            <DayField field={asKnown} label="As known on" day={cutoff} bounds={all} take={typedCutoff} />
+            <div>
+              <p aria-hidden className="label mb-1 text-muted-foreground">
+                Zoom level
+              </p>
+              <SegmentedControl label="Zoom level" value={level} onChange={choose} segments={LEVELS.map((l) => ({ value: l, label: <span title={LEVEL[l].explain}>{LEVEL[l].label}</span> }))} />
+            </div>
+            <div role="group" aria-label="Move the period" className="flex basis-full flex-wrap gap-2">
+              <Button size="sm" variant="secondary" className={INERT} aria-disabled={period.from === bounds.from} onClick={() => !(period.from === bounds.from) && setPeriod(shiftPeriod(period, -1, bounds))}>
+                Earlier
+              </Button>
+              <Button size="sm" variant="secondary" className={INERT} aria-disabled={period.to === bounds.to} onClick={() => !(period.to === bounds.to) && setPeriod(shiftPeriod(period, 1, bounds))}>
+                Later
+              </Button>
+              <Button size="sm" variant="secondary" className={INERT} aria-disabled={period.from === period.to} onClick={() => !(period.from === period.to) && setPeriod(zoomPeriod(period, 0.5, bounds))}>
+                Zoom in
+              </Button>
+              <Button size="sm" variant="secondary" className={INERT} aria-disabled={whole} onClick={() => !(whole) && setPeriod(zoomPeriod(period, 2, bounds))}>
+                Zoom out
+              </Button>
+            </div>
+          </>
+        )}
       </div>
-      <div className="mt-3 mb-5 flex min-h-6 flex-wrap items-center gap-x-5 gap-y-1 text-[13px]">
+      <div className="type-note mt-4 mb-6 flex min-h-6 flex-wrap items-center gap-x-5 gap-y-1">
         <p role="status" className="text-muted-foreground">
-          {integer(within.entries.length)} of {plural(known.entries.length, "dated passage")} shown, {isoDay(period.from)} to {isoDay(period.to)}
+          {detailed
+            ? `${integer(within.entries.length)} of ${plural(known.entries.length, "dated passage")} shown, ${isoDay(period.from)} to ${isoDay(period.to)}`
+            : `${integer(listed.length)} of ${plural(known.entries.length, "dated passage")} listed`}
         </p>
-        {(filtered || !whole) && (
+        {!detailed && filtered && (
+          <Button
+            variant="quiet"
+            size="sm"
+            onClick={() => {
+              setThread("");
+              setFlag("");
+              focusAfter(() => asKnown.current);
+            }}
+          >
+            Clear filters
+          </Button>
+        )}
+        {detailed && (filtered || !whole) && (
           <Button variant="quiet" size="sm" onClick={reset}>
             Show the whole period without filters
           </Button>
         )}
       </div>
 
-      <div className={cn(cutoff !== null && "mb-5 border border-border-strong bg-surface px-3 py-2.5")}>
+      <div className={cn(cutoff !== null && "panel mb-8")}>
         <div role="status">
           {cutoff !== null && (
             <>
@@ -329,7 +380,7 @@ function Dated({ dated, undated }: { dated: DatedEntry[]; undated: number }) {
         </div>
         {cutoff !== null && (
           <Button
-            className="mt-2"
+            className="mt-4"
             variant="secondary"
             size="sm"
             onClick={() => {
@@ -342,109 +393,130 @@ function Dated({ dated, undated }: { dated: DatedEntry[]; undated: number }) {
         )}
       </div>
 
-      <h2 className="type-section mb-2">Statements and readings</h2>
-      <Lanes
-        entries={shown.entries}
-        shown={shown.ids}
-        kinds={kinds}
-        level={level}
-        gaps={shown.gaps}
-        findings={shown.findings}
-        hypotheses={shown.hypotheses}
-        heldBack={known.hidden.hypotheses}
-        actions={actions}
-        tensions={shown.tensions}
-        period={period}
-        chosen={comparison}
-        arm={arm}
-        onGroup={(group) => {
-          if (level === "events") return;
-          const next = openGroup(group, level, bounds);
-          setLevel(next.level);
-          setPeriod(next.period);
-          // The mark is replaced by those in it: the focus goes to the first of them.
-          focusAfter(() => document.querySelector<HTMLElement>('[aria-label^="What the author wrote"] button[data-item]'));
-        }}
-        onAction={() => navigate(bundle.analysis?.decision ? "decision" : "benchmark", bundle.analysis?.decision ? {} : { tab: "study" })}
-        onChoose={(tension) => {
-          setChosen(tension.id);
-          open(tension.id);
-        }}
-      />
-      {comparison && <Compare tension={comparison} arm={arm} entries={record.entries} onClose={closeComparison} />}
+      {!detailed ? (
+        <Chronicle
+          entries={listed}
+          readings={readings}
+          actions={actions}
+          primary={primary}
+          onCompare={(tension) => {
+            setChosen(tension.id);
+            show("detailed");
+          }}
+          onAction={href("research/decision-study", bundle.analysis?.decision ? {} : { tab: "study" })}
+        />
+      ) : (
+        <>
+          <h2 className="type-section mb-3">Statements and readings</h2>
+          <Lanes
+            entries={shown.entries}
+            shown={shown.ids}
+            kinds={kinds}
+            level={level}
+            gaps={shown.gaps}
+            findings={shown.findings}
+            hypotheses={shown.hypotheses}
+            heldBack={known.hidden.hypotheses}
+            actions={actions}
+            tensions={shown.tensions}
+            period={period}
+            chosen={comparison}
+            arm={arm}
+            onGroup={(group) => {
+              if (level === "events") return;
+              const next = openGroup(group, level, bounds);
+              setLevel(next.level);
+              setPeriod(next.period);
+              // The mark is replaced by those in it: the focus goes to the first of them.
+              focusAfter(() => document.querySelector<HTMLElement>('[aria-label^="What the author wrote"] button[data-item]'));
+            }}
+            onAction={() => navigate("research/decision-study", bundle.analysis?.decision ? {} : { tab: "study" })}
+            onChoose={(tension) => {
+              setChosen(tension.id);
+              open(tension.id);
+            }}
+          />
+          {comparison && <Compare tension={comparison} arm={arm} entries={record.entries} onClose={closeComparison} />}
 
-      <OriginBlock origin="experiment" className="mt-8">
-        <h2 className="type-section mb-1">Number of selected excerpts per week</h2>
-        <p className="measure type-note mb-2 text-muted-foreground">
-          The strip shows how many excerpts were selected, not how strongly anyone felt. Drag across it, or move its two handles, to choose the period.
-        </p>
-        <Strip most={most} weeks={shown.weeks} gaps={shown.gaps} period={period} bounds={bounds} onChange={setPeriod} />
-        {shown.gaps.length > 0 && (
-          <details className="disclosure mt-2 text-[12.5px]">
-            <summary className="w-fit text-muted-foreground">
-              Hatched: {plural(shown.gaps.length, "gap")} without {filtered ? "an excerpt that matches the filters" : "a selected excerpt"}
-            </summary>
-            <ul className="mt-1.5 space-y-0.5 font-mono text-[12px]">
-              {shown.gaps.map((gap) => (
-                <li key={gap.from}>{gapText(gap)}</li>
-              ))}
+          <section className="mt-12">
+            <div className="mb-1 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+              <h2 className="type-section">Number of selected excerpts per week</h2>
+              <LayerMark origin="experiment" />
+            </div>
+            <p className="measure type-note mb-3 text-muted-foreground">
+              The strip shows how many excerpts were selected, not how strongly anyone felt. Drag across it, or move its two handles, to choose the period.
+            </p>
+            <Strip most={most} weeks={shown.weeks} gaps={shown.gaps} period={period} bounds={bounds} onChange={setPeriod} />
+            {shown.gaps.length > 0 && (
+              <details className="disclosure type-note mt-3">
+                <summary className="w-fit text-muted-foreground">
+                  Hatched: {plural(shown.gaps.length, "gap")} without {filtered ? "an excerpt that matches the filters" : "a selected excerpt"}
+                </summary>
+                <ul className="mt-1.5 space-y-0.5 machine">
+                  {shown.gaps.map((gap) => (
+                    <li key={gap.from}>{gapText(gap)}</li>
+                  ))}
+                </ul>
+                <p className="measure mt-1.5 text-muted-foreground">A gap says that nothing from these weeks is in the selection. It does not say that nothing was written or nothing happened.</p>
+              </details>
+            )}
+          </section>
+
+          <DisclosureSection title="How to read it" hint="what the marks and lines mean, and what is not on the axis" className="mt-12">
+            <ul className="measure type-note list-disc space-y-1.5 pl-4">
+              <li>A finding stands at the dates of the passages it quotes. When it quotes several dates, a line joins them, with a tick at each one. The line does not mean that the finding covers the time in between.</li>
+              {record.hypotheses && <li>On the line of a hypothesis a square is a passage cited in support of it, and two bars are a passage cited against it. More marks do not make it better supported.</li>}
+              <li>An outlined tick is a passage cited only through something else, or one of several places where the quoted words occur. A faint tick belongs to a passage that the filters leave out. ‹ and › mean that cited dates lie outside the period.</li>
+              <li>Years and months show one mark with the number of passages in it, and a bar from the first to the last. The number says how many excerpts were selected, not how much happened.</li>
+              {kinds.length > 0 && <li>The lanes of what the author wrote follow the kind that a passage's own header names. Nothing was sorted by its wording.</li>}
+              {actions && (
+                <li>
+                  Under Decisions stand recommended next actions at the date that they name. They are recommendations from models, not things that were done.
+                  {planned.undated > 0 && ` ${plural(planned.undated, "other next action")} ${planned.undated === 1 ? "names" : "name"} no calendar date and ${planned.undated === 1 ? "is" : "are"} not on the axis.`}
+                </li>
+              )}
+              {known.tensions.length > 0 ? (
+                <li>
+                  A connector joins passages that a challenge about contradictory evidence, or the links for and against a hypothesis, put on opposite sides. The first says that they conflict. The second says only that one was cited for the hypothesis and one against it. {CONFLICT_NOTE}
+                </li>
+              ) : record.tensions.length > 0 ? (
+                <li>No connector is left: each one belongs to a passage or a hypothesis that is hidden as not yet known.</li>
+              ) : (
+                <li>No dated passages are joined as conflicting: no challenge about contradictory evidence and no hypothesis puts two of them on opposite sides.</li>
+              )}
+              <li>Findings have no field that says two passages conflict, so none is shown as saying so.</li>
+              {record.unpaired.length > 0 && (
+                <li>
+                  Challenges about contradictory evidence without a dated passage on both sides, and so without a connector: <RefList refs={record.unpaired} />
+                </li>
+              )}
+              {record.findings.unplaced.length > 0 && (
+                <li>
+                  Findings of run {arm} that quote no dated passage and have no place here: <RefList refs={record.findings.unplaced} />
+                </li>
+              )}
+              {!!record.hypotheses?.unplaced.length && (
+                <li>
+                  Hypotheses that lead to no dated passage: <RefList refs={record.hypotheses.unplaced} />
+                </li>
+              )}
             </ul>
-            <p className="measure mt-1.5 text-muted-foreground">A gap says that nothing from these weeks is in the selection. It does not say that nothing was written or nothing happened.</p>
-          </details>
-        )}
-      </OriginBlock>
+          </DisclosureSection>
 
-      <DisclosureSection title="How to read it" hint="what the marks and lines mean, and what is not on the axis" defaultOpen className="mt-8">
-        <ul className="measure type-note list-disc space-y-1.5 pl-4">
-          <li>A finding stands at the dates of the passages it quotes. When it quotes several dates, a line joins them, with a tick at each one. The line does not mean that the finding covers the time in between.</li>
-          {record.hypotheses && <li>On the line of a hypothesis a square is a passage cited in support of it, and two bars are a passage cited against it. More marks do not make it better supported.</li>}
-          <li>An outlined tick is a passage cited only through something else, or one of several places where the quoted words occur. A faint tick belongs to a passage that the filters leave out. ‹ and › mean that cited dates lie outside the period.</li>
-          <li>Years and months show one mark with the number of passages in it, and a bar from the first to the last. The number says how many excerpts were selected, not how much happened.</li>
-          {kinds.length > 0 && <li>The lanes of what the author wrote follow the kind that a passage's own header names. Nothing was sorted by its wording.</li>}
-          {actions && (
-            <li>
-              Under Decisions stand recommended next actions at the date that they name. They are recommendations from models, not things that were done.
-              {planned.undated > 0 && ` ${plural(planned.undated, "other next action")} ${planned.undated === 1 ? "names" : "name"} no calendar date and ${planned.undated === 1 ? "is" : "are"} not on the axis.`}
-            </li>
-          )}
-          {known.tensions.length > 0 ? (
-            <li>
-              A connector joins passages that a challenge about contradictory evidence, or the links for and against a hypothesis, put on opposite sides. The first says that they conflict. The second says only that one was cited for the hypothesis and one against it. {CONFLICT_NOTE}
-            </li>
-          ) : record.tensions.length > 0 ? (
-            <li>No connector is left: each one belongs to a passage or a hypothesis that is hidden as not yet known.</li>
-          ) : (
-            <li>No dated passages are joined as conflicting: no challenge about contradictory evidence and no hypothesis puts two of them on opposite sides.</li>
-          )}
-          <li>Findings have no field that says two passages conflict, so none is shown as saying so.</li>
-          {record.unpaired.length > 0 && (
-            <li>
-              Challenges about contradictory evidence without a dated passage on both sides, and so without a connector: <RefList refs={record.unpaired} />
-            </li>
-          )}
-          {record.findings.unplaced.length > 0 && (
-            <li>
-              Findings of run {arm} that quote no dated passage and have no place here: <RefList refs={record.findings.unplaced} />
-            </li>
-          )}
-          {!!record.hypotheses?.unplaced.length && (
-            <li>
-              Hypotheses that lead to no dated passage: <RefList refs={record.hypotheses.unplaced} />
-            </li>
-          )}
-        </ul>
-      </DisclosureSection>
-
-      <Tables
-        entries={within.entries}
-        findings={within.findings}
-        hypotheses={within.hypotheses}
-        actions={within.actions}
-        tensions={within.tensions}
-        weeks={shown.weeks}
-        arm={arm}
-        primary={primary}
-      />
+          <Tables
+            entries={within.entries}
+            findings={within.findings}
+            hypotheses={within.hypotheses}
+            actions={within.actions}
+            tensions={within.tensions}
+            weeks={shown.weeks}
+            arm={arm}
+            primary={primary}
+          />
+        </>
+      )}
+        </TabsContent>
+      </Tabs>
     </>
   );
 }

@@ -17,7 +17,7 @@ const GLYPH = {
 
 function Stamp({ glyph, className, title, children }: { glyph: keyof typeof GLYPH; className: string; title: string; children: ReactNode }) {
   return (
-    <span title={title} className={cn("label inline-flex items-center gap-1.5 border px-1.5 py-px", className)}>
+    <span title={title} className={cn("label inline-flex items-center gap-1.5 rounded-[6px] border px-2 py-0.5 text-[13px]!", className)}>
       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden className="size-2.5 flex-none">
         {GLYPH[glyph]}
       </svg>
@@ -32,12 +32,12 @@ export function OptionStamps({ option, chosen, rules }: { option: DecisionOption
   return (
     <span className="flex flex-wrap gap-1.5">
       {chosen && (
-        <Stamp glyph="verdict" className="border-current text-(--origin-decision_recommendation)" title="The verdict of the analysis chooses this option">
+        <Stamp glyph="verdict" className="border-control text-strong" title="The verdict of the analysis chooses this option">
           Verdict
         </Stamp>
       )}
       {rules.length > 0 && (
-        <Stamp glyph="favoured" className="border-primary bg-accent text-accent-foreground" title="These rules apply under the assumptions set below and favour this option. They belong to the same analysis as the verdict, so they are not independent support.">
+        <Stamp glyph="favoured" className="border-primary-fill bg-primary-soft text-strong" title="These rules apply under the assumptions set below and favour this option. They belong to the same analysis as the verdict, so they are not independent support.">
           Favoured by {rules.join(", ")}
         </Stamp>
       )}
@@ -67,7 +67,7 @@ export function Reasons({ items, className }: { items: readonly ReasonedText[]; 
     <ul className={cn("space-y-3", className)}>
       {items.map((item, i) => (
         <li key={i} className="grid grid-cols-[0.75rem_minmax(0,1fr)]">
-          <span aria-hidden className="mt-[0.6em] size-1 bg-primary" />
+          <span aria-hidden className="mt-[0.7em] h-px w-1.5 bg-faint" />
           <span>
             {item.text}
             {item.refs.length > 0 && (
@@ -81,9 +81,6 @@ export function Reasons({ items, className }: { items: readonly ReasonedText[]; 
     </ul>
   );
 }
-
-/** A small square: filled when a condition is on. Always next to the word. */
-export const Pip = ({ on }: { on: boolean }) => <span aria-hidden className={cn("inline-block size-2 flex-none border border-primary", on && "bg-primary")} />;
 
 /** Whether a step can be taken back: an arrow that returns, or one that ends at a wall, and the words. */
 export const UndoMark = ({ reversible, className }: { reversible: boolean; className?: string }) => (

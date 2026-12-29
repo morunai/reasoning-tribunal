@@ -163,6 +163,15 @@ class Entry:
     def serious(self):
         return self.challenge.severity != "note"
 
+    @property
+    def self_directed(self) -> bool:
+        """Raised in a review against the author's own reading.
+
+        A first reading can only name the user's premises by the author's own IDs, so its challenges
+        are aimed at the user and never count as this.
+        """
+        return self.round > 0 and self.target.startswith(self.author + ".")
+
 
 @dataclass(frozen=True)
 class Agreed:
@@ -921,7 +930,18 @@ def check_assessment(record: Record, pid: str, value: Assessment):
     check.done()
 
 
-def check_review(record: Record, pid: str, value: Review):
+def without_own_agreements(record: Record, pid: str, value: Review) -> tuple[Review, list[str]]:
+    """The review without agreements with its author's own claims, and what those named.
+
+    They say nothing, so they are not worth rejecting the rest of the reply for.
+    """
+    own = {f"{pid}.{name}" for name in [*record.members[pid].statements, "answer"]}
+    kept = [item for item in value.agreements if item.target not in own]
+    removed = [item.target for item in value.agreements if item.target in own]
+    return value.model_copy(update={"agreements": kept}), removed
+
+
+def check_review(record: Record, value: Review):
     check = _Check(record)
     check.challenges(value.challenges)
     attacked = {c.target for c in value.challenges if c.severity != "note"}
@@ -931,8 +951,6 @@ def check_review(record: Record, pid: str, value: Review):
         for kind, ref in check.refs(where, [item.target]):
             if kind not in {"statement", "answer"}:
                 check.fail(f"{where}: only a statement or an answer can be agreed with")
-            elif ref.startswith(pid + "."):
-                check.fail(f"{where}: {ref} is your own; you may only agree with others")
             elif record.gone(ref):
                 check.fail(f"{where}: {ref} was retracted")
             elif ref in attacked:

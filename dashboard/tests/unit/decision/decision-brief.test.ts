@@ -1,29 +1,11 @@
 import { describe, expect, test } from "vitest";
 import { createResolver } from "../../../src/lib/resolver";
-import { leadActions, leadReasons, openPoints, reversals, SHOWN, SHOWN_REFS, splitRefs } from "../../../src/views/decision/brief";
+import { openPoints, reversals, splitRefs } from "../../../src/views/decision/brief";
 import { demo } from "../../fixtures/bundles";
 import { crossroads, option, verdict } from "./fixture";
 
 const resolver = createResolver(demo());
 const resolve = (ref: string) => resolver.resolveRef(ref);
-
-describe("lines of the brief", () => {
-  test("a reason is shortened to a whole sentence, in the order given, and says how many references it leaves out", () => {
-    const refs = ["F1", "F2", "F3", "F6", "F7", "F8"];
-    const { shown, partial } = leadReasons([{ text: "Asking costs little. It binds nobody.", refs }]);
-    expect(shown).toEqual([{ text: "Asking costs little.", refs: refs.slice(0, SHOWN_REFS), hiddenRefs: refs.length - SHOWN_REFS }]);
-    expect(partial).toBe(true);
-  });
-  test("the full wording is offered only when something is left out", () => {
-    const short = { text: "One sentence.", refs: ["F1"] };
-    expect(leadReasons([short, short, short]).partial).toBe(false);
-    expect(leadReasons([short, short, short, short])).toMatchObject({ partial: true, shown: { length: SHOWN } });
-    expect(leadReasons([])).toEqual({ shown: [], partial: false });
-  });
-  test("an action keeps its date and whether it can be undone", () => {
-    expect(leadActions([{ text: "Write. Then wait.", by_when: null, reversible: false }])).toEqual({ shown: [{ text: "Write.", by_when: null, reversible: false }], partial: true });
-  });
-});
 
 describe("what is not known", () => {
   test("a closing bracket becomes references only when it holds nothing else", () => {

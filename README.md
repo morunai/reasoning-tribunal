@@ -181,7 +181,7 @@ Calculations are declared as data and evaluated with decimal arithmetic and unit
 
 ## Read the results in a dashboard
 
-A local page shows the results of one case: the evidence, how findings and challenges refer to each other, what each arm cost, and, kept apart from the record, what models wrote about it afterwards. It sends nothing. With Node 22 or later and pnpm, this opens an invented case:
+A local page shows the results of one case. The Reader tells it in plain words: what was concluded, how well it is supported, what review changed and what is still open. Research holds the tools to follow every claim back to the words it rests on. What models wrote after the run is kept apart from the record. It sends nothing. With Node 22 or later and pnpm, this opens an invented case:
 
 ```sh
 cd dashboard
@@ -189,15 +189,23 @@ pnpm install --frozen-lockfile
 pnpm dev                     # http://127.0.0.1:5173
 ```
 
-<img src="docs/assets/dashboard-graph.png" alt="The argument graph of the synthetic demonstration, with one finding opened down to the passage it quotes" width="100%">
+<img src="docs/assets/dashboard-overview.png" alt="The first screen of the Reader with the synthetic demonstration: the conclusion, the passages it turns on, and what supports it" width="100%">
 
-[docs/dashboard.md](docs/dashboard.md) explains the views, how to open your own results and what protects them. A small [decision study](docs/decision-study.md) asked whether several model roles decide better from the same findings than one model does. Its pilot result, on two cases with one run per method, is negative for the multi-agent method and establishes nothing general.
+What review changed is shown the way a code review is: the first wording, the objection, and the rewrite with the changed words marked.
+
+<img src="docs/assets/dashboard-review.png" alt="The section on what review changed: a list of changes on the left, and one change with its wording before and after, the reason in plain words, and the recorded texts side by side" width="100%">
+
+The page comes in two appearances, each in light and dark: Mono, the default, and Glow.
+
+<img src="docs/assets/dashboard-glow.png" alt="The same first screen in the Glow appearance, with a violet accent and a soft light behind the figure" width="100%">
+
+[docs/dashboard.md](docs/dashboard.md) explains both halves, how to open your own results and what protects them. A small [decision study](docs/decision-study.md) asked whether several model roles decide better from the same findings than one model does. Its pilot result, on two cases with one run per method, is negative for the multi-agent method and establishes nothing general.
 
 ## Development
 
 ```sh
 uv sync --extra dev --locked
-uv run pytest                              # 1149 passed, 2 skipped (they need real accounts)
+uv run pytest                              # 1195 passed, 2 skipped (they need real accounts)
 uv run ruff check .
 uv run ruff format --check .
 uv run python scripts/check_demo.py        # both offline examples against committed output

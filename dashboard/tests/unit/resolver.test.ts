@@ -1,9 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { createResolver, tribunalArms } from "@/lib/resolver";
-import { demo, full } from "../fixtures/bundles";
+import { demo, digested, full } from "../fixtures/bundles";
 
 const bundle = full();
 const resolver = createResolver(bundle);
+
+it("finds the statement a digest turns on, in each language, and keeps it out of the search", () => {
+  const own = createResolver(digested());
+  for (const { lang, pivot } of digested().digests) {
+    expect(own.resolveRef(`pivot:${lang}`)).toMatchObject({ kind: "pivot", text: pivot!.claim, origin: "post_hoc_analysis", lang });
+  }
+  expect(own.resolveRef("pivot:xx")).toBeNull();
+  expect(own.all().some((o) => o.kind === "pivot")).toBe(false);
+});
 
 describe("resolveRef", () => {
   it.each([

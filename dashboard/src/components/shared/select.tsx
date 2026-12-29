@@ -19,6 +19,7 @@ export function Select({
   onChange,
   labelHidden = false,
   inline = false,
+  wrap = false,
   className,
 }: {
   label: ReactNode;
@@ -28,6 +29,8 @@ export function Select({
   labelHidden?: boolean;
   /** Label beside the box instead of above it. */
   inline?: boolean;
+  /** Labels that are sentences: they run over several lines and are not cut. */
+  wrap?: boolean;
   className?: string;
 }) {
   const id = useId();
@@ -74,12 +77,15 @@ export function Select({
       if (event.target instanceof Node && (list.current?.contains(event.target) || button.current?.contains(event.target))) return;
       setOpen(false);
     };
+    // The list stands at a fixed place, so it goes when the button moves away from it.
+    const top = button.current?.getBoundingClientRect().top;
+    const onScroll = (event: Event) => button.current?.getBoundingClientRect().top !== top && close(event);
     document.addEventListener("pointerdown", close);
-    document.addEventListener("scroll", close, true);
+    document.addEventListener("scroll", onScroll, true);
     window.addEventListener("resize", close);
     return () => {
       document.removeEventListener("pointerdown", close);
-      document.removeEventListener("scroll", close, true);
+      document.removeEventListener("scroll", onScroll, true);
       window.removeEventListener("resize", close);
     };
   }, [open]);
@@ -114,7 +120,7 @@ export function Select({
       event.preventDefault();
       pick(active);
     } else if (key === "Escape") {
-      // The inspector closes on Escape too; this one is for the list.
+      // The evidence panel closes on Escape too; this one is for the list.
       event.preventDefault();
       event.stopPropagation();
       setOpen(false);
@@ -145,10 +151,10 @@ export function Select({
         aria-activedescendant={open ? `${id}-${active}` : undefined}
         onClick={() => (open ? setOpen(false) : show())}
         onKeyDown={onKeyDown}
-        className={cn("field flex w-full items-center gap-2 text-left", inline && "h-7 w-auto", open && "border-primary")}
+        className={cn("field flex w-full items-center gap-2 text-left", inline && "h-8 w-auto", wrap && "h-auto min-h-[2.125rem] py-1.5 pointer-coarse:min-h-11", open && "border-foreground")}
       >
-        {current?.code && <span className="font-mono text-[12px] text-primary">{current.code}</span>}
-        <span className="min-w-0 flex-1 truncate">{current?.label ?? "Choose"}</span>
+        {current?.code && <span className="font-mono text-[13px] text-foreground">{current.code}</span>}
+        <span className={cn("min-w-0 flex-1", !wrap && "truncate")}>{current?.label ?? "Choose"}</span>
         <ChevronDown aria-hidden className="size-3.5 flex-none text-muted-foreground" />
       </button>
       {open && (
@@ -160,7 +166,7 @@ export function Select({
           aria-labelledby={`${id}-label`}
           // Keeps the focus on the button while the list is used with the pointer.
           onMouseDown={(event) => event.preventDefault()}
-          className="fixed inset-auto m-0 overflow-y-auto border border-border-strong bg-popover p-1 text-[13px] text-foreground"
+          className="fixed inset-auto m-0 float overflow-y-auto rounded-panel! p-1 text-[14px] text-foreground"
         >
           {choices.map((choice, i) => (
             <div key={choice.value} role="presentation">
@@ -176,13 +182,13 @@ export function Select({
                 onPointerMove={() => active !== i && setActive(i)}
                 onClick={() => pick(i)}
                 className={cn(
-                  "flex cursor-pointer items-baseline gap-2 border-l-2 border-transparent px-2 py-1.5 pointer-coarse:py-2.5",
+                  "flex cursor-pointer items-baseline gap-2 rounded-[8px] px-2.5 py-1.5 pointer-coarse:py-2.5",
                   i === active && "bg-accent text-accent-foreground",
-                  i === selected && "border-primary font-medium",
+                  i === selected && "font-medium text-strong",
                 )}
               >
-                {choice.code && <span className="font-mono text-[12px] whitespace-nowrap">{choice.code}</span>}
-                <span className="truncate">{choice.label}</span>
+                {choice.code && <span className="font-mono text-[13px] whitespace-nowrap">{choice.code}</span>}
+                <span className={wrap ? "min-w-0" : "truncate"}>{choice.label}</span>
               </div>
             </div>
           ))}

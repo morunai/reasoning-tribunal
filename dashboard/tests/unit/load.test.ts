@@ -1,12 +1,33 @@
 import { describe, expect, it } from "vitest";
 import { parseBundle, readablePath, validateBundle } from "@/lib/load";
-import { demo, full } from "../fixtures/bundles";
+import { demo, digested, full } from "../fixtures/bundles";
 
 describe("loading", () => {
   it("accepts the demonstration and the extended fixture", async () => {
     expect((await validateBundle(demo())).ok).toBe(true);
     const result = await validateBundle(full());
     expect(result.ok ? [] : result.problems).toEqual([]);
+  });
+
+  it("reads version 1.0 without digests and version 1.1 with or without them", async () => {
+    const old = { ...demo(), schema_version: "1.0" as const };
+    delete old.digests;
+    for (const bundle of [old, { ...old, digests: [] }, { ...old, schema_version: "1.1", digests: [] }, digested()]) {
+      const result = await validateBundle(bundle);
+      expect(result.ok ? [] : result.problems).toEqual([]);
+    }
+    const bad = digested();
+    bad.digests[1].conclusion.refs = [];
+    (bad.digests[1].support as unknown as Record<string, unknown>).score = 3;
+    const result = await validateBundle(bad);
+    expect(result).toMatchObject({ ok: false, summary: "This file does not match the bundle format, version 1.1." });
+    expect(result.ok ? [] : result.problems.map((p) => p.path)).toEqual(expect.arrayContaining(["digests[1].conclusion.refs", "digests[1].support"]));
+  });
+
+  it("refuses two digests in one language", async () => {
+    const bad = digested();
+    bad.digests[1].lang = "EN";
+    expect(await validateBundle(bad)).toMatchObject({ ok: false, problems: [{ path: "digests[1].lang", message: expect.stringContaining('"EN"') }], more: 0 });
   });
 
   it("names the place and the reason of a problem", async () => {

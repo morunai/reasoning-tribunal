@@ -348,6 +348,8 @@ class _Job:
     round: int | None = None
     # The run already has a result without this call: a deadline loses the call, not the run.
     optional: bool = False
+    # Takes out of a parsed reply what is dropped rather than rejected: (reply, what was removed).
+    trim: Callable | None = None
 
 
 @dataclass
@@ -357,6 +359,7 @@ class _Outcome:
     failure: dict | None = None
     attempts: list = field(default_factory=list)
     rejected: list = field(default_factory=list)  # (attempt, reply) that broke a rule
+    removed: list = field(default_factory=list)  # own claims the accepted review agreed with
 
 
 class _Inquiry:
@@ -373,6 +376,7 @@ class _Inquiry:
         self.changes: list[dict] = []
         self.blind_spots: list[dict] = []
         self.unrepeated: list[dict] = []
+        self.own_agreements: list[dict] = []
         self.cut: dict | None = None
 
     # ------------------------------------------------------------ plumbing
@@ -386,12 +390,12 @@ class _Inquiry:
     def save(self, name: str, value):
         self.port.put(name, encode(value))
 
-    def job(self, role, spec, request, check, round_=None, optional=False) -> _Job:
+    def job(self, role, spec, request, check, round_=None, optional=False, trim=None) -> _Job:
         # Numbered here, in participant order, so arrival order leaves no trace.
         self.sequence += 1
         name = f"{self.sequence:03}-{role}-{spec.id}" + (f"-r{round_}" if round_ else "")
         self.planned.add(name)
-        return _Job(name, role, spec, request, check, round_, optional)
+        return _Job(name, role, spec, request, check, round_, optional, trim)
 
     def batch(self, stage: str, jobs: list[_Job], round_: int | None = None) -> list[_Outcome]:
         detail = {"round": round_} if round_ else {}
@@ -477,8 +481,9 @@ class _Inquiry:
             else:
                 try:
                     value = validation.parse_reply(reply.text, ROLE_SCHEMAS[job.role], self.emails)
+                    value, removed = job.trim(value) if job.trim else (value, [])
                     job.check(value)
-                    outcome.value = value
+                    outcome.value, outcome.removed = value, removed
                 except Rejected as exc:
                     problem = str(exc)
                     outcome.rejected.append((attempt, reply.text))
@@ -509,6 +514,8 @@ class _Inquiry:
                 "next": following,
                 **reply.facts,
             }
+            if job.trim:
+                meta["own_agreements_removed"] = len(outcome.removed)
             self.save(f"calls/{name}.meta.json", meta)
             outcome.attempts.append(meta)
             state = "running" if following else "failed" if outcome.failure else "accepted"
@@ -700,14 +707,16 @@ class _Inquiry:
         return blind
 
     def review(self, record: Record, number: int) -> Record:
-        request = prompts.review_request(record)
         jobs = [
             self.job(
                 "review",
                 spec,
-                request,
-                lambda value, pid=spec.id: validation.check_review(record, pid, value),
+                prompts.review_request(record, spec.id),
+                lambda value: validation.check_review(record, value),
                 number,
+                trim=lambda value, pid=spec.id: validation.without_own_agreements(
+                    record, pid, value
+                ),
             )
             for spec in self.present(record)
         ]
@@ -720,6 +729,15 @@ class _Inquiry:
                 continue
             self.save(f"rounds/{number}/{pid}.review.json", outcome.value.model_dump(mode="json"))
             after = after.with_review(pid, number, outcome.value)
+            if outcome.removed:
+                self.own_agreements.append(
+                    {
+                        "participant": pid,
+                        "round": number,
+                        "count": len(outcome.removed),
+                        "targets": outcome.removed,
+                    }
+                )
             self.blind_spots += [
                 {"participant": pid, "round": number, "text": text}
                 for text in outcome.value.shared_blind_spots

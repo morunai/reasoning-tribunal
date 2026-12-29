@@ -12,7 +12,7 @@ Run on macOS with Python 3.12, last on 2026-12-28 after the result bundle and th
 
 | Check | Result |
 |---|---|
-| `uv run pytest -q -o addopts=""` | 1149 passed, 2 skipped (the two live tests) |
+| `uv run pytest -q -o addopts=""` | 1198 passed, 2 skipped (the two live tests) |
 | `uv run ruff check .` and `uv run ruff format --check .` | clean |
 | `uv run python scripts/check_demo.py` | both examples verified |
 | `uv run python scripts/audit_release.py` | passed |

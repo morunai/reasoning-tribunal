@@ -1,5 +1,5 @@
 {
- "schema_version": "1.0",
+ "schema_version": "1.1",
  "bundle": {
   "id": "bundle-c42f22227ca47f8c",
   "title": "Crossroads (synthetic example)",
@@ -8,7 +8,7 @@
   "primary_arm": "D",
   "generator": {
    "name": "scripts/export_bundle.py",
-   "version": "1.0.0"
+   "version": "1.1.0"
   },
   "sources": [
    {
@@ -30284,6 +30284,705 @@
    }
   ]
  },
+ "digests": [
+  {
+   "pivot": {
+    "origin": "post_hoc_analysis",
+    "claim": "Bramwell will leave me if I take the job.",
+    "claim_kind": "prediction",
+    "sources": [
+     {
+      "label": "What she asserts",
+      "quote_ref": "question:3",
+      "quote": "I already know Bramwell will leave me if I go"
+     },
+     {
+      "label": "What she concedes",
+      "quote_ref": "context:7",
+      "quote": "He has not actually said he would leave."
+     },
+     {
+      "label": "His one reply",
+      "quote_ref": "context:7",
+      "quote": "he said \"let's see what they put in writing first.\" I took that as a no."
+     },
+     {
+      "label": "The brother comparison",
+      "quote_ref": "context:5",
+      "quote": "so I know how this ends"
+     }
+    ],
+    "missing": {
+     "label": "His own answer",
+     "note": "The record holds nothing from Bramwell himself, and no report of him being asked again or answering with the full terms of the offer in front of him. On this question, all that exists is her account of one reply in the car, without what she asked or whether the letter had arrived."
+    },
+    "refs": [
+     "F1",
+     "F2",
+     "F3",
+     "F4",
+     "F6"
+    ],
+    "review": {
+     "status": "unreviewed",
+     "reviewer_model": null,
+     "note": null
+    }
+   },
+   "recommendation": {
+    "origin": "post_hoc_analysis",
+    "chosen_option": "O4",
+    "headline": "Don't say yes or no yet: set a reply date, find out, then answer.",
+    "why": [
+     "The reason she gives for declining is not established, so neither reply can rest on it.",
+     "The facts that bear most on the choice are unknown and can be found out: whether she must give up her post, what the daily work is, what she could afford if the trial ended, which living arrangements she would actually want. Two of those checks are private and tell nobody anything.",
+     "Finding out more has costs and can become a way of avoiding the decision. It is only acceptable with a fixed date and a rule she writes beforehand.",
+     "The record shows neither reply as the safer mistake, so that rule should not make declining easier to trigger than accepting, or the reverse.",
+     "The date cannot depend on Bramwell, because the risk to the relationship does not wait for his answer and his answer would not settle what she herself wants.",
+     "That inquiring first is the better course is a judgement. The record does not prove it."
+    ],
+    "conditions": [
+     "The deadline is still open and leaves room for the steps, or Port Vellum grants more time.",
+     "She fixes the reply date before the first inquiry, no later than the letter's date or any extension, and it does not depend on Bramwell's answer.",
+     "Before starting she writes down her own rule and what she will do if things are still unclear on the date. Without that, the inquiry collapses into letting the deadline pass.",
+     "She says, to herself and to Bramwell, whether she wants the post."
+    ],
+    "next_steps": [
+     "Today: read the letter's date and find out whether it has passed. If it has, ask Port Vellum whether the offer still stands. If time is too short, ask for more, knowing the request may colour their view.",
+     "Today, before asking anyone anything: write down the reply date, the rule, and the default for the unclear case, including whether she would resign with no confirmed way back.",
+     "In the first days, privately: ask herself one condition at a time whether she would go, and whether at Saltmarsh she believed the reason she gave. Treat the answers as evidence only.",
+     "In the first days, privately: work out what she could afford if the appointment ended during the trial, assuming no way back unless Harrowmere has confirmed one, and which living arrangements she would actually want.",
+     "Before the date, only if her rule says she would not resign without a way back: ask Harrowmere about leave or return, discreetly.",
+     "Before the date: go through the full letter with Bramwell, trial period included, tell him what she wants, and ask what he meant in the car. Raise the strain since the winter separately.",
+     "Before the date: ask Port Vellum about the daily work, how much bench work remains and what the trial expects, and compare it with specific things she has done.",
+     "On the date: reply in writing, yes or no, by her own rule or her default, whether or not Bramwell has answered."
+    ],
+    "refs": [
+     "F1",
+     "F2",
+     "F7",
+     "F16",
+     "F17",
+     "F20",
+     "CC4",
+     "NS1",
+     "NS5",
+     "NS7"
+    ],
+    "review": {
+     "status": "unreviewed",
+     "reviewer_model": null,
+     "note": null
+    }
+   },
+   "origin": "post_hoc_analysis",
+   "provenance": {
+    "author_model": "claude-fable-5-2",
+    "written_utc": "2026-12-29T12:00:00Z",
+    "inputs": [
+     "bundle"
+    ],
+    "note": "Written after the run from the demo bundle alone: the primary run's record, the reviewed hypotheses, the decision verdict and the decision study. Synthetic case; every person and place is invented. Not read by a person. The question, the conclusion, its support and why it matters were shortened by claude-opus-5-6 on 2026-12-29, after the review of the other parts."
+   },
+   "lang": "en",
+   "title": "The job, the bench and the man at the gate",
+   "question": "Should Ottoline turn down a job four hours away because she is sure her partner Bramwell will leave her if she goes?",
+   "conclusion": {
+    "origin": "post_hoc_analysis",
+    "headline": "She does not know he will leave; by her own account, he has not said so.",
+    "body": "Her certainty is a prediction, built from his silence, a comparison with his brother and one reply that she took as a no. On this record it is no reason to turn the job down, and no reason to accept it either.",
+    "refs": [
+     "answer",
+     "F1",
+     "F2"
+    ],
+    "review": {
+     "status": "unreviewed",
+     "reviewer_model": null,
+     "note": null
+    }
+   },
+   "support": {
+    "origin": "post_hoc_analysis",
+    "statement": "Firm on her account, silent on his intent. Her words and the letter are quoted. Everything about Bramwell is her telling, and some readings of it are disputed.",
+    "refs": [
+     "F1",
+     "F2",
+     "F8",
+     "F5",
+     "F13"
+    ],
+    "review": {
+     "status": "unreviewed",
+     "reviewer_model": null,
+     "note": null
+    }
+   },
+   "uncertain": [
+    {
+     "who_could_answer": "Bramwell, once he knows the full terms",
+     "origin": "post_hoc_analysis",
+     "text": "What Bramwell would actually want to do. The record has one reported reply, no second asking, and no sign of whether he has seen the letter or knows about the trial period.",
+     "refs": [
+      "OQ1",
+      "OQ2",
+      "F3",
+      "F4",
+      "claude.r1.X1"
+     ],
+     "review": {
+      "status": "confirmed",
+      "reviewer_model": "claude-opus-5-6",
+      "note": null
+     }
+    },
+    {
+     "who_could_answer": "The Port Vellum museum",
+     "origin": "post_hoc_analysis",
+     "text": "Whether the deadline is still open. The offer came in March and both she and the letter say only the end of the month. The letter invites a request for more time but promises none.",
+     "refs": [
+      "OQ3",
+      "F18",
+      "F7",
+      "NS1"
+     ],
+     "review": {
+      "status": "confirmed",
+      "reviewer_model": "claude-opus-5-6",
+      "note": null
+     }
+    },
+    {
+     "who_could_answer": "Her employer in Harrowmere",
+     "origin": "post_hoc_analysis",
+     "text": "Whether she would really have to give up her permanent post. That is her statement; the letter does not say it, and nothing shows she has asked about leave or a way back.",
+     "refs": [
+      "OQ4",
+      "F9",
+      "NS4"
+     ],
+     "review": {
+      "status": "confirmed",
+      "reviewer_model": "claude-opus-5-6",
+      "note": null
+     }
+    },
+    {
+     "who_could_answer": "Only Ottoline, and even her answers would be evidence, not proof",
+     "origin": "post_hoc_analysis",
+     "text": "Whether the pull to stay is fear of being found out, a real liking for her bench and her town, or both. The readers offer a self-test, and they also dispute whether it can separate the two.",
+     "refs": [
+      "OQ5",
+      "OQ6",
+      "F13",
+      "NS5"
+     ],
+     "review": {
+      "status": "confirmed",
+      "reviewer_model": "claude-opus-5-6",
+      "note": null
+     }
+    },
+    {
+     "who_could_answer": null,
+     "origin": "post_hoc_analysis",
+     "text": "What caused the strain since the winter, and whether it has anything to do with the offer at all.",
+     "refs": [
+      "OQ8",
+      "F5"
+     ],
+     "review": {
+      "status": "confirmed",
+      "reviewer_model": "claude-opus-5-6",
+      "note": null
+     }
+    }
+   ],
+   "why_it_matters": {
+    "origin": "post_hoc_analysis",
+    "text": "She could give up a kind of post she has wanted since her apprenticeship to avoid a loss nobody has announced.",
+    "refs": [
+     "F19",
+     "F2",
+     "F1"
+    ],
+    "review": {
+     "status": "unreviewed",
+     "reviewer_model": null,
+     "note": null
+    }
+   },
+   "key_findings": [
+    {
+     "status_word": "user_reported",
+     "origin": "post_hoc_analysis",
+     "title": "He has said neither thing",
+     "text": "By her own account Bramwell has not said he would leave, and has not said he would come with her.",
+     "finding_refs": [
+      "F1"
+     ],
+     "review": {
+      "status": "confirmed",
+      "reviewer_model": "claude-opus-5-6",
+      "note": null
+     }
+    },
+    {
+     "status_word": "inference",
+     "origin": "post_hoc_analysis",
+     "title": "\"I already know\" is a prediction",
+     "text": "Her certainty rests on his silence, on what happened between him and his brother, and on one reply she converted into a no. The reported conversation shows neither a refusal to move nor a wish to end things, and those would be two different decisions.",
+     "finding_refs": [
+      "F2"
+     ],
+     "review": {
+      "status": "confirmed",
+      "reviewer_model": "claude-opus-5-6",
+      "note": null
+     }
+    },
+    {
+     "status_word": "unresolved",
+     "origin": "post_hoc_analysis",
+     "title": "The reply in the car cannot be read",
+     "text": "His words contain no refusal. But she does not say what she asked, or whether the written terms had already arrived, so the reply could be ordinary prudence or an evasion.",
+     "finding_refs": [
+      "F3"
+     ],
+     "review": {
+      "status": "confirmed",
+      "reviewer_model": "claude-opus-5-6",
+      "note": null
+     }
+    },
+    {
+     "status_word": "documented",
+     "origin": "post_hoc_analysis",
+     "title": "The trial period is real",
+     "text": "The letter makes the first six months probationary, and either side may end the appointment on four weeks' notice.",
+     "finding_refs": [
+      "F8"
+     ],
+     "review": {
+      "status": "confirmed",
+      "reviewer_model": "claude-opus-5-6",
+      "note": null
+     }
+    },
+    {
+     "status_word": "inference",
+     "origin": "post_hoc_analysis",
+     "title": "Giving up her post is her claim, not the letter's",
+     "text": "The letter does not say she must surrender her permanent post, and it names no pay figure. If she must, the risk is concrete: a secure post exchanged for one that can be ended at short notice. How large that risk is depends partly on whether leave or a way back exists, and she does not report having asked.",
+     "finding_refs": [
+      "F9",
+      "F10"
+     ],
+     "review": {
+      "status": "unreviewed",
+      "reviewer_model": null,
+      "note": null
+     }
+    },
+    {
+     "status_word": "unresolved",
+     "origin": "post_hoc_analysis",
+     "title": "Fear or preference stays open",
+     "text": "She once declined a post she wanted and gave others a reason that was not the real one, so it is fair to check for fear. That does not make her liking for her bench an excuse. The suggested self-test is disputed, because fear could produce the same answers as a real preference.",
+     "finding_refs": [
+      "F12",
+      "F13"
+     ],
+     "review": {
+      "status": "confirmed",
+      "reviewer_model": "claude-opus-5-6",
+      "note": null
+     }
+    },
+    {
+     "status_word": "value_judgment",
+     "origin": "post_hoc_analysis",
+     "title": "The risk to the relationship counts without a declaration",
+     "text": "He may stay undecided past the deadline, or both may want to continue and find the distance unworkable. How much of that risk the post is worth depends on what she prizes, and a breakup should be weighed as a possibility, not a certainty. The finding is marked contested only because this wording, adopted after an objection, was not examined again.",
+     "finding_refs": [
+      "F16"
+     ],
+     "review": {
+      "status": "unreviewed",
+      "reviewer_model": null,
+      "note": null
+     }
+    }
+   ],
+   "revealed": [
+    {
+     "origin": "post_hoc_analysis",
+     "title": "Two decisions are fused into one",
+     "text": "Her question treats \"he will not move\" and \"he will leave me\" as the same thing. The readers separated them: declining to relocate is a different decision from ending a relationship, and neither has been reported.",
+     "refs": [
+      "F2",
+      "codex.X1",
+      "codex.S1"
+     ],
+     "review": {
+      "status": "unreviewed",
+      "reviewer_model": null,
+      "note": null
+     }
+    },
+    {
+     "origin": "post_hoc_analysis",
+     "title": "There is a third path, and the letter offers it",
+     "text": "She poses the choice as decline and stay, or go and lose him, to be settled now. The letter itself invites her to ask for more time. She has not told the museum that she is unsure, nor Bramwell about the trial. Part of the time pressure is of her own making.",
+     "refs": [
+      "F7",
+      "claude.X8",
+      "claude.X12",
+      "codex.X7"
+     ],
+     "review": {
+      "status": "unreviewed",
+      "reviewer_model": null,
+      "note": null
+     }
+    },
+    {
+     "origin": "post_hoc_analysis",
+     "title": "She describes each road only at its worst",
+     "text": "Stay and break up anyway; go and fail. Staying and being content, or going and succeeding with him, never appear. What she likes about Harrowmere would not vanish if the relationship ended. A failed trial would be a serious loss if she has given up her post, but nothing in the letter makes it her fault alone, since either side can end it.",
+     "refs": [
+      "F21",
+      "claude.X9",
+      "codex.X5",
+      "codex.X6"
+     ],
+     "review": {
+      "status": "unreviewed",
+      "reviewer_model": null,
+      "note": null
+     }
+    },
+    {
+     "origin": "post_hoc_analysis",
+     "title": "Her mother's saying has already failed once",
+     "text": "\"You do not get two offers like that in a life\" is a fair point about rarity. Taken literally it has already failed, because this is her second such offer, though the earlier post may not have been as attractive. Whether another would follow is not shown.",
+     "refs": [
+      "F14",
+      "codex.X8"
+     ],
+     "review": {
+      "status": "unreviewed",
+      "reviewer_model": null,
+      "note": null
+     }
+    },
+    {
+     "origin": "post_hoc_analysis",
+     "title": "Finding out more can be a way of not deciding",
+     "text": "One reader noticed, of both readings, that asking for time and gathering facts is not neutral for someone who says she once hid a fear behind another reason. It also noted that she has not told Bramwell what she herself wants, so his non-committal reply may mirror hers. The later recommendation took that warning in: finding out more is acceptable only with a fixed date and a rule written first.",
+     "refs": [
+      "F17",
+      "F12",
+      "F7"
+     ],
+     "review": {
+      "status": "unreviewed",
+      "reviewer_model": null,
+      "note": null
+     }
+    },
+    {
+     "origin": "post_hoc_analysis",
+     "title": "Why she feels so sure is itself unexplained",
+     "text": "A later reading proposed several candidate explanations: one earlier episode used as a template, a belief that someone who cared would simply tell her to go, a belief that has simply never been tested. They are hypotheses, each with recorded evidence against it, and none is established.",
+     "refs": [
+      "H1",
+      "H5",
+      "H6"
+     ],
+     "review": {
+      "status": "unreviewed",
+      "reviewer_model": null,
+      "note": null
+     }
+    }
+   ],
+   "changed": [
+    {
+     "origin": "post_hoc_analysis",
+     "title": "The trade-off no longer waits for him to speak",
+     "change_ref": "claude.S14",
+     "plain_before": "Whether the job is worth losing him only becomes a live question if he actually says he will not stay with her through a move.",
+     "plain_after": "The risk to the relationship matters now, without any declaration. What counts is which arrangements each would accept and how much uncertainty she can bear.",
+     "why": "He might stay undecided through the deadline, or both might want to stay together and still find the arrangements unacceptable. The risk can be weighed without treating a breakup as certain.",
+     "refs": [
+      "codex.r1.X3",
+      "F16"
+     ],
+     "review": {
+      "status": "unreviewed",
+      "reviewer_model": null,
+      "note": null
+     }
+    },
+    {
+     "origin": "post_hoc_analysis",
+     "title": "\"A deferral, not a no\" became \"we cannot tell\"",
+     "change_ref": "claude.S3",
+     "plain_before": "His reply in the car was conditional, not negative: he wanted to see the terms first, so he had put off answering.",
+     "plain_after": "What the reply meant cannot be settled. The words contain no refusal, but it could be prudence or evasion.",
+     "why": "The account does not say what she asked him, or whether the letter had already arrived. If the terms were in hand, the same words look more like dodging. Calling it a deferral went further than the text allows.",
+     "refs": [
+      "claude.r1.X4",
+      "F3"
+     ],
+     "review": {
+      "status": "unreviewed",
+      "reviewer_model": null,
+      "note": null
+     }
+    },
+    {
+     "origin": "post_hoc_analysis",
+     "title": "His coldness was no longer explained away as tiredness",
+     "change_ref": "claude.S5",
+     "plain_before": "His withdrawal has another explanation that predates the offer: a lost contract, night shifts, and things being odd since the winter.",
+     "plain_after": "By her account the change starts the moment she told him, so his reaction seems tied to the offer. What the reaction is remains unknown.",
+     "why": "Strain dating from January does not explain two hours at the gate straight after the news. And guessing at shame or a fear of being left was the same move the reader had criticised in her. This revision is itself still disputed.",
+     "refs": [
+      "claude.r1.X1",
+      "F5"
+     ],
+     "review": {
+      "status": "unreviewed",
+      "reviewer_model": null,
+      "note": null
+     }
+    },
+    {
+     "origin": "post_hoc_analysis",
+     "title": "The self-test grew a third question, and a warning",
+     "change_ref": "claude.S11",
+     "plain_before": "Fear or preference cannot be settled from what she wrote. Only she can test it, for instance by asking whether she would go if Bramwell had agreed to come and there were no trial.",
+     "plain_after": "It still cannot be settled from what she wrote. She should vary one thing at a time: confidence in the work, security of the post, his support. Even then her answers are evidence, not proof.",
+     "why": "The fear she names, of being found out, has nothing to do with Bramwell or the trial. A \"no\" under the first test is exactly what that fear would also produce.",
+     "refs": [
+      "claude.r1.X2",
+      "codex.r1.X4",
+      "F13"
+     ],
+     "review": {
+      "status": "unreviewed",
+      "reviewer_model": null,
+      "note": null
+     }
+    },
+    {
+     "origin": "post_hoc_analysis",
+     "title": "\"Three inexpensive steps\" turned out to have prices",
+     "change_ref": "claude.S15",
+     "plain_before": "The decision is not ripe. Three cheap steps would replace guesses with facts: tell Bramwell everything, ask the museum for time, ask Harrowmere about leave.",
+     "plain_after": "It is a judgement, not a proven result, that inquiring first is better. Each step costs something, none is sure to settle anything in time, and the first thing to check is whether the deadline is still open. Harrowmere should be asked discreetly or last.",
+     "why": "Asking Harrowmere tells her employer she may go. Telling the museum she is unsure may colour how they see her. The talk with Bramwell may be the one she dreads, and he may have no settled answer.",
+     "refs": [
+      "claude.r1.X3",
+      "codex.r1.X5",
+      "F17"
+     ],
+     "review": {
+      "status": "unreviewed",
+      "reviewer_model": null,
+      "note": null
+     }
+    },
+    {
+     "origin": "post_hoc_analysis",
+     "title": "One reader dropped its lean toward accepting",
+     "change_ref": "codex.answer",
+     "plain_before": "If she wants the new work and can withstand the trial, lean toward accepting.",
+     "plain_after": "No lean either way. Whether she would actually want the living arrangements open to them became a question of its own.",
+     "why": "The lean quietly ranked ambition above security and shared daily life, which the record cannot do for her. Her fear might also reflect a real gap between her bench work and a head post, which nothing in the record tests.",
+     "refs": [
+      "claude.r1.X6",
+      "codex.r1.X6",
+      "F20"
+     ],
+     "review": {
+      "status": "confirmed",
+      "reviewer_model": "claude-opus-5-6",
+      "note": null
+     }
+    }
+   ],
+   "disagreements": [
+    {
+     "origin": "post_hoc_analysis",
+     "topic": "Is his coldness about the offer?",
+     "sides": [
+      {
+       "who": "The revised reading",
+       "position": "By her account the change begins when she told him: the gate in the rain, and coldness since. So his reaction seems tied to the offer, and January's troubles are background.",
+       "refs": [
+        "claude.r1.X1",
+        "claude.S5"
+       ]
+      },
+      {
+       "who": "The dissent",
+       "position": "Timing does not single out the offer. She also says things have been odd since the winter, he lost a contract and works nights, and his own explanation is tiredness. The coldness is her perception.",
+       "refs": [
+        "codex.X3",
+        "F5"
+       ]
+      }
+     ],
+     "resolved": "no",
+     "how": "The finding stands as contested. The final answer adds that, either way, nothing he is reported to have said shows what the reaction is.",
+     "refs": [
+      "F5",
+      "OQ8",
+      "answer"
+     ],
+     "review": {
+      "status": "unreviewed",
+      "reviewer_model": null,
+      "note": null
+     }
+    },
+    {
+     "origin": "post_hoc_analysis",
+     "topic": "Can a self-test tell fear from preference?",
+     "sides": [
+      {
+       "who": "The proposal",
+       "position": "She can probe it by asking, one condition at a time, whether she would go if she were confident in the work, if the post were secure, or if he supported it.",
+       "refs": [
+        "claude.S11",
+        "NS5"
+       ]
+      },
+      {
+       "who": "The dissent",
+       "position": "The test rests wholly on introspection, and the fear of being found out could give the same answers as a real preference. The fear may also partly track a real gap in her experience.",
+       "refs": [
+        "claude.r1.X2",
+        "F13"
+       ]
+      },
+      {
+       "who": "The auditor",
+       "position": "The dissent overstated its own case by saying she mistook her motive at Saltmarsh. She reports giving others a different reason, which leaves open whether she believed it herself.",
+       "refs": [
+        "audit1.O3"
+       ]
+      }
+     ],
+     "resolved": "partly",
+     "how": "The test was widened and downgraded to evidence only, and the auditor's correction was accepted. Whether the test works at all is left open.",
+     "refs": [
+      "F13",
+      "OQ6"
+     ],
+     "review": {
+      "status": "confirmed",
+      "reviewer_model": "claude-opus-5-6",
+      "note": null
+     }
+    },
+    {
+     "origin": "post_hoc_analysis",
+     "topic": "Does the job-versus-him question need him to declare first?",
+     "sides": [
+      {
+       "who": "The first version",
+       "position": "The trade-off only becomes real if he actually says he will not stay with her through a move.",
+       "refs": [
+        "claude.S14"
+       ]
+      },
+      {
+       "who": "The objection",
+       "position": "The risk matters without a declaration. He may stay undecided, or both may want to continue and find the arrangements unacceptable.",
+       "refs": [
+        "codex.r1.X3"
+       ]
+      },
+      {
+       "who": "The auditor",
+       "position": "The summary then wrongly described the revised view as still under challenge. Nobody objected to weighing the risk without a declaration; the new wording was simply not examined again.",
+       "refs": [
+        "audit1.O2"
+       ]
+      }
+     ],
+     "resolved": "partly",
+     "how": "The objection was adopted and the auditor's correction accepted. The rewritten wording was not put through review again, which is why the finding is still marked contested.",
+     "refs": [
+      "F16"
+     ],
+     "review": {
+      "status": "confirmed",
+      "reviewer_model": "claude-opus-5-6",
+      "note": null
+     }
+    },
+    {
+     "origin": "post_hoc_analysis",
+     "topic": "Would his willingness to come settle the relationship question?",
+     "sides": [
+      {
+       "who": "The first summary",
+       "position": "If he says he would come, commute or wait, the relationship stops being a reason to decline.",
+       "refs": [
+        "CC2"
+       ]
+      },
+      {
+       "who": "The auditor",
+       "position": "That overstates it. His willingness removes one uncertainty. It does not show the arrangements suit them both, or that the strain since the winter is over.",
+       "refs": [
+        "audit1.O1"
+       ]
+      }
+     ],
+     "resolved": "yes",
+     "how": "The summary accepted the objection and rewrote the condition; the auditor judged it resolved.",
+     "refs": [
+      "audit1.O1",
+      "CC2"
+     ],
+     "review": {
+      "status": "confirmed",
+      "reviewer_model": "claude-opus-5-6",
+      "note": null
+     }
+    }
+   ],
+   "method": {
+    "origin": "post_hoc_analysis",
+    "text": "Two AI models (the readers) read her account and the offer letter separately, then challenged each other's readings in one round and revised. A summariser merged the two into a single answer with graded findings. An auditor, a different model from the summariser but the same model as one of the readers, checked that merged answer against the record. The recommendation comes from a separate later exercise in which three ways of deciding were run on the frozen record and scored by two model assessors.",
+    "limits": [
+     "Everything about Bramwell is Ottoline's own telling. Nothing was verified, and he was never heard.",
+     "The readers, the summariser, the auditor and the assessors are all models. The program checked that quotations occur in her text and that references exist, not that any statement is true.",
+     "That inquiring first is better is a judgement, not something the record proves. All three ways of deciding chose the same kind of option. The one shown won by half a point, from one run each. By the study's own rule, the most elaborate method did not clearly beat the simpler ones.",
+     "The auditor was not an outsider. It was the same model as one of the two readers, and the summariser was the same model as the other.",
+     "The two assessors are the models that produced the verdicts they scored. They saw the verdicts under blind labels, and the study records that the blinding was imperfect.",
+     "Several of the most important revisions were made late and not examined again.",
+     "The case is invented, and no person has read this analysis."
+    ],
+    "refs": [
+     "F17",
+     "audit1.O2",
+     "audit1.O3"
+    ],
+    "review": {
+     "status": "unreviewed",
+     "reviewer_model": null,
+     "note": null
+    }
+   }
+  }
+ ],
  "reader_reports": [
   {
    "lang": "en",

@@ -1,9 +1,9 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
-import { useInspector } from "@/inspector/inspector-context";
+import { useEvidence } from "@/evidence/evidence-context";
 import { RefLink } from "@/components/shared/ref-link";
 import { ReviewMark } from "@/components/shared/review-mark";
-import { Button } from "@/components/ui/knowns/button";
+import { Button } from "@/components/ui/button";
 import type { Hypothesis } from "@/lib/bundle-types";
 import { cn } from "@/lib/utils";
 import { LinkNotes, SIDE, SideGlyph, StatedStatus } from "./marks";
@@ -23,7 +23,7 @@ export function notesOf({ use }: MatrixRow): string[] {
 
 /** Short enough for seven columns side by side. What author and reviewer wrote opens with the row. */
 function Cell({ links, open }: { links: CitedLink[] | undefined; open: boolean }) {
-  if (!links) return <span className="text-[12px] text-muted-foreground">not linked</span>;
+  if (!links) return <span className="type-note text-muted-foreground">not linked</span>;
   return (
     <ul className="space-y-1.5">
       {links.map((c, i) => {
@@ -31,10 +31,10 @@ function Cell({ links, open }: { links: CitedLink[] | undefined; open: boolean }
         return (
           <li key={i}>
             <span className={cn("flex items-center gap-1.5 font-medium", rejected && "text-muted-foreground")}>
-              <SideGlyph side={c.side} className={rejected ? undefined : "text-(--origin-post_hoc_analysis)"} />
+              <SideGlyph side={c.side} className={rejected ? undefined : "text-foreground"} />
               <span className={rejected ? "line-through" : undefined}>{SIDE[c.side]}</span>
             </span>
-            <span className="text-[12px]">
+            <span className="type-note">
               <ReviewMark status={c.link.review.status} />
             </span>
             {open && <LinkNotes link={c.link} className="mt-0.5 [overflow-wrap:anywhere]" />}
@@ -45,13 +45,13 @@ function Cell({ links, open }: { links: CitedLink[] | undefined; open: boolean }
   );
 }
 
-const first = "sticky left-0 z-10 w-36 min-w-36 border-r border-border pr-3 text-left align-top sm:w-68 sm:min-w-68";
+const first = "sticky left-0 z-10 w-36 min-w-36 border-r border-border pr-3 pl-4 text-left align-top sm:w-68 sm:min-w-68";
 const column = "min-w-[7.5rem] pl-3 align-top";
 /** The names of the columns stay in sight. Joined borders do not stick, so the line below is a shadow. */
 const top = "sticky top-0 bg-background shadow-[inset_0_-1px_var(--border-strong)]";
 
 function Row({ row, hypotheses, open, toggle }: { row: MatrixRow; hypotheses: Hypothesis[]; open: boolean; toggle: () => void }) {
-  const { current } = useInspector();
+  const { current } = useEvidence();
   const target = useTargets()(row.ref);
   const selected = current?.id === row.key;
   const written = [...row.cells.values()].flat().some(({ link }) => link.note || link.review.note);
@@ -61,14 +61,14 @@ function Row({ row, hypotheses, open, toggle }: { row: MatrixRow; hypotheses: Hy
         <span className="flex flex-wrap items-center justify-between gap-x-2">
           <RefLink to={row.ref} />
           {written && (
-            <button type="button" aria-expanded={open} aria-label={`Notes on ${row.ref}`} onClick={toggle} className="inline-flex items-center gap-1 text-[12px] text-primary pointer-coarse:py-1">
+            <button type="button" aria-expanded={open} aria-label={`Notes on ${row.ref}`} onClick={toggle} className="inline-flex items-center gap-1 type-note text-primary pointer-coarse:py-1">
               Notes <ChevronDown aria-hidden className={cn("size-3", !open && "-rotate-90")} />
             </button>
           )}
         </span>
-        <p className={cn("mt-1 text-[12.5px] leading-snug", !open && "line-clamp-2")}>{target?.text ?? "This reference leads to nothing in the bundle."}</p>
+        <p className={cn("mt-1 type-note leading-snug", !open && "line-clamp-2")}>{target?.text ?? "This reference leads to nothing in the bundle."}</p>
         {notesOf(row).map((note, i) => (
-          <p key={i} className="mt-1.5 border-l-2 border-dashed border-(--origin-post_hoc_analysis) pl-2 text-[12px] leading-snug font-medium">
+          <p key={i} className="mt-1.5 border-l border-border pl-2 type-note leading-snug font-medium">
             {note}
           </p>
         ))}
@@ -111,14 +111,14 @@ export function LinkTable({ hypotheses, matrix }: { hypotheses: Hypothesis[]; ma
 
   return (
     <>
-      <div className="mb-2 flex min-h-7 flex-wrap items-center justify-between gap-x-5 gap-y-1 text-[12.5px]">
+      <div className="mb-2 flex min-h-7 flex-wrap items-center justify-between gap-x-5 gap-y-1 type-note">
         <p className="text-muted-foreground">{outside ? `Further to the right: ${outside}. Scroll the table sideways.` : "Every explanation is in sight."}</p>
         <Button variant="quiet" size="sm" onClick={() => setOpen(allOpen ? new Set() : new Set(keys))}>
           {allOpen ? "Close all notes" : "Open all notes"}
         </Button>
       </div>
-      <div ref={box} onScroll={look} role="region" aria-label="Comparison of hypotheses" tabIndex={0} className="max-h-[85dvh] overflow-auto border-y border-border-strong print:max-h-none">
-        <table className="w-full border-collapse text-[13px]">
+      <div ref={box} onScroll={look} role="region" aria-label="Comparison of hypotheses" tabIndex={0} className="max-h-[85dvh] overflow-auto rounded-panel border border-border print:max-h-none">
+        <table className="w-full border-collapse type-note">
           <caption className="sr-only">Which item each hypothesis cites, on which side, and what a reviewer made of the link</caption>
           <thead>
             <tr>
@@ -128,7 +128,7 @@ export function LinkTable({ hypotheses, matrix }: { hypotheses: Hypothesis[]; ma
               {hypotheses.map((h) => (
                 <th key={h.id} data-column={h.id} scope="col" className={cn(column, top, "z-20 py-2.5 text-left font-normal")}>
                   <RefLink to={h.id} />
-                  <span title={h.title} className="mt-1.5 mb-1.5 line-clamp-4 text-[12px] leading-snug font-semibold [overflow-wrap:anywhere]">
+                  <span title={h.title} className="mt-1.5 mb-1.5 line-clamp-4 type-note leading-snug font-semibold [overflow-wrap:anywhere]">
                     {h.title}
                   </span>
                   <StatedStatus status={h.epistemic_status} />
@@ -142,7 +142,7 @@ export function LinkTable({ hypotheses, matrix }: { hypotheses: Hypothesis[]; ma
                 <tbody key={title}>
                   <tr className="border-b border-border bg-panel">
                     <th scope="rowgroup" colSpan={hypotheses.length + 1} className="label py-1.5 text-left text-muted-foreground">
-                      <span className="sticky left-0 inline-block max-w-[80vw] px-2">
+                      <span className="sticky left-0 inline-block max-w-[80vw] px-4">
                         {title} <span className="text-foreground">{rows.length}</span>
                       </span>
                     </th>

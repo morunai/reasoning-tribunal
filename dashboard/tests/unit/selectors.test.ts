@@ -1,10 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { citedBy, filterEntries, NO_FILTERS } from "@/lib/evidence";
 import { createResolver, tribunalArms } from "@/lib/resolver";
-import { armAnswer, conditionLabels, evidenceSize, METRICS, outcomeCounts, referenceArm, revisedStanding, scoresDiffer, scoresOf, statusQuoText, studyOptions } from "@/lib/selectors";
-import { findObjects } from "@/app/search";
-import { roundTicks } from "@/components/shared/bar-panel";
-import { ratio } from "@/lib/format";
+import { armAnswer, conditionLabels, conditionState, evidenceSize, METRICS, outcomeCounts, referenceArm, revisedStanding, scoresDiffer, scoresOf, statusQuoText, studyOptions } from "@/lib/selectors";
+import { findObjects } from "@/lib/find";
+import { duration, langOf, ratio } from "@/lib/format";
 import { demo, full } from "../fixtures/bundles";
 
 const bundle = demo();
@@ -131,12 +130,16 @@ describe("search", () => {
   });
 });
 
-it("gives charts that are compared the same round steps", () => {
-  expect(roundTicks(22)).toEqual([0, 10, 20]);
-  expect(roundTicks(3)).toEqual([0, 1, 2, 3]);
-  expect(roundTicks(1)).toEqual([0, 1]);
-  for (const max of [1, 7, 22, 35, 99, 100, 450, 12345]) {
-    expect(roundTicks(max).length).toBeLessThanOrEqual(5);
-    expect(roundTicks(max).at(-1)!).toBeLessThanOrEqual(max);
-  }
+it("a condition is open when it leads to an open question, else assumed, and never established", () => {
+  const { resolveRef } = createResolver(bundle);
+  const states = Object.fromEntries(bundle.analysis!.decision!.assumptions.map((a) => [a.id, conditionState(a, resolveRef)]));
+  expect(states).toMatchObject({ A1: "not_established", A4: "assumed", A5: "assumed", A6: "assumed" });
+  expect(conditionState({ refs: ["F1"] }, resolveRef)).toBe("assumed");
+});
+
+it("writes a duration in one way, and knows Vietnamese by its letters", () => {
+  expect([27.1, 59.7, 60, 307, 375.8, 4.25].map(duration)).toEqual(["27 s", "1 min 00 s", "1 min 00 s", "5 min 07 s", "6 min 16 s", "4.3 s"]);
+  expect(langOf("Cô ấy chưa biết.")).toBe("vi");
+  expect(langOf("Cô ấy chưa biết.".normalize("NFD"))).toBe("vi");
+  expect(langOf("A café in Málaga")).toBeUndefined();
 });

@@ -1,5 +1,5 @@
 /** Words and shapes of this view. A shape never stands without its word. */
-import { StatusTag } from "@/components/shared/status";
+import { StatusWord } from "@/components/shared/status";
 import type { Hypothesis, ReviewedLink } from "@/lib/bundle-types";
 import { cn } from "@/lib/utils";
 import { ClassGlyph } from "@/components/shared/glyph";
@@ -21,12 +21,12 @@ export function StatedStatus({ status }: { status: Hypothesis["epistemic_status"
   return (
     <span title={EXPLAIN[status]} className="inline-flex">
       {status === "supported_as_self_report" ? (
-        <span className="status-tag label">
+        <span className="status-word label">
           <ClassGlyph value="self_report" className="size-3" />
           Self-report only
         </span>
       ) : (
-        <StatusTag status={status === "contested" ? "contested" : "unresolved"}>{status === "insufficient_evidence" ? "Too little evidence" : undefined}</StatusTag>
+        <StatusWord status={status === "contested" ? "contested" : "unresolved"}>{status === "insufficient_evidence" ? "Too little evidence" : undefined}</StatusWord>
       )}
     </span>
   );
@@ -53,7 +53,7 @@ export function SideGlyph({ side, className }: { side: Side; className?: string 
 export function LinkNotes({ link, className }: { link: ReviewedLink; className?: string }) {
   if (!link.note && !link.review.note) return null;
   return (
-    <span className={cn("block text-[12px] leading-snug", className)}>
+    <span className={cn("type-note block", className)}>
       {link.note && <span className={cn("block", link.review.status === "rejected" && "text-muted-foreground line-through")}>{link.note}</span>}
       {link.review.note && <span className="mt-0.5 block text-muted-foreground">Reviewer: {link.review.note}</span>}
     </span>

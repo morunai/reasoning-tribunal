@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useLayoutEffect, useRef, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { cn } from "@/lib/knowns/utils";
-import { Button } from "./button";
+import { Button } from "@/components/ui/button";
 
 const useIsoLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
@@ -90,6 +90,8 @@ export interface SheetProps {
   label?: string;
   /** Draws no header, handle or close button, only your children: bring your own chrome and close with onOpenChange. */
   bare?: boolean;
+  /** `alertdialog` for a message that needs an answer. */
+  role?: "alertdialog";
   /** A click on a link inside closes the sheet, for navigation. */
   closeOnLink?: boolean;
   /** Called right after it opens, for custom focus: the dialog element is passed in. */
@@ -117,6 +119,7 @@ export function Sheet({
   id,
   label,
   bare,
+  role,
   closeOnLink,
   onOpen,
 }: SheetProps) {
@@ -189,6 +192,7 @@ export function Sheet({
       <dialog
         ref={ref}
         id={id}
+        role={role}
         data-kn-sheet
         data-side={side}
         aria-label={title ? undefined : label}
@@ -203,7 +207,7 @@ export function Sheet({
           if (e.target === e.currentTarget || (closeOnLink && (e.target as Element).closest?.("a[href]"))) onOpenChange(false);
         }}
         className={cn(
-          "fixed m-0 max-w-none flex-col overflow-hidden bg-popover p-0 text-[13.5px] text-popover-foreground open:flex",
+          "fixed m-0 max-w-none flex-col overflow-hidden bg-popover p-0 text-[14px] text-popover-foreground open:flex",
           SIDE[side],
           horizontal && WIDTH[size],
           className,

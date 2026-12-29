@@ -93,8 +93,23 @@ def test_blind_requests_are_byte_identical_and_name_nobody(case, tmp_path):
     assert set(json.loads(first.user)) == {"input", "calculations"}
     for name in ("ada", "bo", "mock-against"):
         assert f'"{name}' not in first.user + first.system
-    reviews = [r for _, r in spy.calls if r.role == "review"]
-    assert reviews[0] == reviews[1]
+
+
+def test_review_requests_differ_only_in_whose_reading_is_whose(case, tmp_path):
+    folder, spy = go(case, tmp_path)
+    requests = {s.id: r for s, r in spy.calls if r.role == "review"}
+    told = {pid: json.loads(r.user) for pid, r in requests.items()}
+    assert {pid: data.pop("you_are") for pid, data in told.items()} == {"ada": "ada", "bo": "bo"}
+    assert told["ada"] == told["bo"]
+    assert {a["participant"] for a in told["ada"]["assessments"]} == {"ada", "bo"}
+    one, two = requests.values()
+    assert (one.system, one.schema) == (two.system, two.schema)
+    assert "you_are" in one.system
+    hashes = {}
+    for path in (folder / "calls").glob("*.meta.json"):
+        meta = json.loads(path.read_text())
+        hashes.setdefault(meta["role"], set()).add(meta["request_sha256"])
+    assert len(hashes["assessment"]) == 1 and len(hashes["review"]) == 2
 
 
 def test_nothing_is_shared_before_the_seal(case, tmp_path):
@@ -122,14 +137,14 @@ def test_review_requests_are_not_even_built_before_the_seal(case, tmp_path, monk
     original = protocol.prompts.review_request
     built = []
 
-    def spying(record):
+    def spying(record, pid):
         [folder] = (tmp_path / "runs").iterdir()
         built.append(events(folder)[-1]["stage"])
-        return original(record)
+        return original(record, pid)
 
     monkeypatch.setattr(protocol.prompts, "review_request", spying)
     go(case, tmp_path)
-    assert built == ["ledger"]  # the stage that follows the seal
+    assert built == ["ledger", "ledger"]  # one per participant, in the stage that follows the seal
 
 
 @pytest.mark.parametrize("parallel", [True, False])

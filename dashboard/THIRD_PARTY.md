@@ -10,19 +10,10 @@ Source: knowns-ui.com, repository `knowns-dev/knowns-ui` on GitHub, copied on 20
 
 | Item | Files | Used for |
 |---|---|---|
-| `button` | `ui/knowns/button.tsx` | Buttons |
-| `tabs` | `ui/knowns/tabs.tsx`, `pill-track-utils.ts` | Benchmark lab |
-| `sheet` | `ui/knowns/sheet.tsx` | Inspector and menu on narrow screens |
-| `command-menu` | `ui/knowns/command-menu/` | Search |
-| `kbd` | `ui/knowns/kbd.tsx` | Keys |
-| `empty` | `ui/knowns/empty.tsx` | Empty states |
-| `spinner` | `ui/knowns/spinner.tsx` | Needed by `button` and `command-menu` |
-| `knowns-core` | `src/lib/knowns/utils.ts` | Class names and focus ring |
-| `motion` | `src/lib/knowns/motion.tsx`, `motion-utils.ts`, `src/styles/knowns.css` | Needed by `tabs` |
+| `sheet` | `ui/knowns/sheet.tsx` | Evidence, contents and menu on narrow screens |
+| `knowns-core` | `src/lib/knowns/utils.ts` | Class names |
 
-Changes to the copies: shadows and large corners were removed where the app shows them; the line under the tabs moves at once; every duration of a copied component is at most 120 ms; `"use client"` lines were removed; `command-menu` has an optional `count` for its result line; the backdrop colour is a token. The shape of `empty` follows shadcn/ui, as its header says.
-
-The badge, tooltip, accordion, segmented control, menu, input, textarea and alert were installed with these or tried, and deleted again because nothing uses them. The item `knowns-icons`, which holds logos of models, tools and sign-in providers that are **not** under the MIT licence, was never installed.
+Changes to the copies: `"use client"` lines were removed, the backdrop colour is a token, durations come from `src/styles/tokens.css`, and the close button is the app's own. `button`, `tabs`, `command-menu`, `kbd`, `empty`, `spinner` and `motion` were used until the redesign and have been deleted. The item `knowns-icons`, which holds logos of models, tools and sign-in providers that are **not** under the MIT licence, was never installed.
 
 The copied code makes no network request. The browser tests fail on any request that leaves the page's origin.
 
@@ -34,26 +25,18 @@ The copied code makes no network request. The browser tests fail on any request 
 
 | Package | Version | Licence | Used for |
 |---|---|---|---|
-| @fontsource-variable/manrope | 6.0.0 | OFL-1.1 | Text font |
-| @fontsource-variable/jetbrains-mono | 6.0.1 | OFL-1.1 | Font for references |
-| @tanstack/react-table | 9.3.8 | MIT | Sorting and pages of the evidence table |
-| @xyflow/react | 13.1.0 | MIT | Canvases of the argument graph, the relation map and the decision map |
-| class-variance-authority | 0.7.1 | Apache-2.0 | Variants of the copied button |
+| @fontsource-variable/geist | 6.0.1 | OFL-1.1 | Text font, with Vietnamese |
+| @fontsource-variable/geist-mono | 6.0.1 | OFL-1.1 | Font for identifiers and numbers, with Vietnamese |
+| @xyflow/react | 13.1.0 | MIT | Canvases of the relation map and the decision map |
 | clsx | 2.1.1 | MIT | Class names |
-| elkjs | 0.12.2 | EPL-2.0 OR GPL-3.0-or-later | Arranges the argument graph; used under EPL-2.0 |
 | lucide-react | 1.96.0 | ISC | Icons |
 | react | 19.3.1 | MIT | User interface |
 | react-dom | 19.3.1 | MIT | User interface |
 | react-markdown | 10.1.0 | MIT | Renders Markdown without HTML |
-| recharts | 3.11.3 | MIT | Bars |
 | remark-gfm | 4.0.1 | MIT | Tables in Markdown |
 | tailwind-merge | 3.7.3 | MIT | Class names |
 
-With indirect packages: 144 MIT, 18 ISC, 2 OFL-1.1, 1 Apache-2.0, 1 BSD-3-Clause, 1 MIT AND ISC AND BSD-3-Clause, 1 EPL-2.0 OR GPL-3.0-or-later. All but the last (elkjs) are MIT, ISC, BSD, Apache-2.0 or OFL. `pnpm build` writes the licence texts of what is really bundled to `dist/licenses/`.
-
-### elkjs (EPL-2.0)
-
-elkjs is offered under EPL-2.0 or GPL-3.0-or-later; it is used here under EPL-2.0. It is not modified. Its worker, `elk-worker.min.js`, is copied into the build byte for byte as a file of its own and is loaded only when the argument graph is drawn as a canvas. Source: repository `kieler/elkjs` on GitHub, version 0.12.2, and the Eclipse Layout Kernel it is made from.
+With indirect packages: 118 MIT, 10 ISC, 2 OFL-1.1, 1 BSD-3-Clause. `pnpm build` writes the licence texts of what is really bundled to `dist/licenses/`.
 
 ### React Flow (MIT)
 

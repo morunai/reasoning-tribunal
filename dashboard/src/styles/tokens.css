@@ -1,95 +1,146 @@
 /*
- * Every colour, font and duration of the app. Nothing else in src/ may name a colour.
+ * Every colour, font, size and duration of the app. Nothing else in src/ may name a colour.
  *
- * Structure uses one hue, --primary. The --ep-* and --rel-* colours carry meaning only and always stand next to a glyph
- * or a word. --flag (amber) means "standing" or "contested" and nothing else. tests/unit/contrast.test.ts computes the
- * contrast of every pair of text and surface in both themes.
+ * One layout has two appearances, set as `data-appearance` on the root by src/app/settings.ts, and each has a light and a
+ * dark theme: four blocks of the same names.
+ *
+ *   mono   :root, .dark                    Black and white. White (or black) is the emphasis. Blue means "you are here" or
+ *                                          "this opens", and nothing else. The one light is the rim behind the hero circle.
+ *   glow   ...[data-appearance="glow"]     Blue-greys and one violet, panels with a light upper edge, and light behind the
+ *                                          hero figure and the window of changes only.
+ *
+ * Layers and statuses are told by edge, shape and word, never by colour. Text and what it stands on are written as #rrggbb,
+ * because tests/unit/contrast.test.ts computes the contrast of every pair in all four.
  */
 :root {
   color-scheme: light;
 
-  /* Surfaces, from back to front: canvas, surface, active object. In both themes nearer is lighter, in clear steps. */
-  --background: #e6ecf1;
-  --panel: #f4f7fa;
+  /* Surfaces. A panel is drawn from --panel-top down to --panel; in Mono the two are one colour. */
+  --background: #ffffff;
+  --panel: #ffffff;
+  --panel-top: #ffffff;
+  --raise: #fafafa;
   --popover: #ffffff;
-  --muted: #d9e2e9;
-  --accent: #c9e6ef;
+  --muted: #f4f4f4;
+  --accent: #ebebeb;
+  --segment: #ffffff;
 
-  /* Text */
-  --foreground: #0e1a25;
-  --muted-foreground: #425566;
-  --accent-foreground: #0b4b60;
+  /* Text, from loudest to quietest. */
+  --strong: #000000;
+  --foreground: #171717;
+  --muted-foreground: #525252;
+  --faint: #666666;
+  --accent-foreground: #000000;
+
+  /* The main button: the opposite of the ground. */
+  --button: #171717;
+  --button-foreground: #ffffff;
+
+  /* Lines. --control is the outline of a field or a checkbox, which has to be seen (3 to 1). */
+  --border: rgb(0 0 0 / 0.1);
+  --border-strong: rgb(0 0 0 / 0.18);
+  --dash: rgb(0 0 0 / 0.26);
+  --control: #858585;
+
+  /* The one hue. --primary is for text, links and the focus ring; --primary-fill for a dot, an active rule, a switch. */
+  --primary: #0059c2;
   --primary-foreground: #ffffff;
+  --primary-fill: #0070f3;
+  --on-fill: #ffffff;
+  --primary-soft: rgb(0 112 243 / 0.12);
+  --primary-line: rgb(0 112 243 / 0.4);
 
-  /* Lines and structure */
-  --primary: #005f79;
-  --border: #bccad5;
-  --border-strong: #6b8193;
-  --grid-line: #d3dde5;
+  /* Charts. Bars are neutral; the one that the text speaks of is --mark. */
+  --chart: #858585;
+  --chart-soft: #d0d0d0;
+  --unit: #000000;
+  --mark: #000000;
 
-  /* What a claim rests on (epistemic class) */
-  --ep-direct_evidence: #0a6a4a;
-  --ep-self_report: #1b5aa8;
-  --ep-inference: #3d4f5e;
-  --ep-hypothesis: #6a46b0;
-  --ep-normative: #97316c;
-  --ep-unresolved: #545c64;
+  /* Marked words, and the line that came. */
+  --highlight: #e8e8e8;
+  --added: #f2f2f2;
+  --added-sign: #000000;
 
-  /* Recorded links */
-  --rel-cites: #005f79;
-  --rel-challenges: #a03519;
-  --rel-objects: #97316c;
-  --rel-revises: #0a6a4a;
+  /* Only for a file that could not be opened, a field that is wrong, words that were not found. */
+  --critical: #b42318;
 
-  /* Layers. The line style differs too: solid, dashed, double. */
-  --origin-experiment: var(--primary);
-  --origin-post_hoc_analysis: var(--ep-hypothesis);
-  --origin-decision_recommendation: var(--ep-normative);
+  /* The hero: both halves of its headline, the ground, the lines, and the claim they stand around. The light is
+   * the same on every side: it says that this is the claim, not that anything flows into it. */
+  --headline-first: #666666;
+  --headline-from: #000000;
+  --headline-via: #000000;
+  --headline-to: #000000;
+  --grid: rgb(0 0 0 / 0.05);
+  --glow: transparent;
+  --wire: rgb(0 0 0 / 0.34);
+  --claim-top: #ffffff;
+  --claim: #ffffff;
+  --claim-line: rgb(0 0 0 / 0.75);
+  --claim-light: inset 0 0 18px -10px rgb(0 0 0 / 0.35), 0 4px 40px -6px rgb(0 0 0 / 0.2), 0 0 90px rgb(0 0 0 / 0.07);
 
-  --flag: #7a4a00;
-  --critical: #a5281b;
-  --mark: #f7e3a3;
-  --chart: #2b85a0;
+  /* Depth. */
+  --veil: rgb(255 255 255 / 0.66);
+  --bar: rgb(255 255 255 / 0.78);
+  --backdrop: rgb(0 0 0 / 0.28);
+  --sheen: 0 1px 2px rgb(0 0 0 / 0.04);
+  --float: 0 0 0 1px rgb(0 0 0 / 0.1), 0 24px 64px rgb(0 0 0 / 0.16), 0 6px 16px rgb(0 0 0 / 0.08);
 
-  /* Same in both themes */
-  --backdrop: rgb(0 0 0 / 0.4);
-  --radius: 2px;
-  --chamfer: 10px;
-  /* The surface of the one selected or inspected object. The same value as --popover. */
-  --active: var(--popover);
+  /* Geometry */
+  --radius: 8px;
+  --corner-panel: 12px;
+  --corner-float: 16px;
+  --corner-button: 8px;
+  --corner-track: 9px;
+  --corner-segment: 6px;
+  --bar-height: 60px;
+  --page: 1240px;
+  --gutter: 20px;
+  --panel-width: 456px;
 
-  /* Sizes of type. The classes type-* in index.css use them. */
-  --type-verdict: 24px;
-  --type-title: 22px;
-  --type-section: 17px;
-  --type-lead: 17px;
-  --type-body: 15px;
-  --type-note: 13px;
-  --type-label: 12px;
-  --type-caps: 11.5px;
+  /* Space between things: inside a panel, between panels, between a heading and its content, between sections. */
+  --space-panel: 20px;
+  --space-gap: 12px;
+  --space-head: 28px;
+  --space-section: 88px;
+
+  /* Type. The classes type-* in index.css use these. Below the headings there are six sizes and no others: 11, 13, 14, 16, 17
+   * and 20 px; tests/unit/type-scale.test.ts looks for that. */
+  --type-hero: clamp(2.25rem, 1.15rem + 3.1vw, 5.5rem);
+  --type-hero-long: clamp(2.125rem, 1.4rem + 1.55vw, 3.5rem);
+  --type-hero-longest: clamp(1.75rem, 1.3rem + 1.15vw, 2.75rem);
+  --type-display: clamp(1.9375rem, 1.6rem + 1.1vw, 2.75rem);
+  --type-title: clamp(1.625rem, 1.5rem + 0.45vw, 1.9375rem);
+  --type-verdict: clamp(1.625rem, 1.35rem + 0.9vw, 2.25rem);
+  --type-section: 1.25rem;
+  --type-lead: 1.0625rem;
+  --type-body: 1rem;
+  --type-small: 0.875rem;
+  --type-note: 0.8125rem;
   --leading-body: 1.6;
-  /* About 70 characters of Manrope; its zero is wider than its average letter. */
-  --measure: 58ch;
+  /* About 68 characters of Geist; its zero is wider than its average letter. */
+  --measure: 60ch;
 
   /* Motion. Every movement has one of these names, and all of them are 0 when the reader wants less motion (below). */
-  --dur-state: 120ms;
-  --dur-reveal: 220ms;
-  --dur-dim: 150ms;
+  --dur-state: 140ms;
+  --dur-reveal: 200ms;
   --dur-trace: 320ms;
   --dur-expand: 180ms;
-  --dur-inspector: 180ms;
+  --dur-panel: 220ms;
   --dur-crossfade: 180ms;
-  --shift-inspector: 10px;
-  --dim: 0.35;
+  --shift-panel: 20px;
   --ease-reveal: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 @media (min-width: 640px) {
   :root {
-    --type-verdict: 32px;
-    --type-title: 26px;
-    --type-section: 18px;
-    --type-lead: 19px;
+    --gutter: 24px;
+    --space-panel: 24px;
+    --space-section: 128px;
+  }
+}
+@media (min-width: 1800px) {
+  :root {
+    --page: 1480px;
   }
 }
 
@@ -97,86 +148,273 @@
 html[data-motion="reduced"] {
   --dur-state: 0ms;
   --dur-reveal: 0ms;
-  --dur-dim: 0ms;
   --dur-trace: 0ms;
   --dur-expand: 0ms;
-  --dur-inspector: 0ms;
+  --dur-panel: 0ms;
   --dur-crossfade: 0ms;
-  --shift-inspector: 0px;
+  --shift-panel: 0px;
 }
 
 @media print {
   :root {
-    --background: #ffffff;
-    --panel: #ffffff;
     --foreground: #000000;
   }
 }
 
-/* Paper is always light, so the dark values stop at the printer. */
+/* Paper is always the light Mono, so the other three stop at the printer. */
 @media not print {
   .dark {
     color-scheme: dark;
 
-    --background: #090e14;
-    --panel: #121b25;
-    --popover: #1e2936;
-    --muted: #223140;
-    --accent: #124054;
+    --background: #000000;
+    --panel: #0a0a0a;
+    --panel-top: #0a0a0a;
+    --raise: #111111;
+    --popover: #0c0c0c;
+    --muted: #161616;
+    --accent: #1f1f1f;
+    --segment: #1f1f1f;
 
-    --foreground: #dde8f0;
-    --muted-foreground: #9db1c2;
-    --accent-foreground: #a9e6f7;
-    --primary-foreground: #04202a;
+    --strong: #ffffff;
+    --foreground: #ededed;
+    --muted-foreground: #a1a1a1;
+    --faint: #8c8c8c;
+    --accent-foreground: #ffffff;
 
-    --primary: #5ccfee;
-    --border: #2b3d4e;
-    --border-strong: #5f7f99;
-    --grid-line: #182430;
+    --button: #ededed;
+    --button-foreground: #0a0a0a;
 
-    --ep-direct_evidence: #6fdcae;
-    --ep-self_report: #8fbcff;
-    --ep-inference: #bccbd8;
-    --ep-hypothesis: #c4adff;
-    --ep-normative: #f0a3cd;
-    --ep-unresolved: #a4b1bd;
+    --border: rgb(255 255 255 / 0.1);
+    --border-strong: rgb(255 255 255 / 0.18);
+    --dash: rgb(255 255 255 / 0.25);
+    --control: #6e6e6e;
 
-    --rel-cites: #5ccfee;
-    --rel-challenges: #ff9d85;
-    --rel-objects: #f0a3cd;
-    --rel-revises: #6fdcae;
+    --primary: #52a8ff;
+    --primary-foreground: #0a0a0a;
+    --primary-fill: #0070f3;
+    --on-fill: #ffffff;
+    --primary-soft: rgb(0 112 243 / 0.2);
+    --primary-line: rgb(82 168 255 / 0.45);
 
-    --flag: #f2b84b;
-    --critical: #ff9a8f;
-    --mark: #57461a;
-    --chart: #3da5c4;
+    --chart: #6e6e6e;
+    --chart-soft: #3a3a3a;
+    --unit: #ffffff;
+    --mark: #ffffff;
+
+    --highlight: #2a2a2a;
+    --added: #1a1a1a;
+    --added-sign: #ffffff;
+
+    --critical: #ff8a80;
+
+    --headline-first: #8c8c8c;
+    --headline-from: #ffffff;
+    --headline-via: #ffffff;
+    --headline-to: #ffffff;
+    --grid: rgb(255 255 255 / 0.055);
+    --glow: transparent;
+    --wire: rgb(255 255 255 / 0.34);
+    --claim-top: #000000;
+    --claim: #000000;
+    --claim-line: rgb(255 255 255 / 0.5);
+    --claim-light: inset 0 0 20px -10px rgb(255 255 255 / 0.55), 0 0 32px -6px rgb(255 255 255 / 0.4), 0 0 110px rgb(255 255 255 / 0.15);
+
+    --veil: rgb(0 0 0 / 0.6);
+    --bar: rgb(0 0 0 / 0.72);
+    --backdrop: rgb(0 0 0 / 0.62);
+    --sheen: inset 0 1px 0 rgb(255 255 255 / 0.045);
+    --float: 0 0 0 1px rgb(255 255 255 / 0.12), 0 24px 80px rgb(0 0 0 / 0.8), 0 8px 24px rgb(0 0 0 / 0.6);
+  }
+
+  :root[data-appearance="glow"] {
+    color-scheme: light;
+
+    --background: #f7f7fb;
+    --panel: #fcfcff;
+    --panel-top: #ffffff;
+    --raise: #f4f4fa;
+    --popover: #ffffff;
+    --muted: #efeff6;
+    --accent: #e6e6f0;
+    --segment: #ffffff;
+
+    --strong: #0c0d14;
+    --foreground: #1b1d28;
+    --muted-foreground: #4d5163;
+    --faint: #606478;
+    --accent-foreground: #0c0d14;
+
+    --button: #15161d;
+    --button-foreground: #ffffff;
+
+    --border: rgb(24 24 60 / 0.1);
+    --border-strong: rgb(24 24 60 / 0.18);
+    --dash: rgb(24 24 60 / 0.28);
+    --control: #7e8298;
+
+    --primary: #4a47cf;
+    --primary-foreground: #ffffff;
+    --primary-fill: #5a58e0;
+    --on-fill: #ffffff;
+    --primary-soft: rgb(92 88 230 / 0.1);
+    --primary-line: rgb(92 88 230 / 0.36);
+
+    --chart: #7e8298;
+    --chart-soft: #d2d3e0;
+    --unit: #5a58e0;
+    --mark: #5a58e0;
+
+    --highlight: #e2e1fa;
+    --added: #eeedfc;
+    --added-sign: #4a47cf;
+
+    --critical: #b42318;
+
+    --headline-first: #4d5163;
+    --headline-from: #4341c9;
+    --headline-via: #5b57ea;
+    --headline-to: #8a45d6;
+    --grid: transparent;
+    --glow: rgb(126 120 255 / 0.26);
+    --wire: rgb(92 88 230 / 0.35);
+    --claim-top: #dddcf9;
+    --claim: #f5f5fe;
+    --claim-line: rgb(92 88 230 / 0.36);
+    --claim-light: 0 0 70px rgb(126 120 255 / 0.3), 0 0 22px -6px rgb(90 88 224 / 0.7);
+
+    --veil: rgb(240 240 250 / 0.66);
+    --bar: rgb(247 247 251 / 0.76);
+    --backdrop: rgb(30 30 60 / 0.24);
+    --sheen: inset 0 1px 0 #ffffff, 0 1px 2px rgb(24 24 60 / 0.045), 0 14px 34px -20px rgb(40 38 110 / 0.2);
+    --float: 0 0 0 1px rgb(24 24 60 / 0.12), 0 24px 70px rgb(40 38 110 / 0.2), 0 6px 16px rgb(24 24 60 / 0.07);
+
+    --corner-panel: 16px;
+    --corner-float: 20px;
+    --corner-button: 999px;
+    --corner-track: 999px;
+    --corner-segment: 999px;
+  }
+
+  .dark[data-appearance="glow"] {
+    color-scheme: dark;
+
+    --background: #08090d;
+    --panel: #0e0f14;
+    --panel-top: #17181f;
+    --raise: #15161e;
+    --popover: #13141c;
+    --muted: #191a23;
+    --accent: #24262f;
+    --segment: #262833;
+
+    --strong: #f7f8fc;
+    --foreground: #e6e8f0;
+    --muted-foreground: #a9adbd;
+    --faint: #8d92a5;
+    --accent-foreground: #f7f8fc;
+
+    --button: #f3f4f8;
+    --button-foreground: #0b0c11;
+
+    --border: rgb(226 230 255 / 0.11);
+    --border-strong: rgb(226 230 255 / 0.2);
+    --dash: rgb(226 230 255 / 0.26);
+    --control: #6c7084;
+
+    --primary: #b4b5ff;
+    --primary-foreground: #0b0c11;
+    --primary-fill: #8f8fff;
+    --on-fill: #0b0c11;
+    --primary-soft: rgb(130 128 255 / 0.16);
+    --primary-line: rgb(150 146 255 / 0.42);
+
+    --chart: #6c7084;
+    --chart-soft: #2f323f;
+    --unit: #8f8fff;
+    --mark: #8f8fff;
+
+    --highlight: #2b2b52;
+    --added: #1c1c33;
+    --added-sign: #b4b5ff;
+
+    --critical: #ff8a80;
+
+    --headline-first: #a9adbd;
+    --headline-from: #cfd2ff;
+    --headline-via: #9a9bff;
+    --headline-to: #c39cff;
+    --grid: transparent;
+    --glow: rgb(110 104 255 / 0.34);
+    --wire: rgb(143 143 255 / 0.3);
+    --claim-top: #2d2e4c;
+    --claim: #181927;
+    --claim-line: rgb(150 146 255 / 0.5);
+    --claim-light: inset 0 1px 0 rgb(255 255 255 / 0.2), 0 0 80px 2px rgb(110 104 255 / 0.3), 0 0 26px -6px rgb(143 143 255 / 0.9);
+
+    --veil: rgb(4 5 9 / 0.6);
+    --bar: rgb(8 9 13 / 0.74);
+    --backdrop: rgb(4 5 9 / 0.62);
+    --sheen: inset 0 1px 0 rgb(255 255 255 / 0.08);
+    --float: 0 0 0 1px rgb(226 230 255 / 0.14), 0 24px 80px rgb(0 0 0 / 0.7), 0 8px 24px rgb(0 0 0 / 0.5);
+  }
+}
+
+/* Forced colours: the system names every colour, light and shadow go, and what a fill told gets an edge (index.css). */
+@media (forced-colors: active) {
+  :root[data-appearance][data-appearance] {
+    --strong: CanvasText;
+    --foreground: CanvasText;
+    --unit: CanvasText;
+    --mark: Highlight;
+    --chart: CanvasText;
+    --chart-soft: GrayText;
+    --dash: CanvasText;
+    --control: CanvasText;
+    --primary: LinkText;
+    --primary-fill: Highlight;
+    --wire: CanvasText;
+    --glow: transparent;
+    --grid: transparent;
   }
 }
 
 @theme inline {
-  --font-sans: "Manrope Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
+  --font-sans: "Geist Variable", "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, Menlo, monospace;
   --color-background: var(--background);
-  --color-foreground: var(--foreground);
   --color-panel: var(--panel);
+  --color-raise: var(--raise);
   --color-popover: var(--popover);
-  --color-canvas: var(--background);
-  --color-surface: var(--panel);
-  --color-active: var(--active);
-  --color-popover-foreground: var(--foreground);
-  --color-card: var(--background);
-  --color-card-foreground: var(--foreground);
   --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
+  --color-strong: var(--strong);
+  --color-foreground: var(--foreground);
+  --color-popover-foreground: var(--foreground);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-faint: var(--faint);
   --color-accent-foreground: var(--accent-foreground);
+  --color-button: var(--button);
+  --color-button-foreground: var(--button-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-primary-fill: var(--primary-fill);
+  --color-on-fill: var(--on-fill);
+  --color-segment: var(--segment);
+  --color-primary-soft: var(--primary-soft);
+  --color-primary-line: var(--primary-line);
   --color-border: var(--border);
   --color-border-strong: var(--border-strong);
-  --color-input: var(--border-strong);
+  --color-dash: var(--dash);
+  --color-control: var(--control);
   --color-ring: var(--primary);
-  --color-flag: var(--flag);
+  --color-chart: var(--chart);
+  --color-chart-soft: var(--chart-soft);
+  --color-highlight: var(--highlight);
   --color-critical: var(--critical);
-  --color-mark: var(--mark);
+  --radius-control: var(--radius);
+  --radius-panel: var(--corner-panel);
+  --radius-float: var(--corner-float);
+  --radius-button: var(--corner-button);
+  --radius-track: var(--corner-track);
+  --radius-segment: var(--corner-segment);
 }

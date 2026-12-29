@@ -84,8 +84,8 @@ function copiedNotices(): Plugin {
       const parts = [
         ["Knowns UI Free", "./src/components/ui/knowns/LICENSE"],
         ["shadcn/ui", "./src/components/ui/LICENSE"],
-        ["Manrope", "./node_modules/@fontsource-variable/manrope/LICENSE"],
-        ["JetBrains Mono", "./node_modules/@fontsource-variable/jetbrains-mono/LICENSE"],
+        ["Geist", "./node_modules/@fontsource-variable/geist/LICENSE"],
+        ["Geist Mono", "./node_modules/@fontsource-variable/geist-mono/LICENSE"],
       ] as const;
       const source = parts.map(([name, path]) => `${name}\n${"=".repeat(name.length)}\n\n${read(path)}\n`).join("\n\n");
       this.emitFile({ type: "asset", fileName: "licenses/copied.txt", source });
@@ -98,7 +98,10 @@ export default defineConfig(({ command, mode }) => {
   return {
     base: "./",
     plugins: [...(fastRefresh ? [react()] : []), tailwindcss(), bundleValidator(), contentSecurityPolicy(fastRefresh), plainDocumentationLinks(), copiedNotices()],
-    resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
+    resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) }, dedupe: ["react", "react-dom"] },
+    // Only reached through the compiled schema and through parts that load late. Found during the first visit, they would make
+    // the development server bundle again and reload the page, with two copies of React for a moment.
+    optimizeDeps: { include: ["ajv/dist/runtime/ucs2length.js", "@xyflow/react", "react-markdown", "remark-gfm"] },
     define: { __PRIVATE_SERVER__: JSON.stringify(mode === "private") },
     // Console messages can quote a private bundle that was opened by hand. Vite would copy them into an agent's terminal.
     server: { host: HOST, port: 5173, strictPort: true, cors: false, forwardConsole: false },

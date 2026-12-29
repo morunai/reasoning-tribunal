@@ -40,3 +40,6 @@ blob-report/
 # Local article drafting copies (published copy lives in docs/blog.md)
 /blog.md
 /blog-images/
+
+# Local reviews, evaluation suites and private run output. Never committed.
+.private/

@@ -2,8 +2,8 @@
   "files": [
     {
       "path": "public/demo/demo-bundle.json",
-      "sha256": "ae8c562c7fee11d964f46893cda10878f640f8de9a72dc85a8ceaed31fbc74ad",
-      "reviewed": "Regenerated with a post-hoc analysis, a decision study and a reader report written by models on the invented case. Not yet read by a person."
+      "sha256": "5e9f51633443ab95ddc0fabe3749e711aa1a3d43b34bc246315036920185d57a",
+      "reviewed": "Regenerated with a post-hoc analysis, a decision study, a reader report and an English digest, all written by models on the invented case; the digest's first statements were shortened by a model on 2026-12-29. Not yet read by a person."
     },
     {
       "path": "../docs/assets/assumption-promoted.jpg",
@@ -42,23 +42,33 @@
     },
     {
       "path": "../docs/assets/dashboard-overview.png",
-      "sha256": "62b80971039447511fb46809fa3c0dc1b26b478af0369bd8e85b278a21634367",
-      "reviewed": "Screenshot of the synthetic demo after the second design round; looked at and shows only the invented case."
+      "sha256": "b7e23eaf153c1eae351401b1f0e148448185e2b49faf1a180911d92a01fa3718",
+      "reviewed": "Screenshot of the synthetic demo on the build of 2026-12-29 (after the review fixes); looked at by the model that took it and shows only the invented case."
     },
     {
       "path": "../docs/assets/dashboard-graph.png",
-      "sha256": "45ab1603aa26797634f2e59e289c2537244c0bf44af8518317218c453b5cb839",
-      "reviewed": "Screenshot of the synthetic demo after the second design round; looked at and shows only the invented case."
+      "sha256": "5d9b1d1241e68cf2aed43b75e8fa0a761e3e2fe30a0cc67164a60e7ce927e82e",
+      "reviewed": "Screenshot of the synthetic demo on the build of 2026-12-29 (after the review fixes); looked at by the model that took it and shows only the invented case."
     },
     {
       "path": "../docs/assets/dashboard-hypotheses.png",
-      "sha256": "cb1849c728ca31d131fede735e81581530b469b2fbd15049cc9f29cfaf6afb5c",
-      "reviewed": "Screenshot of the synthetic demo after the second design round; looked at and shows only the invented case."
+      "sha256": "5e0e81f04baca842f35d535b8e580c246ca324bc8e29b0b51b02f56c26d57302",
+      "reviewed": "Screenshot of the synthetic demo on the build of 2026-12-29 (after the review fixes); looked at by the model that took it and shows only the invented case."
     },
     {
       "path": "../docs/assets/dashboard-decision.png",
-      "sha256": "4a664776f84b27c4ee3f109f468763b097b335f9e0c6da60cef7a59cba53cca1",
-      "reviewed": "Screenshot of the synthetic demo after the second design round; looked at and shows only the invented case."
+      "sha256": "bc0bbad17436a0001d8c7ad8b1e386364a8fcc7f3bc671299f71243769062493",
+      "reviewed": "Screenshot of the synthetic demo on the build of 2026-12-29 (after the review fixes); looked at by the model that took it and shows only the invented case."
+    },
+    {
+      "path": "../docs/assets/dashboard-review.png",
+      "sha256": "8747392ac9bbd73aa22d0c98aaf9a05b3384ceea04b14e6213f8e9f33367a624",
+      "reviewed": "Screenshot of the synthetic demo on the build of 2026-12-29 (after the review fixes); looked at by the model that took it and shows only the invented case."
+    },
+    {
+      "path": "../docs/assets/dashboard-glow.png",
+      "sha256": "57a422018b8eac63c2084d06e877eca9e0b8782b58eca1c26eb522579863017e",
+      "reviewed": "Screenshot of the synthetic demo on the build of 2026-12-29 (after the review fixes); looked at by the model that took it and shows only the invented case."
     }
   ]
 }

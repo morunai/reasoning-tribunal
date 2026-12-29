@@ -3,10 +3,10 @@ import { useEffect, useRef } from "react";
 import { ArmScope } from "@/app/arm-context";
 import { useBundle } from "@/app/bundle-context";
 import { isStill } from "@/app/settings";
-import { OriginBlock } from "@/components/shared/origin";
+import { LayerBlock } from "@/components/shared/layer-mark";
 import { RefLink } from "@/components/shared/ref-link";
-import { Button } from "@/components/ui/knowns/button";
-import { ChallengeOutcomeText } from "@/inspector/details";
+import { Button } from "@/components/ui/button";
+import { ChallengeOutcomeText } from "@/evidence/details";
 import type { Entry } from "@/lib/bundle-types";
 import { sentTime } from "@/lib/format";
 import { CONFLICT_NOTE, REVIEW } from "@/lib/labels";
@@ -15,9 +15,9 @@ import type { Tension, TensionSide } from "./model";
 /** One entry as an exhibit: where it is from, then the words. */
 function Exhibit({ entry, via, review }: { entry: Entry; via: string | null; review: string | null }) {
   return (
-    <figure className="border border-border bg-background">
-      <figcaption className="label flex flex-wrap items-center gap-x-2.5 gap-y-1 border-b border-border px-2.5 py-1.5 text-muted-foreground">
-        <span className="normal-case">
+    <figure className="overflow-hidden rounded-[10px] border border-border bg-raise">
+      <figcaption className="label flex flex-wrap items-center gap-x-2.5 gap-y-1 border-b border-border px-4 py-2 text-muted-foreground">
+        <span>
           <RefLink to={entry.id} />
         </span>
         <span className="text-foreground">{sentTime(entry.sent)}</span>
@@ -29,9 +29,9 @@ function Exhibit({ entry, via, review }: { entry: Entry; via: string | null; rev
           <span key={flag}>{flag}</span>
         ))}
       </figcaption>
-      <blockquote className="measure px-3 py-2.5 text-[14.5px] leading-relaxed whitespace-pre-line">{entry.text}</blockquote>
+      <blockquote className="type-small px-4 py-3 whitespace-pre-line">{entry.text}</blockquote>
       {(via || review) && (
-        <p className="border-t border-border px-2.5 py-1.5 text-[12px] text-muted-foreground">
+        <p className="type-note border-t border-border px-4 py-2 text-muted-foreground">
           {via && (
             <>
               Quoted by <RefLink to={via} />, which it rests on
@@ -70,11 +70,11 @@ export function Compare({ tension, arm, entries, onClose }: { tension: Tension; 
     target?.kind === "hypothesis" ? [...target.data.supporting, ...target.data.counter].filter((l) => l.review.status !== "rejected").map((l) => [l.ref, REVIEW[l.review.status]]) : [],
   );
   return (
-    <section key={tension.id} ref={box} aria-labelledby="compare" className="brackets mt-5 bg-panel p-4 sm:p-5">
+    <section key={tension.id} ref={box} aria-labelledby="compare" className="panel mt-5">
       <ArmScope arm={target?.kind === "hypothesis" ? bundle.bundle.primary_arm : arm}>
-        <OriginBlock origin={tension.origin} className="resolve">
+        <LayerBlock origin={tension.origin} className="appear">
           <div className="flex items-start justify-between gap-4">
-            <h2 id="compare" className="text-[17px] font-semibold tracking-[-0.01em]">
+            <h2 id="compare" className="type-section">
               {tension.says === "cited for and against" ? "Cited for and against" : "Read as conflicting by"} <RefLink to={tension.ref} className="text-[14px]" />
             </h2>
             <Button variant="secondary" size="sm" onClick={onClose}>
@@ -82,11 +82,11 @@ export function Compare({ tension, arm, entries, onClose }: { tension: Tension; 
             </Button>
           </div>
           {tension.says === "cited for and against" && (
-            <p className="measure mt-1 text-[13px] text-muted-foreground">The author of {tension.ref} cites one side in support of it and the other against it. Nobody said that the passages conflict with each other.</p>
+            <p className="measure mt-1 type-note text-muted-foreground">The author of {tension.ref} cites one side in support of it and the other against it. Nobody said that the passages conflict with each other.</p>
           )}
           <p className="measure mt-2">{tension.text}</p>
           {target?.kind === "challenge" && (
-            <p className="mt-1 text-[12px] text-muted-foreground">
+            <p className="mt-1 type-note text-muted-foreground">
               <ChallengeOutcomeText challenge={target.data} />
             </p>
           )}
@@ -95,10 +95,10 @@ export function Compare({ tension, arm, entries, onClose }: { tension: Tension; 
             <Side side={b} entries={entries} reviews={reviews} />
           </div>
           {a.marks.length * b.marks.length > 1 && (
-            <p className="mt-3 text-[12px] text-muted-foreground">The record names two sides here. It does not say which passage of one side stands against which of the other.</p>
+            <p className="mt-3 type-note text-muted-foreground">The record names two sides here. It does not say which passage of one side stands against which of the other.</p>
           )}
-          <p className="measure mt-4 border-t border-border pt-3 font-medium">{CONFLICT_NOTE}</p>
-        </OriginBlock>
+          <p className="measure mt-4 type-small border-t border-border pt-4 text-muted-foreground">{CONFLICT_NOTE}</p>
+        </LayerBlock>
       </ArmScope>
     </section>
   );

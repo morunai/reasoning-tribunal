@@ -2,7 +2,7 @@
 import { useState, type ReactNode } from "react";
 import type { Origin } from "@/lib/bundle-types";
 import { cn } from "@/lib/utils";
-import { OriginTag } from "./origin";
+import { LayerMark } from "./layer-mark";
 
 /** A part of a view that starts closed: a heading, what it holds in a few words, and the content. */
 export function DisclosureSection({
@@ -36,9 +36,9 @@ export function DisclosureSection({
     <details id={id} open={defaultOpen} onToggle={(event) => event.currentTarget.open && setDrawn(true)} className={cn("disclosure disclosure-section", className)}>
       <summary>
         <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 gap-y-0.5">
-          <Heading className={level === 2 ? "type-section" : "text-[15px] font-semibold"}>{title}</Heading>
+          <Heading className={level === 2 ? "type-section" : "text-[16px] font-medium tracking-[-0.012em]"}>{title}</Heading>
           {hint && <span className="type-note text-muted-foreground">{hint}</span>}
-          {origin && <OriginTag origin={origin} className="sm:ml-auto" />}
+          {origin && <LayerMark origin={origin} className="sm:ml-auto" />}
         </span>
       </summary>
       <div className="pt-1 pb-6">{drawn && children}</div>

@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:reasoning-tribunal:bundle:1.0",
+  "$id": "urn:reasoning-tribunal:bundle:1.1",
   "title": "Bundle",
-  "description": "Result bundle of Reasoning Tribunal. Every key is always present; null or [] means absent. Described in docs/bundle.md.",
+  "description": "Result bundle of Reasoning Tribunal. Every key is always present; null or [] means absent. The one exception is `digests`, which bundles of version 1.0 do not have. Described in docs/bundle.md.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -16,8 +16,12 @@
   ],
   "properties": {
     "schema_version": {
+      "description": "1.1 added `digests` and changed nothing else.",
       "type": "string",
-      "const": "1.0"
+      "enum": [
+        "1.0",
+        "1.1"
+      ]
     },
     "bundle": {
       "$ref": "#/$defs/BundleInfo"
@@ -52,6 +56,13 @@
         }
       ]
     },
+    "digests": {
+      "description": "The investigation in plain language, at most once per language. The exporter and the loader refuse a second one in the same language.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Digest"
+      }
+    },
     "reader_reports": {
       "type": "array",
       "items": {
@@ -61,7 +72,7 @@
   },
   "$defs": {
     "Ref": {
-      "description": "A reference to an object of the same bundle. Inside `arms[].tribunal` it is local to that run (F3, claude.S2, claude.r1.X1, audit1.O2, NS1, claude.answer, framing, answer, synthesis). In `analysis`, `decision_study` and reader reports it may start with an arm id (D:F3); without one it means `bundle.primary_arm`. Entry ids are used as they are. See docs/bundle.md.",
+      "description": "A reference to an object of the same bundle. Inside `arms[].tribunal` it is local to that run (F3, claude.S2, claude.r1.X1, audit1.O2, NS1, claude.answer, framing, answer, synthesis). In `analysis`, `decision_study`, `digests` and reader reports it may start with an arm id (D:F3); without one it means `bundle.primary_arm`. Entry ids are used as they are. See docs/bundle.md.",
       "type": "string",
       "minLength": 1
     },
@@ -1621,6 +1632,10 @@
             "$ref": "#/$defs/Ref"
           },
           "description": "Where the challenged claim lives on after it was conceded."
+        },
+        "self_directed": {
+          "type": "boolean",
+          "description": "Raised in a review against the raiser's own reading. Absent when the run did not record it: then it is unknown."
         }
       }
     },
@@ -3097,7 +3112,7 @@
       }
     },
     "AnalysisProvenance": {
-      "description": "Who wrote the analysis.",
+      "description": "Who wrote the analysis or the digest.",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -3496,6 +3511,714 @@
               "type": "null"
             }
           ]
+        }
+      }
+    },
+    "DigestReviewStatus": {
+      "description": "Whether an independent reviewer judged that the plain words say what the record says.",
+      "type": "string",
+      "enum": [
+        "unreviewed",
+        "confirmed",
+        "disputed"
+      ]
+    },
+    "DigestReview": {
+      "description": "Fidelity review of one item of a digest.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "reviewer_model",
+        "note"
+      ],
+      "properties": {
+        "status": {
+          "$ref": "#/$defs/DigestReviewStatus"
+        },
+        "reviewer_model": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "DigestConclusion": {
+      "description": "What the investigation concluded.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "origin",
+        "headline",
+        "body",
+        "refs",
+        "review"
+      ],
+      "properties": {
+        "origin": {
+          "type": "string",
+          "const": "post_hoc_analysis"
+        },
+        "headline": {
+          "description": "One sentence.",
+          "type": "string",
+          "minLength": 1
+        },
+        "body": {
+          "description": "Two to four sentences.",
+          "type": "string",
+          "minLength": 1
+        },
+        "refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Ref"
+          },
+          "minItems": 1
+        },
+        "review": {
+          "$ref": "#/$defs/DigestReview"
+        }
+      }
+    },
+    "DigestText": {
+      "description": "A plain passage and what it retells.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "origin",
+        "text",
+        "refs",
+        "review"
+      ],
+      "properties": {
+        "origin": {
+          "type": "string",
+          "const": "post_hoc_analysis"
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1
+        },
+        "refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Ref"
+          },
+          "minItems": 1
+        },
+        "review": {
+          "$ref": "#/$defs/DigestReview"
+        }
+      }
+    },
+    "DigestSupport": {
+      "description": "How well the conclusion is supported, in words tied to the record. Never a score.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "origin",
+        "statement",
+        "refs",
+        "review"
+      ],
+      "properties": {
+        "origin": {
+          "type": "string",
+          "const": "post_hoc_analysis"
+        },
+        "statement": {
+          "type": "string",
+          "minLength": 1
+        },
+        "refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Ref"
+          },
+          "minItems": 1
+        },
+        "review": {
+          "$ref": "#/$defs/DigestReview"
+        }
+      }
+    },
+    "DigestFinding": {
+      "description": "One or more findings of a run in plain words.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "origin",
+        "title",
+        "text",
+        "finding_refs",
+        "status_word",
+        "review"
+      ],
+      "properties": {
+        "origin": {
+          "type": "string",
+          "const": "post_hoc_analysis"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1
+        },
+        "finding_refs": {
+          "description": "Findings only.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Ref"
+          },
+          "minItems": 1
+        },
+        "status_word": {
+          "description": "The recorded status of the findings; of several, the weakest. Checked by the exporter. Whether a finding is contested is read from the finding.",
+          "$ref": "#/$defs/Status"
+        },
+        "review": {
+          "$ref": "#/$defs/DigestReview"
+        }
+      }
+    },
+    "DigestInsight": {
+      "description": "Something the investigation revealed beyond the obvious.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "origin",
+        "title",
+        "text",
+        "refs",
+        "review"
+      ],
+      "properties": {
+        "origin": {
+          "type": "string",
+          "const": "post_hoc_analysis"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1
+        },
+        "refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Ref"
+          },
+          "minItems": 1
+        },
+        "review": {
+          "$ref": "#/$defs/DigestReview"
+        }
+      }
+    },
+    "DigestChange": {
+      "description": "A recorded change in plain words. The recorded wording is in `changes` of the run.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "origin",
+        "title",
+        "change_ref",
+        "plain_before",
+        "plain_after",
+        "why",
+        "refs",
+        "review"
+      ],
+      "properties": {
+        "origin": {
+          "type": "string",
+          "const": "post_hoc_analysis"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "change_ref": {
+          "description": "The `ref` of a recorded change, for example claude.S3. If that was changed in several rounds, all of them are meant.",
+          "$ref": "#/$defs/Ref"
+        },
+        "plain_before": {
+          "type": "string",
+          "minLength": 1
+        },
+        "plain_after": {
+          "type": "string",
+          "minLength": 1
+        },
+        "why": {
+          "description": "The objection in plain words.",
+          "type": "string",
+          "minLength": 1
+        },
+        "refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Ref"
+          },
+          "minItems": 1
+        },
+        "review": {
+          "$ref": "#/$defs/DigestReview"
+        }
+      }
+    },
+    "DigestSide": {
+      "description": "One position in a disagreement.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "who",
+        "position",
+        "refs"
+      ],
+      "properties": {
+        "who": {
+          "type": "string",
+          "minLength": 1
+        },
+        "position": {
+          "type": "string",
+          "minLength": 1
+        },
+        "refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Ref"
+          },
+          "minItems": 1
+        }
+      }
+    },
+    "DigestDisagreement": {
+      "description": "Where the participants or the auditor disagreed.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "origin",
+        "topic",
+        "sides",
+        "resolved",
+        "how",
+        "refs",
+        "review"
+      ],
+      "properties": {
+        "origin": {
+          "type": "string",
+          "const": "post_hoc_analysis"
+        },
+        "topic": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sides": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DigestSide"
+          },
+          "minItems": 2
+        },
+        "resolved": {
+          "type": "string",
+          "enum": [
+            "yes",
+            "no",
+            "partly"
+          ]
+        },
+        "how": {
+          "type": "string",
+          "minLength": 1
+        },
+        "refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Ref"
+          },
+          "minItems": 1
+        },
+        "review": {
+          "$ref": "#/$defs/DigestReview"
+        }
+      }
+    },
+    "DigestRecommendation": {
+      "description": "Retells `analysis.decision.verdict`, and exists only when there is one. Its origin is that of the retelling: the recommendation itself is a decision_recommendation and must be shown as one.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "origin",
+        "chosen_option",
+        "headline",
+        "why",
+        "conditions",
+        "next_steps",
+        "refs",
+        "review"
+      ],
+      "properties": {
+        "origin": {
+          "type": "string",
+          "const": "post_hoc_analysis"
+        },
+        "chosen_option": {
+          "description": "Must be the option that the verdict chose.",
+          "type": "string",
+          "minLength": 1
+        },
+        "headline": {
+          "type": "string",
+          "minLength": 1
+        },
+        "why": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "conditions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "next_steps": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Ref"
+          },
+          "minItems": 1
+        },
+        "review": {
+          "$ref": "#/$defs/DigestReview"
+        }
+      }
+    },
+    "DigestMethod": {
+      "description": "What was run, and its limits. `refs` may be empty, because calls and arms have no reference.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "origin",
+        "text",
+        "limits",
+        "refs",
+        "review"
+      ],
+      "properties": {
+        "origin": {
+          "type": "string",
+          "const": "post_hoc_analysis"
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1
+        },
+        "limits": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Ref"
+          }
+        },
+        "review": {
+          "$ref": "#/$defs/DigestReview"
+        }
+      }
+    },
+    "DigestUncertainty": {
+      "description": "Something the investigation left uncertain.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "origin",
+        "text",
+        "who_could_answer",
+        "refs",
+        "review"
+      ],
+      "properties": {
+        "origin": {
+          "type": "string",
+          "const": "post_hoc_analysis"
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1
+        },
+        "who_could_answer": {
+          "description": "Who or what could settle it, in plain words. Null unless the record says so.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Ref"
+          },
+          "minItems": 1
+        },
+        "review": {
+          "$ref": "#/$defs/DigestReview"
+        }
+      }
+    },
+    "DigestClaimKind": {
+      "description": "What sort of statement the case turns on.",
+      "type": "string",
+      "enum": [
+        "prediction",
+        "assumption",
+        "report",
+        "interpretation",
+        "question"
+      ]
+    },
+    "DigestPivotSource": {
+      "description": "A passage of the input about the claim. Nothing here says whether it speaks for or against it.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "label",
+        "quote_ref",
+        "quote"
+      ],
+      "properties": {
+        "label": {
+          "description": "Two or three words.",
+          "type": "string",
+          "minLength": 1
+        },
+        "quote_ref": {
+          "description": "The id of an entry in `case.entries`. Nothing else.",
+          "$ref": "#/$defs/Ref"
+        },
+        "quote": {
+          "description": "Copied character for character from the text of that entry. Checked by the exporter.",
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "DigestMissing": {
+      "description": "Support that the record does not contain, for example the other person's own words.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "label",
+        "note"
+      ],
+      "properties": {
+        "label": {
+          "description": "Two or three words.",
+          "type": "string",
+          "minLength": 1
+        },
+        "note": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "DigestPivot": {
+      "description": "The statement the case turns on, passages about it, and what is missing.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "origin",
+        "claim",
+        "claim_kind",
+        "sources",
+        "missing",
+        "refs",
+        "review"
+      ],
+      "properties": {
+        "origin": {
+          "type": "string",
+          "const": "post_hoc_analysis"
+        },
+        "claim": {
+          "description": "The statement in one short sentence. The exporter refuses more than 120 characters.",
+          "type": "string",
+          "minLength": 1
+        },
+        "claim_kind": {
+          "$ref": "#/$defs/DigestClaimKind"
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DigestPivotSource"
+          },
+          "minItems": 1,
+          "maxItems": 4
+        },
+        "missing": {
+          "description": "Null when nothing that matters is missing.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DigestMissing"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Ref"
+          },
+          "minItems": 1
+        },
+        "review": {
+          "$ref": "#/$defs/DigestReview"
+        }
+      }
+    },
+    "Digest": {
+      "description": "The investigation in plain language, written by a model after the run from the bundle alone. It retells and adds nothing.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "origin",
+        "provenance",
+        "lang",
+        "title",
+        "question",
+        "conclusion",
+        "support",
+        "pivot",
+        "uncertain",
+        "why_it_matters",
+        "key_findings",
+        "revealed",
+        "changed",
+        "disagreements",
+        "recommendation",
+        "method"
+      ],
+      "properties": {
+        "origin": {
+          "type": "string",
+          "const": "post_hoc_analysis"
+        },
+        "provenance": {
+          "$ref": "#/$defs/AnalysisProvenance"
+        },
+        "lang": {
+          "type": "string",
+          "minLength": 1
+        },
+        "title": {
+          "description": "A short, human name for the investigation.",
+          "type": "string",
+          "minLength": 1
+        },
+        "question": {
+          "description": "The question in one plain sentence.",
+          "type": "string",
+          "minLength": 1
+        },
+        "conclusion": {
+          "$ref": "#/$defs/DigestConclusion"
+        },
+        "support": {
+          "$ref": "#/$defs/DigestSupport"
+        },
+        "pivot": {
+          "description": "For one figure at the top of the page. Null when the case turns on no single statement.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DigestPivot"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "uncertain": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DigestUncertainty"
+          }
+        },
+        "why_it_matters": {
+          "$ref": "#/$defs/DigestText"
+        },
+        "key_findings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DigestFinding"
+          }
+        },
+        "revealed": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DigestInsight"
+          }
+        },
+        "changed": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DigestChange"
+          }
+        },
+        "disagreements": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DigestDisagreement"
+          }
+        },
+        "recommendation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DigestRecommendation"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "method": {
+          "$ref": "#/$defs/DigestMethod"
         }
       }
     },

@@ -6,8 +6,8 @@ import { useEffect, useMemo, useState, type CSSProperties, type FocusEvent, type
 import { useMedia } from "@/app/use-media";
 import { useBundle } from "@/app/bundle-context";
 import { KindGlyph } from "@/components/shared/ref-link";
-import { OriginTag } from "@/components/shared/origin";
-import { useInspector } from "@/inspector/inspector-context";
+import { LayerMark } from "@/components/shared/layer-mark";
+import { useEvidence } from "@/evidence/evidence-context";
 import type { Origin } from "@/lib/bundle-types";
 import { plural, sentTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -17,6 +17,9 @@ import { groupEntries, namedKind, visibleIn, type Group, type Level } from "./le
 import { inPeriod, isoDay, tensionLabel, type DatedEntry, type Gap, type Mark, type Period, type Placed, type Tension } from "./model";
 import { hatch } from "./strip";
 import { useWidth } from "./use-width";
+
+/** The line of each layer in the lanes, where there is no room for its square: solid, dashed, double. */
+const RULE: Record<Origin, string> = { experiment: "border-l-2 border-faint", post_hoc_analysis: "border-l-2 border-dashed border-faint", decision_recommendation: "border-l-4 border-double border-faint" };
 
 const HEAD = 42;
 const AXIS = 22;
@@ -81,15 +84,15 @@ function LaneHead({ title, origin, top, note }: { title: string; origin: Origin;
         {/* The ground keeps the lines of the axis out of the letters. */}
         <h3 className="w-fit max-w-full truncate bg-panel pr-1.5 type-note leading-tight font-semibold">{title}</h3>
         <div className="flex w-fit bg-panel pr-1.5">
-          <OriginTag origin={origin} />
+          <LayerMark origin={origin} />
         </div>
       </div>
-      {note && <span className="mt-0.5 bg-panel pl-1.5 text-right text-[12px] text-muted-foreground max-sm:hidden">{note}</span>}
+      {note && <span className="mt-0.5 bg-panel pl-1.5 text-right type-note text-muted-foreground max-sm:hidden">{note}</span>}
     </div>
   );
 }
 
-const Quiet = ({ children }: { children: ReactNode }) => <p className="px-3 text-[12.5px] text-muted-foreground">{children}</p>;
+const Quiet = ({ children }: { children: ReactNode }) => <p className="type-note px-3 text-muted-foreground">{children}</p>;
 
 export function Lanes({
   entries,
@@ -133,7 +136,7 @@ export function Lanes({
 }) {
   const [box, width] = useWidth();
   const { resolver } = useBundle();
-  const { open, current } = useInspector();
+  const { open, current } = useEvidence();
   const coarse = useMedia("(pointer: coarse)");
   const [hint, setHint] = useState<Hint | null>(null);
   // What was pointed at may not be drawn any more.
@@ -246,7 +249,7 @@ export function Lanes({
       const target = resolver.resolveRef(item.id);
       const start = x0 - mono(item.ref) - CHIP;
       const on = current?.id === item.id;
-      const colour = `var(--origin-${item.origin})`;
+      const colour = on ? "var(--primary-fill)" : "var(--muted-foreground)";
       const when = `${plural(item.days, "date")}: ${dates(item.marks)}`;
       return (
         <button
@@ -261,9 +264,8 @@ export function Lanes({
           style={{ left: start, width: x1 - start + 7, top: row * SPAN_ROW + 1 }}
         >
           <span
-            className={cn("absolute top-[3px] left-0 inline-flex h-5 items-center gap-1 border bg-background px-1 font-mono text-[12px] text-primary group-hover:border-primary", on ? "border-primary bg-accent" : "border-border", dashed && "border-dashed")}
-            style={dashed ? { color: colour, borderColor: colour } : undefined}
-          >
+            className={cn("absolute top-[3px] left-0 inline-flex h-5 items-center gap-1 rounded-[5px] border bg-raise px-1 font-mono text-[11px] text-foreground group-hover:border-control", on ? "border-primary-fill bg-primary-soft" : "border-border-strong", dashed && "border-dashed")}
+                      >
             {target && <KindGlyph target={target} />}
             {item.ref}
           </span>
@@ -305,7 +307,7 @@ export function Lanes({
             className="group absolute h-9 text-left outline-offset-0"
             style={{ left: start, width: end - start, top: row * RAIL_ROW }}
           >
-            <span className={cn("absolute top-0 left-1 inline-flex items-center gap-1.5 bg-panel px-1 text-[12px] leading-[18px] whitespace-nowrap group-hover:text-foreground", on ? "text-foreground" : "text-muted-foreground")}>
+            <span className={cn("absolute top-0 left-1 inline-flex items-center gap-1.5 bg-panel px-1 text-[11px] leading-[18px] whitespace-nowrap group-hover:text-foreground", on ? "text-foreground" : "text-muted-foreground")}>
               <span aria-hidden className={cn("h-2 w-2.5 border-x border-b border-current", item.origin !== "experiment" && "border-dashed")} />
               {tensionLabel(item)}
             </span>
@@ -336,7 +338,7 @@ export function Lanes({
 
   return (
     <>
-      <div ref={box} className="dot-grid relative overflow-hidden border border-border bg-panel" style={{ height: width ? height : 320 }} onPointerLeave={() => setHint(null)}>
+      <div ref={box} className="relative overflow-hidden rounded-t-panel border border-border bg-panel" style={{ height: width ? height : 320 }} onPointerLeave={() => setHint(null)}>
         {width > 0 && (
           <>
             <div aria-hidden>
@@ -348,7 +350,7 @@ export function Lanes({
                 if (size < 12) return null;
                 return (
                   <div key={gap.from} className="absolute overflow-hidden border-x border-border" style={{ left: x(from), width: size, top: AXIS + HEAD, height: base - AXIS - HEAD, background: hatch }}>
-                    {size > 150 && <span className="absolute top-1 left-1/2 -translate-x-1/2 bg-panel px-1.5 text-[11.5px] whitespace-nowrap text-muted-foreground">none shown, {plural(gap.weeks, "week")}</span>}
+                    {size > 150 && <span className="absolute top-1 left-1/2 -translate-x-1/2 bg-panel px-1.5 text-[11px] whitespace-nowrap text-muted-foreground">none shown, {plural(gap.weeks, "week")}</span>}
                   </div>
                 );
               })}
@@ -368,9 +370,9 @@ export function Lanes({
               {guessed && <div className="absolute inset-x-0 border-t border-border" style={{ top: guessTop }} />}
               {actions && <div className="absolute inset-x-0 border-t border-border" style={{ top: doneTop }} />}
               {/* The rule of each layer. */}
-              <div data-origin="experiment" className="origin absolute left-0" style={{ top: AXIS, height: guessTop - AXIS }} />
-              {guessed && <div data-origin="post_hoc_analysis" className="origin absolute left-0" style={{ top: guessTop, height: doneTop - guessTop }} />}
-              {actions && <div data-origin="decision_recommendation" className="origin absolute left-0" style={{ top: doneTop, height: height - doneTop }} />}
+              <div className={cn("absolute left-0", RULE.experiment)} style={{ top: AXIS, height: guessTop - AXIS }} />
+              {guessed && <div className={cn("absolute left-0", RULE.post_hoc_analysis)} style={{ top: guessTop, height: doneTop - guessTop }} />}
+              {actions && <div className={cn("absolute left-0", RULE.decision_recommendation)} style={{ top: doneTop, height: height - doneTop }} />}
 
               {/* Connectors between passages are neutral: one style for every source, no direction. */}
               {rails.lines.flatMap((l) =>
@@ -386,7 +388,7 @@ export function Lanes({
               {laterRail?.inside.map((m, i) => (
                 <div key={i} className="absolute border-l border-dashed border-foreground" style={{ left: x(m.at), top: footOf(m.entry), height: laterTop + laterRail.row * RAIL_ROW + 28 - footOf(m.entry) }} />
               ))}
-              {selected && selected.inside.map((m) => wire(`${selected.item.id}-${m.entry}`, m.at, footOf(m.entry), selected.y, { background: `var(--origin-${selected.item.origin})` }))}
+              {selected && selected.inside.map((m) => wire(`${selected.item.id}-${m.entry}`, m.at, footOf(m.entry), selected.y, { background: "var(--primary-fill)" }))}
               {shelves.flatMap((shelf) =>
                 shelf.groups
                   ? // From the first to the last passage of the group, on the ground of the lane.
@@ -394,12 +396,12 @@ export function Lanes({
                       <div
                         key={`${shelf.title}-${group.key}`}
                         className="absolute h-[3px]"
-                        style={{ left: x(group.first) - 1, width: Math.max(3, x(group.last) - x(group.first) + 2), top: shelf.base - 3, background: group.entries.some((e) => lit.has(e.entry.id)) ? "var(--primary)" : "var(--border-strong)" }}
+                        style={{ left: x(group.first) - 1, width: Math.max(3, x(group.last) - x(group.first) + 2), top: shelf.base - 3, background: group.entries.some((e) => lit.has(e.entry.id)) ? "var(--primary-fill)" : "var(--border-strong)" }}
                       />
                     ))
                   : shelf.items.map(({ entry, at }, i) => {
                       const high = (shelf.rows[i]! + 1) * shelf.row - 10;
-                      return <div key={entry.id} className="absolute w-px" style={{ left: x(at), top: shelf.base - high, height: high, background: lit.has(entry.id) ? "var(--primary)" : "var(--border-strong)" }} />;
+                      return <div key={entry.id} className="absolute w-px" style={{ left: x(at), top: shelf.base - high, height: high, background: lit.has(entry.id) ? "var(--primary-fill)" : "var(--border-strong)" }} />;
                     }),
               )}
             </div>
@@ -423,7 +425,7 @@ export function Lanes({
                           aria-label={`${size} sent in ${group.key}. Show this ${level === "years" ? "year by month" : "month by passage"}.`}
                           onClick={() => onGroup(group)}
                           {...hints({ ref: group.key, when: size, text: `Select it to show this ${level === "years" ? "year by month" : "month by passage"}.` })}
-                          className={cn("absolute inline-flex items-center justify-center gap-2 border bg-background font-mono text-[12px] whitespace-nowrap text-primary hover:border-primary", bright ? "border-primary bg-accent" : "border-border-strong")}
+                          className={cn("absolute inline-flex items-center justify-center gap-2 rounded-[5px] border bg-raise font-mono text-[11px] whitespace-nowrap text-muted-foreground hover:border-control", bright ? "border-primary-fill bg-accent" : "border-border-strong")}
                           style={{ left: place.x0, width: place.x1 - place.x0, height: shelf.row - 6, top: shelf.height - (shelf.rows[i]! + 1) * shelf.row - 2 }}
                         >
                           {shelf.labels && <span>{group.key}</span>}
@@ -445,11 +447,11 @@ export function Lanes({
                           aria-label={`Passage ${entry.id}, sent ${sentTime(entry.sent)}${entry.thread ? `, thread ${entry.thread}` : ""}. ${entry.text}`}
                           onClick={() => open(entry.id)}
                           {...hints({ ref: entry.id, when: [sentTime(entry.sent), entry.thread, ...entry.flags].filter(Boolean).join(", "), text: entry.text })}
-                          className={cn("absolute", on && shelf.labels && "brackets", shelf.labels ? "border bg-background font-mono text-[12px] text-primary hover:border-primary" : "flex items-center justify-center", shelf.labels && (bright ? "border-primary bg-accent" : "border-border-strong"))}
+                          className={cn("absolute", shelf.labels ? "rounded-[5px] border bg-raise font-mono text-[11px] text-foreground hover:border-control" : "flex items-center justify-center", shelf.labels && (bright ? "border-primary-fill bg-accent" : "border-border-strong"))}
                           style={{ left: place.x0, width: place.x1 - place.x0, height: shelf.row - (shelf.labels ? 6 : 2), top: shelf.height - (shelf.rows[i]! + 1) * shelf.row - 2 }}
                         >
-                          {shelf.labels ? entry.id : <span className={cn("size-[9px] border border-primary", bright ? "bg-primary" : "bg-background", on && "outline-2 outline-offset-2 outline-primary")} />}
-                          {shelf.labels && <span aria-hidden className="absolute -bottom-[3px] size-[5px] bg-primary" style={{ left: x(at) - place.x0 - 3 }} />}
+                          {shelf.labels ? entry.id : <span className={cn("size-[9px] rounded-full border", bright ? "border-primary-fill bg-primary-fill" : "border-muted-foreground bg-background", on && "outline-2 outline-offset-2 outline-primary")} />}
+                          {shelf.labels && <span aria-hidden className="absolute -bottom-[3px] size-[5px] rounded-full bg-foreground" style={{ left: x(at) - place.x0 - 3 }} />}
                         </button>
                       );
                     })
@@ -488,8 +490,8 @@ export function Lanes({
                         aria-label={`Recommended next action, when: ${item.action.by_when}. ${item.action.text} From ${sourceNames(item.sources)}. Open the recommendation.`}
                         onClick={onAction}
                         {...hints({ ref: label, when: `written as "${item.action.by_when}"; recommended by ${sourceNames(item.sources)}; ${item.action.reversible ? "can be undone" : "cannot be undone"}`, text: item.action.text })}
-                        className="absolute h-[22px] border bg-background font-mono text-[12px] whitespace-nowrap hover:bg-accent"
-                        style={{ left: x0, width: x1 - x0, top: dueRows.rows[i]! * SPAN_ROW + 3, color: "var(--origin-decision_recommendation)", borderColor: "var(--origin-decision_recommendation)" }}
+                        className="absolute h-[22px] rounded-[5px] border-[3px] border-double border-control bg-background font-mono text-[11px] whitespace-nowrap hover:bg-accent"
+                        style={{ left: x0, width: x1 - x0, top: dueRows.rows[i]! * SPAN_ROW + 3 }}
                       >
                         {label}
                       </button>
@@ -504,11 +506,11 @@ export function Lanes({
         )}
       </div>
       {/* The buttons carry the same text as their names, so this line is for the eye only. */}
-      <div aria-hidden className="no-print flex h-[4.6rem] flex-col border border-t-0 border-border bg-background px-3 py-2 text-[13px]">
+      <div aria-hidden className="no-print flex h-[4.6rem] flex-col rounded-b-panel border border-t-0 border-border bg-raise px-4 py-2.5 type-note">
         {hint ? (
           <>
             <p className="truncate">
-              <span className="font-mono text-[12px] text-primary">{hint.ref}</span> <span className="text-[12px] text-muted-foreground">{hint.when}</span>
+              <span className="machine text-strong">{hint.ref}</span> <span className="text-muted-foreground">{hint.when}</span>
             </p>
             <p className="mt-0.5 line-clamp-2">{hint.text}</p>
           </>

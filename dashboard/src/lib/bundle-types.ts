@@ -2,24 +2,31 @@
 // Command: python3 scripts/bundle_types.py
 
 /**
- * Result bundle of Reasoning Tribunal. Every key is always present; null or [] means absent.
- * Described in docs/bundle.md.
+ * Result bundle of Reasoning Tribunal. Every key is always present; null or [] means absent. The
+ * one exception is `digests`, which bundles of version 1.0 do not have. Described in
+ * docs/bundle.md.
  */
 export interface Bundle {
-  schema_version: "1.0";
+  /** 1.1 added `digests` and changed nothing else. */
+  schema_version: "1.0" | "1.1";
   bundle: BundleInfo;
   case: Case;
   arms: Arm[];
   analysis: Analysis | null;
   decision_study: DecisionStudy | null;
+  /**
+   * The investigation in plain language, at most once per language. The exporter and the loader
+   * refuse a second one in the same language.
+   */
+  digests?: Digest[];
   reader_reports: ReaderReport[];
 }
 
 /**
  * A reference to an object of the same bundle. Inside `arms[].tribunal` it is local to that run
  * (F3, claude.S2, claude.r1.X1, audit1.O2, NS1, claude.answer, framing, answer, synthesis). In
- * `analysis`, `decision_study` and reader reports it may start with an arm id (D:F3); without one
- * it means `bundle.primary_arm`. Entry ids are used as they are. See docs/bundle.md.
+ * `analysis`, `decision_study`, `digests` and reader reports it may start with an arm id (D:F3);
+ * without one it means `bundle.primary_arm`. Entry ids are used as they are. See docs/bundle.md.
  */
 export type Ref = string;
 
@@ -420,6 +427,11 @@ export interface Challenge {
   standing: boolean;
   /** Where the challenged claim lives on after it was conceded. */
   moved_to: Ref[];
+  /**
+   * Raised in a review against the raiser's own reading. Absent when the run did not record it:
+   * then it is unknown.
+   */
+  self_directed?: boolean;
 }
 
 /** Wording and label of a statement. */
@@ -778,7 +790,7 @@ export interface Decision {
   verdicts_by_source: SourcedVerdict[];
 }
 
-/** Who wrote the analysis. */
+/** Who wrote the analysis or the digest. */
 export interface AnalysisProvenance {
   author_model: string;
   written_utc: string;
@@ -869,6 +881,196 @@ export interface DecisionStudy {
   preferences_stated: StatedPreference[];
   arms: StudyArm[];
   assessment: StudyAssessment | null;
+}
+
+/** Whether an independent reviewer judged that the plain words say what the record says. */
+export type DigestReviewStatus = "unreviewed" | "confirmed" | "disputed";
+
+/** Fidelity review of one item of a digest. */
+export interface DigestReview {
+  status: DigestReviewStatus;
+  reviewer_model: string | null;
+  note: string | null;
+}
+
+/** What the investigation concluded. */
+export interface DigestConclusion {
+  origin: "post_hoc_analysis";
+  /** One sentence. */
+  headline: string;
+  /** Two to four sentences. */
+  body: string;
+  refs: Ref[];
+  review: DigestReview;
+}
+
+/** A plain passage and what it retells. */
+export interface DigestText {
+  origin: "post_hoc_analysis";
+  text: string;
+  refs: Ref[];
+  review: DigestReview;
+}
+
+/** How well the conclusion is supported, in words tied to the record. Never a score. */
+export interface DigestSupport {
+  origin: "post_hoc_analysis";
+  statement: string;
+  refs: Ref[];
+  review: DigestReview;
+}
+
+/** One or more findings of a run in plain words. */
+export interface DigestFinding {
+  origin: "post_hoc_analysis";
+  title: string;
+  text: string;
+  /** Findings only. */
+  finding_refs: Ref[];
+  /**
+   * The recorded status of the findings; of several, the weakest. Checked by the exporter. Whether
+   * a finding is contested is read from the finding.
+   */
+  status_word: Status;
+  review: DigestReview;
+}
+
+/** Something the investigation revealed beyond the obvious. */
+export interface DigestInsight {
+  origin: "post_hoc_analysis";
+  title: string;
+  text: string;
+  refs: Ref[];
+  review: DigestReview;
+}
+
+/** A recorded change in plain words. The recorded wording is in `changes` of the run. */
+export interface DigestChange {
+  origin: "post_hoc_analysis";
+  title: string;
+  /**
+   * The `ref` of a recorded change, for example claude.S3. If that was changed in several rounds,
+   * all of them are meant.
+   */
+  change_ref: Ref;
+  plain_before: string;
+  plain_after: string;
+  /** The objection in plain words. */
+  why: string;
+  refs: Ref[];
+  review: DigestReview;
+}
+
+/** One position in a disagreement. */
+export interface DigestSide {
+  who: string;
+  position: string;
+  refs: Ref[];
+}
+
+/** Where the participants or the auditor disagreed. */
+export interface DigestDisagreement {
+  origin: "post_hoc_analysis";
+  topic: string;
+  sides: DigestSide[];
+  resolved: "yes" | "no" | "partly";
+  how: string;
+  refs: Ref[];
+  review: DigestReview;
+}
+
+/**
+ * Retells `analysis.decision.verdict`, and exists only when there is one. Its origin is that of
+ * the retelling: the recommendation itself is a decision_recommendation and must be shown as one.
+ */
+export interface DigestRecommendation {
+  origin: "post_hoc_analysis";
+  /** Must be the option that the verdict chose. */
+  chosen_option: string;
+  headline: string;
+  why: string[];
+  conditions: string[];
+  next_steps: string[];
+  refs: Ref[];
+  review: DigestReview;
+}
+
+/** What was run, and its limits. `refs` may be empty, because calls and arms have no reference. */
+export interface DigestMethod {
+  origin: "post_hoc_analysis";
+  text: string;
+  limits: string[];
+  refs: Ref[];
+  review: DigestReview;
+}
+
+/** Something the investigation left uncertain. */
+export interface DigestUncertainty {
+  origin: "post_hoc_analysis";
+  text: string;
+  /** Who or what could settle it, in plain words. Null unless the record says so. */
+  who_could_answer: string | null;
+  refs: Ref[];
+  review: DigestReview;
+}
+
+/** What sort of statement the case turns on. */
+export type DigestClaimKind = "prediction" | "assumption" | "report" | "interpretation" | "question";
+
+/** A passage of the input about the claim. Nothing here says whether it speaks for or against it. */
+export interface DigestPivotSource {
+  /** Two or three words. */
+  label: string;
+  /** The id of an entry in `case.entries`. Nothing else. */
+  quote_ref: Ref;
+  /** Copied character for character from the text of that entry. Checked by the exporter. */
+  quote: string;
+}
+
+/** Support that the record does not contain, for example the other person's own words. */
+export interface DigestMissing {
+  /** Two or three words. */
+  label: string;
+  note: string;
+}
+
+/** The statement the case turns on, passages about it, and what is missing. */
+export interface DigestPivot {
+  origin: "post_hoc_analysis";
+  /** The statement in one short sentence. The exporter refuses more than 120 characters. */
+  claim: string;
+  claim_kind: DigestClaimKind;
+  sources: DigestPivotSource[];
+  /** Null when nothing that matters is missing. */
+  missing: DigestMissing | null;
+  refs: Ref[];
+  review: DigestReview;
+}
+
+/**
+ * The investigation in plain language, written by a model after the run from the bundle alone. It
+ * retells and adds nothing.
+ */
+export interface Digest {
+  origin: "post_hoc_analysis";
+  provenance: AnalysisProvenance;
+  lang: string;
+  /** A short, human name for the investigation. */
+  title: string;
+  /** The question in one plain sentence. */
+  question: string;
+  conclusion: DigestConclusion;
+  support: DigestSupport;
+  /** For one figure at the top of the page. Null when the case turns on no single statement. */
+  pivot: DigestPivot | null;
+  uncertain: DigestUncertainty[];
+  why_it_matters: DigestText;
+  key_findings: DigestFinding[];
+  revealed: DigestInsight[];
+  changed: DigestChange[];
+  disagreements: DigestDisagreement[];
+  recommendation: DigestRecommendation | null;
+  method: DigestMethod;
 }
 
 /** A prose report on this bundle. References are written [[ref]]. */

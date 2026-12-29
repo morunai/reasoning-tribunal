@@ -17,24 +17,27 @@ export function DataTable<Row>({
   columns,
   rows,
   rowKey,
+  marked,
   className,
 }: {
   label: string;
   columns: Column<Row>[];
   rows: readonly Row[];
   rowKey: (row: Row, index: number) => string;
+  /** The one row the reader is meant to find: brighter than the others. */
+  marked?: (row: Row) => boolean;
   className?: string;
 }) {
   return (
-    <div role="region" aria-label={label} tabIndex={0} className="overflow-x-auto">
+    <div role="region" aria-label={label} tabIndex={0} className="overflow-x-auto outline-offset-[-2px]">
       <Table aria-label={label} className={cn("text-[13px]", className)}>
         <TableHeader>
-          <TableRow className="border-border-strong hover:bg-transparent">
+          <TableRow className="border-border hover:bg-transparent">
             {columns.map((column) => (
               <TableHead
                 key={column.id}
                 scope="col"
-                className={cn("label h-auto py-1.5 pr-4 pl-0 align-bottom text-muted-foreground", column.numeric && "num", column.className)}
+                className={cn("label h-auto py-2.5 pr-4 pl-0 align-bottom text-faint", column.numeric && "num", column.className)}
               >
                 {column.header}
               </TableHead>
@@ -43,14 +46,14 @@ export function DataTable<Row>({
         </TableHeader>
         <TableBody>
           {rows.map((row, index) => (
-            <TableRow key={rowKey(row, index)} className="hover:bg-transparent">
+            <TableRow key={rowKey(row, index)} data-marked={marked?.(row) || undefined} className="text-muted-foreground hover:bg-transparent data-marked:text-strong">
               {columns.map((column, i) =>
                 i === 0 ? (
-                  <th key={column.id} scope="row" className={cn("py-1.5 pr-4 text-left align-top font-medium", column.className)}>
+                  <th key={column.id} scope="row" className={cn("py-2.5 pr-4 text-left align-top font-normal text-foreground", column.className)}>
                     {column.cell(row)}
                   </th>
                 ) : (
-                  <TableCell key={column.id} className={cn("py-1.5 pr-4 pl-0 align-top", column.numeric ? "num" : "whitespace-normal", column.className)}>
+                  <TableCell key={column.id} className={cn("py-2.5 pr-4 pl-0 align-top", column.numeric ? "num" : "whitespace-normal", column.className)}>
                     {column.cell(row)}
                   </TableCell>
                 ),

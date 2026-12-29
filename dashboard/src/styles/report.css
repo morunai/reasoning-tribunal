@@ -11,23 +11,22 @@
   font-weight: 600;
   line-height: 1.3;
   text-wrap: balance;
-  scroll-margin-top: 1rem;
 }
-.prose h1 {
+.prose [data-level="1"] {
   font-size: 1.6em;
   letter-spacing: -0.015em;
 }
-.prose h2 {
+.prose [data-level="2"] {
   font-size: 1.25em;
   margin-top: 2em;
   padding-top: 0.75em;
   border-top: 1px solid var(--border);
 }
-.prose h3 {
+.prose [data-level="3"] {
   font-size: 1.05em;
   margin-top: 1.6em;
 }
-.prose :is(h4, h5, h6) {
+.prose :is([data-level="4"], [data-level="5"], [data-level="6"]) {
   font-size: 1em;
   margin-top: 1.3em;
 }
@@ -53,7 +52,7 @@
 }
 .prose blockquote {
   border-left: 1px solid var(--border-strong);
-  padding-left: 0.9em;
+  padding-left: 1em;
   color: var(--muted-foreground);
 }
 .prose code {
@@ -101,11 +100,10 @@
   font-size: 17px;
   line-height: 1.75;
 }
-.prose-book h2 {
+.prose-book [data-level="2"] {
   margin-top: 2.4em;
   padding-top: 0;
   border-top: 0;
-  color: var(--primary);
 }
 .prose-compact {
   font-size: var(--type-body);
@@ -126,10 +124,7 @@
   }
   html,
   body,
-  #root,
-  .app-frame,
-  .app-main {
-    display: block !important;
+  #root {
     height: auto !important;
     overflow: visible !important;
   }
@@ -138,7 +133,7 @@
     line-height: 1.5;
     max-width: none;
   }
-  .prose :is(h1, h2, h3, h4) {
+  .prose :is(h2, h3, h4, h5) {
     break-after: avoid;
   }
   .prose :is(blockquote, tr, pre) {
@@ -158,8 +153,7 @@
     overflow-wrap: normal;
     white-space: normal;
   }
-  /* The dashed frame stays: it marks what was written after the run. */
-  .ref-link:not(.border-dashed) {
+  .ref-link {
     border: 0 !important;
     padding: 0 !important;
   }

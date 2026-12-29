@@ -1,150 +1,84 @@
 /** The brief of the verdict, or what the rules say once the reader has changed what the verdict depends on. */
 import type { ReactNode } from "react";
 import { useBundle } from "@/app/bundle-context";
-import { useMedia } from "@/app/use-media";
-import { BriefBlock, BriefGrid } from "@/components/shared/brief-block";
-import { DisclosureLine } from "@/components/shared/disclosure";
-import { splitLead } from "@/components/shared/long-text";
-import { LayerObject, OriginTag } from "@/components/shared/origin";
+import { LayerMark } from "@/components/shared/layer-mark";
+import { splitHeadline, splitLead } from "@/components/shared/long-text";
+import { Conditions, RecommendationPart, Steps, type ConditionItem } from "@/components/shared/recommendation";
+import { RecordedText } from "@/components/shared/recorded";
 import { RefList } from "@/components/shared/ref-link";
-import { Button } from "@/components/ui/knowns/button";
+import { Button } from "@/components/ui/button";
+import { Panel } from "@/components/ui/panel";
 import type { Decision, NextAction } from "@/lib/bundle-types";
 import { NO_LISTED_CONDITIONS } from "@/lib/labels";
-import { cn } from "@/lib/utils";
-import { leadActions, leadReasons, openPoints, SHOWN } from "./brief";
-import { Id, None, Pip, Reasons, UndoMark } from "./marks";
-import type { Comparison, Evaluation } from "./model";
+import { conditionState } from "@/lib/selectors";
+import { capital, undoWord } from "@/reader/rest/model";
+import { Fold, Lines } from "@/reader/rest/parts";
+import { openPoints } from "./brief";
+import { Id, None } from "./marks";
+import { conditionsOf, type Comparison, type Evaluation } from "./model";
 
 export interface Names {
   option: (id: string) => string;
   condition: (id: string) => string;
 }
 
-function Part({ title, children, className }: { title: string; children: ReactNode; className?: string }) {
-  return (
-    <section className={cn("min-w-0", className)}>
-      <h3 className="label mb-1.5">{title}</h3>
-      {children}
-    </section>
-  );
-}
+/** So many steps, reasons and open points are read at once; the rest and the full wording open under them. */
+const [STEPS, WHY, OPEN] = [5, 4, 4];
 
-/** Conditions with their present setting, each in its first sentence. The full wording stands beside its switch. */
-function Conditions({ ids, unknown, isOn, names }: { ids: readonly string[]; unknown: readonly string[]; isOn: (id: string) => boolean; names: Names }) {
-  if (!ids.length) return <None>{NO_LISTED_CONDITIONS}</None>;
-  return (
-    <ul className="type-note space-y-1.5">
-      {ids.map((id) => (
-        <li key={id} className="flex items-baseline gap-2">
-          {unknown.includes(id) ? (
-            <span className="text-critical">
-              <span className="machine">{id}</span> (the analysis does not define this condition)
-            </span>
-          ) : (
-            <>
-              <Pip on={isOn(id)} />
-              <span>
-                <Id>{id}</Id> {splitLead(names.condition(id))[0]} <span className="label text-muted-foreground">{isOn(id) ? "on" : "off"}</span>
-              </span>
-            </>
-          )}
-        </li>
-      ))}
-    </ul>
-  );
-}
+const timing = ({ by_when, reversible }: NextAction) => `${by_when ? `${capital(by_when)}. ` : ""}${undoWord({ reversible } as NextAction)}.`;
 
-const When = ({ action }: { action: NextAction }) => (
-  <span className="flex flex-wrap gap-x-3">
-    <span>When: {action.by_when ?? "no date given"}</span>
-    <UndoMark reversible={action.reversible} />
-  </span>
+/** Lines with a hairline between them, word for word, each with the references it rests on. */
+const Points = ({ items, className }: { items: readonly { text: string; refs: readonly string[]; aside?: ReactNode }[]; className?: string }) => (
+  <Lines className={className}>
+    {items.map(({ text, refs, aside }, i) => (
+      <li key={i} className="type-small py-3">
+        <RecordedText text={text} refs={refs} />
+        {aside && <span className="mt-1 block">{aside}</span>}
+      </li>
+    ))}
+  </Lines>
 );
 
-/** Behind the lines of a block: every item, in full. */
-function InFull({ line, children }: { line: string; children: ReactNode }) {
-  return (
-    <details className="disclosure">
-      <summary className="w-fit text-primary">{line}</summary>
-      <div className="mt-2 text-foreground">{children}</div>
-    </details>
-  );
-}
-
-/** Why, what is not known, what to do: three items each, in the order of the analysis, and the rest on demand. */
-function Blocks({ decision }: { decision: Decision }) {
+/** Why, what to do, what it holds on, and what is not known: laid out as in the Reader, with everything the Reader leaves to Research. */
+function Body({ decision, conditions }: { decision: Decision; conditions: ReactNode }) {
   const { resolver } = useBundle();
   const { because, next_actions: actions } = decision.verdict;
-  const reasons = leadReasons(because);
-  const steps = leadActions(actions);
   const open = openPoints(decision, (ref) => resolver.resolveRef(ref));
-  const point = ({ text, refs, from }: (typeof open)[number]) => ({ text, refs, aside: from === "run" && <OriginTag origin="experiment" className="text-[length:inherit]" /> });
+  const point = ({ text, refs, from }: (typeof open)[number]) => ({ text, refs, aside: from === "run" && <LayerMark origin="experiment">An open question of the run</LayerMark> });
   const final = actions.filter((a) => !a.reversible).length;
+  const cut = actions.length > STEPS || actions.some((a) => splitLead(a.text)[1] !== null);
   return (
-    <BriefGrid>
-      <BriefBlock
-        title="Rationale"
-        level={3}
-        empty="The verdict lists no reason."
-        items={reasons.shown.map(({ text, refs, hiddenRefs }) => ({ text, refs, aside: hiddenRefs > 0 && `${hiddenRefs} more ${hiddenRefs === 1 ? "reference" : "references"} in the full text` }))}
-        more={
-          reasons.partial && (
-            <InFull line={because.length === 1 ? "The reason in full" : `All ${because.length} reasons in full`}>
-              <Reasons items={because} />
-            </InFull>
-          )
-        }
-      />
-      <BriefBlock
-        title="Unresolved"
-        level={3}
-        empty="The analysis lists nothing here. That does not mean that everything is known."
-        items={open.slice(0, SHOWN).map(point)}
-        more={
-          open.length > SHOWN && (
-            <InFull line={`${open.length - SHOWN} more`}>
-              {open.slice(SHOWN).some((p) => p.from === "run") && <p className="mb-2 text-muted-foreground">Open questions are those of the run that the reasons of the verdict cite.</p>}
-              <ul className="space-y-2.5">
-                {open.slice(SHOWN).map((item, i) => (
-                  <li key={i}>
-                    {item.text} <RefList refs={item.refs} none="" />
-                    {point(item).aside && <span className="block">{point(item).aside}</span>}
-                  </li>
-                ))}
-              </ul>
-            </InFull>
-          )
-        }
-      />
-      <BriefBlock
-        title="Next actions"
-        level={3}
-        numbered
-        empty="The verdict lists no action."
-        items={steps.shown.map((action) => ({ text: action.text, aside: <When action={action} /> }))}
-        more={
-          steps.partial && (
-            <InFull line={`${actions.length === 1 ? "The action in full" : `All ${actions.length} actions in full`}${final ? `; ${final} cannot be undone` : ""}`}>
-              <ol className="space-y-3">
-                {actions.map((action, i) => (
-                  <li key={i} className="flex gap-2.5">
-                    <span aria-hidden className="machine flex-none text-muted-foreground">
-                      {String(i + 1).padStart(2, "0")}
-                    </span>
-                    <div className="min-w-0">
-                      {action.text}
-                      <div className="text-muted-foreground">
-                        <When action={action} />
-                      </div>
-                    </div>
-                  </li>
-                ))}
-              </ol>
-            </InFull>
-          )
-        }
-      />
-    </BriefGrid>
+    <>
+      <RecommendationPart title="Why" className="mt-9">
+        {because.length ? <Points className="@4xl:grid @4xl:grid-cols-2 @4xl:gap-x-14 @4xl:divide-y-0 @4xl:[&>li]:border-b @4xl:[&>li]:border-border" items={because.slice(0, WHY).map(({ text, refs }) => ({ text: splitLead(text)[0], refs }))} /> : <None>The verdict lists no reason.</None>}
+        {(because.length > WHY || because.some(({ text }) => splitLead(text)[1] !== null)) && (
+          <Fold label={because.length === 1 ? "The reason in full" : `All ${because.length} reasons in full`} className="mt-1">
+            <Points items={because} className="measure" />
+          </Fold>
+        )}
+      </RecommendationPart>
+      <div className="mt-10 grid gap-x-14 gap-y-10 @4xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+        <RecommendationPart title="What to do, in order">
+          {actions.length ? <Steps steps={actions.slice(0, STEPS).map((action) => ({ text: <RecordedText text={splitLead(action.text)[0]} />, meta: timing(action) }))} /> : <None>The verdict lists no step.</None>}
+          {cut && (
+            <Fold label={`${actions.length === 1 ? "The step in full" : `All ${actions.length} steps in full`}${final ? `; ${final} cannot be undone` : ""}`} className="mt-4">
+              <Steps steps={actions.map((action) => ({ text: <RecordedText text={action.text} />, meta: timing(action) }))} />
+            </Fold>
+          )}
+        </RecommendationPart>
+        <div className="min-w-0 space-y-10">
+          {conditions}
+          <RecommendationPart title="What is not known">
+            {open.length ? <Points items={open.slice(0, OPEN).map(point)} /> : <None>The analysis lists nothing here. That does not mean that everything is known.</None>}
+            {open.length > OPEN && (
+              <Fold label={`${open.length - OPEN} more`}>
+                <Points items={open.slice(OPEN).map(point)} />
+              </Fold>
+            )}
+          </RecommendationPart>
+        </div>
+      </div>
+    </>
   );
 }
 
@@ -198,7 +132,7 @@ export function unusedText(ids: readonly string[], names: Names): string {
 function notices({ changed, unmet, unused, rules }: Comparison, evaluation: Evaluation, chosen: string, names: Names): string[] {
   const others = evaluation.favoured.filter((f) => f.option.id !== chosen).map((f) => names.option(f.option.id));
   return [
-    ...(unmet.length ? [`The analysis contradicts itself: the verdict depends on “${unmet.map(names.condition).join("”, “")}”, which its own starting assumptions leave off.`] : []),
+    ...(unmet.length ? [`The analysis contradicts itself: the verdict depends on “${unmet.map(names.condition).join("”, “")}”, which it does not assume itself.`] : []),
     ...(rules === "none" ? ["None of the analysis' own rules applies under its starting assumptions. The verdict rests on its reasons alone."] : []),
     ...(rules === "others" ? [`Under its starting assumptions the analysis' own rules favour something else: ${others.join("; ")}.`] : []),
     ...(rules === "chosen_and_others" ? [`The rules that apply also favour: ${others.join("; ")}.`] : []),
@@ -215,6 +149,7 @@ export function VerdictPanel({
   names,
   about,
   adjust,
+  told,
   onReset,
 }: {
   decision: Decision;
@@ -226,24 +161,33 @@ export function VerdictPanel({
   about: ReactNode;
   /** The ways to the switches. */
   adjust: ReactNode;
+  /** The plain headline of the account, where the bundle has one. */
+  told: { headline: string; lang: string } | null;
   onReset: () => void;
 }) {
   const { verdict } = decision;
-  const { unmet, unknown, unused, banner } = comparison;
+  const { resolver } = useBundle();
+  const { unmet, unused, banner } = comparison;
   const reader = banner === "reader";
-  const wide = useMedia("(min-width: 900px)");
-  const conditions = verdict.conditional_on;
-  const holds = (
-    <>
-      <Conditions ids={conditions} unknown={unknown} isOn={isOn} names={names} />
-      <div className="mt-3 flex flex-wrap gap-2">{adjust}</div>
-    </>
+  const known = new Map(conditionsOf(decision).map((c) => [c.id, c]));
+  const items = verdict.conditional_on.map((id): ConditionItem => {
+    const condition = known.get(id);
+    if (!condition) return { id, text: <Id>{id}</Id>, state: null };
+    const on = isOn(id);
+    return { id, text: <RecordedText text={splitLead(condition.label)[0]} />, state: on ? conditionState(condition, resolver.resolveRef) : "off", aside: on !== condition.default && <span className="label text-muted-foreground">Changed by you</span> };
+  });
+  const conditions = (
+    <RecommendationPart title="It holds only if">
+      <Conditions items={items} empty={`${capital(NO_LISTED_CONDITIONS)}.`} />
+      <div className="mt-4 flex flex-wrap gap-2">{adjust}</div>
+    </RecommendationPart>
   );
+  const [first, second] = splitHeadline(told?.headline ?? names.option(verdict.chosen_option));
   return (
-    <LayerObject as="section" origin="decision_recommendation" aria-labelledby="verdict" className="@3xl:p-5">
+    <Panel as="section" origin="decision_recommendation" aria-labelledby="verdict" className="p-5 @2xl:p-9">
       {reader ? (
-        <div key="reader" className="resolve">
-          <p className="label mb-3 text-primary">{evaluation.favoured.length === 1 ? "Under your assumptions the rules favour" : "Under your assumptions"}</p>
+        <div key="reader" className="appear">
+          <p className="label mb-3 text-muted-foreground">{evaluation.favoured.length === 1 ? "Under your assumptions the rules favour" : "Under your assumptions"}</p>
           <h2 id="verdict" tabIndex={-1} className="type-verdict outline-none">
             {headline(evaluation, names)}
           </h2>
@@ -267,19 +211,16 @@ export function VerdictPanel({
                     ? "The rules still favour the option of the verdict, although a condition of the verdict no longer holds."
                     : "This is what the rules of the analysis say. No model has written a verdict for these assumptions."}
           </p>
-          {unused.length > 0 && <p className="measure mt-3 border-l border-border-strong pl-3 text-[13px]">{unusedText(unused, names)}</p>}
+          {unused.length > 0 && <p className="measure mt-3 border-l border-border-strong pl-3 type-small">{unusedText(unused, names)}</p>}
           <div className="mt-6 grid gap-x-12 gap-y-7 @4xl:grid-cols-2">
-            <Part title="Why this changed">
+            <RecommendationPart title="Why this changed">
               {unmet.length ? (
                 <>
-                  <p>The recorded verdict depends on something that is now off:</p>
-                  <ul className="mt-2 space-y-1.5">
+                  <p>The recorded verdict depends on something that you no longer assume:</p>
+                  <ul className="mt-2 list-disc space-y-1.5 pl-4 marker:text-faint">
                     {unmet.map((id) => (
-                      <li key={id} className="flex items-baseline gap-2.5">
-                        <Pip on={false} />
-                        <span>
-                          <Id>{id}</Id> {names.condition(id)}
-                        </span>
+                      <li key={id}>
+                        <RecordedText text={names.condition(id)} />
                       </li>
                     ))}
                   </ul>
@@ -287,10 +228,10 @@ export function VerdictPanel({
               ) : (
                 <p>The conditions of the recorded verdict still hold, but with your changes the rules no longer favour its option.</p>
               )}
-            </Part>
-            <Part title="Rules that apply">
+            </RecommendationPart>
+            <RecommendationPart title="Rules that apply">
               {evaluation.applying.length ? <ApplyingRules evaluation={evaluation} names={names} /> : <None>None applies.</None>}
-            </Part>
+            </RecommendationPart>
           </div>
           <div className="mt-6 flex flex-wrap gap-2">
             <Button size="sm" onClick={onReset}>
@@ -305,29 +246,28 @@ export function VerdictPanel({
               </span>
             </summary>
             <p className="measure mt-3">{splitLead(verdict.statement)[0]}</p>
-            <div className="mt-2 mb-5">{about}</div>
-            <Blocks decision={decision} />
+            <div className="mt-2">{about}</div>
+            <Body decision={decision} conditions={conditions} />
           </details>
         </div>
       ) : (
         <div key="recorded">
-          <div className="grid gap-x-8 gap-y-3 @4xl:grid-cols-3">
-            <div className="min-w-0 @4xl:col-span-2">
-              <p className="label mb-1.5 text-(--origin-decision_recommendation)">
-                Verdict, a conditional recommendation (model-written, not a finding): option <span className="machine">{verdict.chosen_option}</span>
+          <LayerMark origin="decision_recommendation" className="mb-4">
+            Recommendation, written by a model after the run
+          </LayerMark>
+          <h2 id="verdict" tabIndex={-1} lang={told?.lang} className="type-display max-w-[22em] outline-none">
+            {first}
+            {second && <> <span className="dimmed block">{second}</span></>}
+          </h2>
+          <p data-verdict-lead className="type-lead measure mt-4 text-muted-foreground">
+            {splitLead(verdict.statement)[0]}
+          </p>
+          <div className="mt-3 space-y-1">
+            {about}
+            {told && (
+              <p className="type-note text-muted-foreground">
+                On record as the option “{names.option(verdict.chosen_option)}” <Id className="ml-1 text-faint">{verdict.chosen_option}</Id>
               </p>
-              <h2 id="verdict" tabIndex={-1} className="type-verdict outline-none">
-                {names.option(verdict.chosen_option)}
-              </h2>
-              <p data-verdict-lead className="type-lead measure mt-2">
-                {splitLead(verdict.statement)[0]}
-              </p>
-              <div className="mt-2">{about}</div>
-            </div>
-            {wide ? (
-              <Part title="Holds only while">{holds}</Part>
-            ) : (
-              <DisclosureLine line={conditions.length ? `Holds only while ${conditions.length === 1 ? "one condition is" : `${conditions.length} conditions are`} met: ${conditions.join(", ")}` : "Holds only while: see the conditions"}>{holds}</DisclosureLine>
             )}
           </div>
           {notices(comparison, evaluation, verdict.chosen_option, names).map((text, i) => (
@@ -335,11 +275,9 @@ export function VerdictPanel({
               {text}
             </p>
           ))}
-          <div className="mt-4 @3xl:mt-5">
-            <Blocks decision={decision} />
-          </div>
+          <Body decision={decision} conditions={conditions} />
         </div>
       )}
-    </LayerObject>
+    </Panel>
   );
 }

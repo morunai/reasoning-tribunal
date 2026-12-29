@@ -1,6 +1,6 @@
 import type { Arm, TribunalRun } from "@/lib/bundle-types";
 import { METRICS } from "@/lib/selectors";
-import { CountUp } from "./count-up";
+import { integer } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 /** Counts per tribunal run. Every number stands next to what it counts and what it does not show. */
@@ -30,7 +30,7 @@ export function MetricsTable({ arms }: { arms: (Arm & { tribunal: TribunalRun })
         {METRICS.map(({ group, metrics }) => (
           <tbody key={group} className="border-b border-border-strong last:border-b-0">
             <tr>
-              <th scope="rowgroup" colSpan={arms.length + 3} className="label pt-4 pb-1 text-left text-primary">
+              <th scope="rowgroup" colSpan={arms.length + 3} className="label pt-5 pb-1.5 text-left text-muted-foreground">
                 {group}
               </th>
             </tr>
@@ -43,13 +43,13 @@ export function MetricsTable({ arms }: { arms: (Arm & { tribunal: TribunalRun })
                   <th scope="row" className={cn("py-1.5 sm:min-w-44 pr-5 text-left align-top font-medium", metric.part && "pl-4 font-normal")}>
                     {metric.label}
                     {/* On narrow screens the notes stand under the name instead of in their own columns. */}
-                    <span className="mt-0.5 block text-[12px] font-normal text-muted-foreground sm:hidden">
+                    <span className="mt-0.5 block text-[13px] font-normal text-muted-foreground sm:hidden">
                       {metric.counts} Does not show: {metric.not.charAt(0).toLowerCase() + metric.not.slice(1)}
                     </span>
                   </th>
                   {values.map((value, i) => (
                     <td key={arms[i]!.id} className="num py-1.5 pr-5 align-top font-medium">
-                      <CountUp value={value} />
+                      {integer(value)}
                     </td>
                   ))}
                   <td className="min-w-48 py-1.5 max-sm:hidden pr-5 align-top text-muted-foreground">{metric.counts}</td>

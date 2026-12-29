@@ -147,8 +147,10 @@ THEN GIVE YOUR VIEW.
 7. change_conditions: at least one thing that would change your view.
 8. numeric_claims: every calculation result you rely on, copied exactly. [] when there are none."""
     + EITHER_OR,
-    "review": """YOUR ROLE: ADVERSARIAL REVIEW. You see every sealed first reading in its current state. One of them
-may be yours; treat it like the others.
+    "review": """YOUR ROLE: ADVERSARIAL REVIEW. You see every sealed first reading in its current state. you_are
+names the participant whose reading is yours. Your task in this stage is to examine the OTHER reading
+or readings: challenge what does not hold there, and state agreement only with statements or answers
+there. Your own statements can be withdrawn or revised in the rebuttal, if one of them is challenged.
 Attack the weakest load-bearing points: statements held more firmly than their support allows,
 answers that do not follow from their basis, quotes that do not show what the statement says,
 assumptions everyone shares, readings nobody considered, values passed off as facts. Challenge
@@ -398,8 +400,9 @@ def _after_seal(record: Record) -> dict:
     }
 
 
-def review_request(record: Record) -> Request:
-    return _request("review", record.case, _after_seal(record))
+def review_request(record: Record, pid: str) -> Request:
+    """The same for everybody, except that it tells each participant which reading is its own."""
+    return _request("review", record.case, {**_after_seal(record), "you_are": pid})
 
 
 def rebuttal_request(record: Record, pid: str, number: int) -> Request:

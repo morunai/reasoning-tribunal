@@ -80,7 +80,9 @@ def digest_of(record, case):  # noqa: F811
     from reasoning_tribunal.result import record_digest
 
     people = [mock_spec("ada"), mock_spec("bo")]
-    run = SimpleNamespace(settings=make_settings(participants=people), changes=[], unrepeated=[])
+    run = SimpleNamespace(
+        settings=make_settings(participants=people), changes=[], unrepeated=[], own_agreements=[]
+    )
     return record_digest(run, record, v.canonical_ledger(record))
 
 
@@ -90,8 +92,6 @@ def digest_of(record, case):  # noqa: F811
 @pytest.mark.parametrize(
     ("value", "problem"),
     [
-        (review(agreements=["bo.S1"]), "bo.S1 is your own"),
-        (review(agreements=["bo.answer"]), "bo.answer is your own"),
         (review(agreements=["ada.C1"]), "only a statement or an answer"),
         (review(agreements=["ada.X1"]), "only a statement or an answer"),
         (review(agreements=["framing"]), "only a statement or an answer"),
@@ -101,19 +101,88 @@ def digest_of(record, case):  # noqa: F811
         (review(ch("X1", "ada.answer", "critical"), agreements=["ada.answer"]), "do not agree too"),
     ],
 )
-def test_agreement_is_with_a_claim_of_somebody_else(record, value, problem):  # noqa: F811
-    rejected(problem, v.check_review, record, "bo", value)
+def test_what_cannot_be_agreed_with(record, value, problem):  # noqa: F811
+    rejected(problem, v.check_review, record, value)
+
+
+def test_only_agreements_with_ones_own_claims_are_taken_out(record):  # noqa: F811
+    given = ["bo.S1", "ada.S1", "bo.answer", "bo.S1", "bo.C1", "bo.S99"]
+    value, removed = v.without_own_agreements(record, "bo", review(agreements=given))
+    assert removed == ["bo.S1", "bo.answer", "bo.S1"]
+    # A premise or a name that is not on the record is an error, whoever it belongs to.
+    assert [a.target for a in value.agreements] == ["ada.S1", "bo.C1", "bo.S99"]
+
+
+def test_an_own_agreement_is_dropped_and_counted_not_rejected(case, tmp_path):
+    def hook(spec, request, nth):
+        if (request.role, spec.id) == ("review", "bo"):
+            return lambda value: value.update(
+                agreements=[{"target": t, "text": "It holds."} for t in ("bo.S1", "ada.S1")]
+            )
+
+    folder, spy = go(case, tmp_path, hook)
+    assert spy.roles().count("review") == 2  # nobody was asked again
+    result = load_result(folder)
+    found = result["digest"]
+    assert ("bo", "bo.S1") not in {(a["participant"], a["target"]) for a in found["agreements"]}
+    assert ("bo", "ada.S1") in {(a["participant"], a["target"]) for a in found["agreements"]}
+    assert found["own_agreements_removed"] == [
+        {"participant": "bo", "round": 1, "count": 1, "targets": ["bo.S1"]}
+    ]
+    metas = {p.name: json.loads(p.read_text()) for p in (folder / "calls").glob("*.meta.json")}
+    counts = {
+        m["participant"]: m["own_agreements_removed"]
+        for m in metas.values()
+        if m["role"] == "review"
+    }
+    assert counts == {"ada": 0, "bo": 1}
+    assert [a["target"] for a in load(folder, "rounds/1/bo.review.json")["agreements"]] == [
+        "ada.S1"
+    ]
+    held = section((folder / "report.md").read_text(), "What the participants hold")
+    assert "Agreements of a participant with its own claims, left out: bo 1 (round 1)." in held
+    assert verify_run(folder)["status"] == "verified"
+
+
+def test_a_self_directed_challenge_is_marked_and_is_no_disagreement(case, tmp_path):
+    def criticise(value):
+        value["challenges"] = [
+            ch("X1", "bo.S2"),
+            ch("X2", "ada.S2"),
+            ch("X3", "bo.C1"),
+            ch("X4", "framing"),
+        ]
+
+    def hook(spec, request, nth):
+        return criticise if (request.role, spec.id) == ("review", "bo") else None
+
+    folder, spy = go(case, tmp_path, hook)
+    result = load_result(folder)
+    marked = {c["ref"]: c["self_directed"] for c in result["challenges"]}
+    # Nor is a challenge of a first reading: it can only be aimed at the user's premises.
+    assert {ref for ref, own in marked.items() if own} == {"bo.r1.X1", "bo.r1.X3"}
+    assert set(marked.values()) == {True, False} and {"bo.X1", "bo.r1.X4"} <= set(marked)
+    found = result["digest"]
+    between = [d["ref"] for d in found["disagreements"] + found["conceded_and_reworded"]]
+    assert "bo.r1.X2" in between and not {"bo.r1.X1", "bo.r1.X3"} & set(between)
+    # It is still valid: its author answers it like any other.
+    asked = next(json.loads(r.user) for s, r in spy.calls if (r.role, s.id) == ("rebuttal", "bo"))
+    assert "bo.r1.X1" in {c["ref"] for c in asked["challenges_to_answer"]}
+    report = (folder / "report.md").read_text()
+    assert "- **bo.r1.X1** against bo.S2 (significant, mind reading, self-directed)" in report
+    assert "- **bo.r1.X2** against ada.S2 (significant, mind reading)" in report
+    assert verify_run(folder)["status"] == "verified"
 
 
 def test_a_note_does_not_rule_out_agreement(record):  # noqa: F811
     value = review(ch("X1", "ada.S2", "note"), agreements=["ada.S2", "ada.answer"])
-    v.check_review(record, "bo", value)
+    v.check_review(record, value)
 
 
 def test_a_retracted_claim_cannot_be_agreed_with(record):  # noqa: F811
     record = record.with_rebuttal("ada", rebuttal(retracted=["S3"], basis=None))
     for target in ("ada.S3", "ada.answer"):
-        rejected("retracted|not on the", v.check_review, record, "bo", review(agreements=[target]))
+        rejected("retracted|not on the", v.check_review, record, review(agreements=[target]))
 
 
 @pytest.mark.parametrize(

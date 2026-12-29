@@ -339,6 +339,9 @@ def _digest(result: dict) -> list[str]:
         for x in found["agreements"]
     ]
     lines += [*([] if found["agreements"] else ["- None stated."]), ""]
+    if own := found["own_agreements_removed"]:
+        who = ", ".join(f"{text(x['participant'])} {x['count']} (round {x['round']})" for x in own)
+        lines += [f"Agreements of a participant with its own claims, left out: {who}.", ""]
     lines += [
         "### Open disagreements",
         "",
@@ -385,7 +388,7 @@ def _dispute(item: dict, indent="") -> list[str]:
     """A standing challenge and the last word of whoever it is aimed at, both uncut."""
     lines = [
         f"{indent}- **{text(item['ref'])}**, {text(item['raised_by'])} against {_target(item)} "
-        f"({text(item['severity'])}, {words(item['issue'])}): {text(item['text'])}"
+        f"({text(item['severity'])}, {words(item['issue'])}{_self(item)}): {text(item['text'])}"
     ]
     if item["reply"]:
         action = item.get("reply_action") or item.get("action")
@@ -525,6 +528,11 @@ def _target(item: dict) -> str:
     return text(item["target"]) + moved
 
 
+def _self(item: dict) -> str:
+    # The digest lists only challenges between participants, and carries no flag.
+    return ", self-directed" if item.get("self_directed") else ""
+
+
 def _standing(result: dict) -> list[str]:
     entries = {item["ref"]: item for item in result["challenges"]}
     standing = [entries[ref] for ref in result["trace"]["standing_challenges"]]
@@ -555,7 +563,8 @@ def _standing(result: dict) -> list[str]:
             outcome = "" if item["resolution"] == "open" else f" - {RESOLUTION[item['resolution']]}"
             lines.append(
                 f"- **{text(item['ref'])}** against {_target(item)} "
-                f"({text(item['severity'])}, {words(item['issue'])}{outcome}): {short(item['text'])}"
+                f"({text(item['severity'])}, {words(item['issue'])}{_self(item)}{outcome}): "
+                f"{short(item['text'])}"
             )
         lines += [*([] if group else ["- None."]), ""]
     if above:
@@ -738,7 +747,7 @@ def _exchange(result: dict) -> list[str]:
         state = "standing" if item["standing"] else "settled"
         lines += [
             f"- **{text(item['ref'])}** against {_target(item)} "
-            f"({text(item['severity'])}, {words(item['issue'])}): {text(item['text'])}",
+            f"({text(item['severity'])}, {words(item['issue'])}{_self(item)}): {text(item['text'])}",
             *_quotes(item["quotes"], "  "),
             f"  - Outcome: {state}; {RESOLUTION[item['resolution']]}",
         ]

@@ -2,7 +2,7 @@
 
     python3 scripts/export_bundle.py --title T --out bundle.json RUN_DIR [RUN_DIR ...]
         [--synthetic] [--analysis analysis.json] [--decision-study study.json]
-        [--reader report.md --reader-lang en --reader-edition standard]...
+        [--digest digest.en.json]... [--reader report.md --reader-lang en --reader-edition standard]...
 
 The format is described in docs/bundle.md and dashboard/schema/bundle.schema.json. The same
 inputs always give the same bytes. Nothing is written when a check fails.
@@ -17,7 +17,7 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 SCHEMA = Path(__file__).resolve().parents[1] / "dashboard" / "schema" / "bundle.schema.json"
 
 # ---------------------------------------------------------------- fixed tables
@@ -96,8 +96,8 @@ def schema_errors(value, schema: dict, root: dict, path: str = "$") -> list[str]
     """The part of JSON Schema 2020-12 that the bundle schema uses. Other keywords are refused."""
     known = {
         *("$schema", "$id", "$defs", "$ref", "title", "description", "type", "enum", "const"),
-        *("anyOf", "pattern", "minLength", "minimum", "minItems", "items", "properties"),
-        *("required", "additionalProperties"),
+        *("anyOf", "pattern", "minLength", "minimum", "minItems", "maxItems", "items"),
+        *("properties", "required", "additionalProperties"),
     }
     if extra := set(schema) - known:
         raise ExportError(f"The schema uses unsupported keywords: {sorted(extra)}")
@@ -137,6 +137,8 @@ def schema_errors(value, schema: dict, root: dict, path: str = "$") -> list[str]
     if isinstance(value, list):
         if len(value) < schema.get("minItems", 0):
             errors.append(f"{path}: needs at least {schema['minItems']}")
+        if len(value) > schema.get("maxItems", len(value)):
+            errors.append(f"{path}: may have at most {schema['maxItems']}")
         for number, item in enumerate(value):
             errors += schema_errors(item, schema.get("items", {}), root, f"{path}[{number}]")
     if isinstance(value, dict):
@@ -521,6 +523,8 @@ class Run:
             "outcome": look_up(OUTCOMES, item["resolution"], "challenge resolution"),
             "standing": item["standing"],
             "moved_to": item["moved_to"],
+            # Runs made before the engine recorded this do not say; the key is then left out.
+            **{k: item[k] for k in ("self_directed",) if k in item},
         }
 
     def participant(self, item: dict) -> dict:
@@ -930,23 +934,31 @@ class Resolver:
     def __init__(self, bundle: dict):
         self.entries = {entry["id"] for entry in bundle["case"]["entries"]}
         self.primary = bundle["bundle"]["primary_arm"]
+        self.runs = {arm["id"]: arm["tribunal"] for arm in bundle["arms"] if arm["tribunal"]}
         self.arms = {
-            arm["id"]: {
-                ref
-                for ref, (kind, _) in run_refs(arm["tribunal"]).items()
-                if kind not in self.NOT_CITABLE
-            }
-            for arm in bundle["arms"]
-            if arm["tribunal"]
+            arm: {ref for ref, (kind, _) in run_refs(run).items() if kind not in self.NOT_CITABLE}
+            for arm, run in self.runs.items()
         }
+
+    def split(self, ref: str) -> tuple[str | None, str]:
+        """The arm that a reference means, and the reference inside it."""
+        arm, colon, rest = ref.partition(":")
+        return (arm, rest) if colon and arm in self.arms else (self.primary, ref)
 
     def __contains__(self, ref: str) -> bool:
         if ref in self.entries:
             return True
-        arm, colon, rest = ref.partition(":")
-        if colon and arm in self.arms:
-            return rest in self.arms[arm]
-        return self.primary is not None and ref in self.arms[self.primary]
+        arm, rest = self.split(ref)
+        return arm is not None and rest in self.arms[arm]
+
+    def finding(self, ref: str) -> dict | None:
+        arm, rest = self.split(ref)
+        findings = self.runs[arm]["findings"] if arm else []
+        return next((f for f in findings if f["id"] == rest), None)
+
+    def is_change(self, ref: str) -> bool:
+        arm, rest = self.split(ref)
+        return arm is not None and any(c["ref"] == rest for c in self.runs[arm]["changes"])
 
 
 def refs_in(value, path: str = ""):
@@ -986,6 +998,96 @@ def invented_numbers(value, given: str, path: str = "") -> list[str]:
         for pattern in (PERCENT, ODDS)
         for match in pattern.finditer(value)
         if " ".join(match[0].split()).casefold() not in given
+    ]
+
+
+# One number, date or time. Digits inside a name or a reference such as F3 or context:13 are none.
+NUMBER = re.compile(r"(?<![\w:])\d+(?:[.,:]\d+)*")
+NOT_PROSE = {"origin", "provenance", "review", "lang", "chosen_option", "status_word"} | {
+    # A quote is compared with its entry instead.
+    *("refs", "finding_refs", "change_ref", "quote_ref", "quote"),
+}
+
+
+def numbers_in(text: str) -> set[str]:
+    """Numbers written with digits. 1,200 and 1.200 are the same; so are 2.50 and 2,5."""
+    found = set()
+    for match in NUMBER.finditer(re.sub(r"(?<=\d)T(?=\d)", " ", text)):
+        number = match[0]
+        if re.fullmatch(r"[1-9]\d{0,2}(?:[.,]\d{3})+", number):
+            number = re.sub(r"[.,]", "", number)
+        elif re.fullmatch(r"\d+[.,]\d+", number):
+            number = number.replace(",", ".").rstrip("0").rstrip(".")
+        found.add(number)
+    return found
+
+
+def prose_in(value, path: str = ""):
+    """(path, text) for every text of a digest."""
+    if isinstance(value, dict):
+        for key, item in value.items():
+            if key not in NOT_PROSE:
+                yield from prose_in(item, f"{path}.{key}")
+    elif isinstance(value, list):
+        for number, item in enumerate(value):
+            yield from prose_in(item, f"{path}[{number}]")
+    elif isinstance(value, str):
+        yield path, value
+
+
+def texts_in(value):
+    if isinstance(value, dict | list):
+        for item in value.values() if isinstance(value, dict) else value:
+            yield from texts_in(item)
+    elif isinstance(value, str) and not re.fullmatch(r"[0-9a-f]{64}", value):
+        yield value
+
+
+def recorded_numbers(bundle: dict) -> set[str]:
+    """What a digest may state in digits: numbers in the texts, measurements, and plain counts."""
+    parts = [bundle[key] for key in ("case", "arms", "analysis", "decision_study")]
+    found = set().union(*(numbers_in(text) for part in parts for text in texts_in(part)))
+    measured, counts = [], [len(bundle["arms"]), len(bundle["case"]["documents"])]
+
+    def count(items: list, *keys: str):
+        counts.append(len(items))
+        for key in keys:
+            values = [item[key] for item in items]
+            counts.extend(values.count(value) for value in set(values))
+
+    for arm in [*bundle["arms"], *(bundle["decision_study"] or {}).get("arms", [])]:
+        measured += [arm.get(k) for k in ("calls", "attempts", "rejected", "failed")]
+        measured += [arm.get(k) for k in ("wall_seconds", "call_seconds")]
+        for key in ("input_tokens", "output_tokens", "cost_usd"):
+            value = arm.get(key)
+            measured.append(value["sum"] if isinstance(value, dict) else value)
+    count(bundle["case"]["entries"], "source_kind")
+    for run in (arm["tribunal"] for arm in bundle["arms"] if arm["tribunal"]):
+        count(run["findings"], "status", "contested")
+        count(run["challenges"], "outcome", "standing", "raised_by", "severity")
+        count(run["changes"], "action", "participant")
+        count(run["objections"], "outcome", "standing")
+        for key in ("participants", "statements", "ledger", "agreements", "open_questions"):
+            count(run[key])
+        for key in ("change_conditions", "next_steps", "calls"):
+            count(run[key])
+        counts.append(run["rounds"])
+    if analysis := bundle["analysis"]:
+        count(analysis["hypotheses"], "epistemic_status")
+        count((analysis["decision"] or {}).get("options", []))
+    for value in measured:
+        if value is not None:
+            found |= {f"{round(value, digits):g}" for digits in (1, 2)}
+            found |= {str(value), str(round(value))}
+    return found | {str(number) for number in counts}
+
+
+def foreign_numbers(digests: list[dict], bundle: dict) -> list[str]:
+    recorded = recorded_numbers(bundle) if digests else set()
+    return [
+        f"digests{path}: states a number that is not in the bundle"
+        for path, text in prose_in(digests)
+        if numbers_in(text) - recorded
     ]
 
 
@@ -1062,6 +1164,133 @@ def complete_study(raw) -> dict:
     each(study, "arms", arm)
     each(study, "preferences_stated", lambda x, _: {"id": None} | x)
     return study
+
+
+DIGEST_ITEMS = ("conclusion", "support", "pivot", "why_it_matters", "recommendation", "method")
+DIGEST_LISTS = ("uncertain", "key_findings", "revealed", "changed", "disagreements")
+# The dashboard sets the claim inside its first figure. It is not in the schema: older bundles load.
+CLAIM_LENGTH = 120
+# What the first screen shows at once. Longer texts are accepted and named: the dashboard folds the end of them.
+FIRST_SCREEN = {
+    "conclusion.body": (220, 220),
+    "support.statement": (110, 270),
+    "why_it_matters.text": (110, 200),
+}
+
+
+def complete_digest(raw, bundle: dict, name: str) -> dict:
+    """Fill in origins, `unreviewed`, and the recorded status of the findings that are retold."""
+    if not isinstance(raw, dict):
+        raise ExportError(f"{name}: a digest must be an object")
+    value = set_origin(json.loads(json.dumps(raw)), POST_HOC, name)
+    value = {"pivot": None, "recommendation": None} | value
+    resolver = Resolver(bundle)
+
+    def item(part, path):
+        part = set_origin(part, POST_HOC, f"{name}.{path}")
+        blank = {"status": "unreviewed", "reviewer_model": None, "note": None}
+        given = part.get("review") or {}
+        return part | {"review": blank | given if isinstance(given, dict) else given}
+
+    def finding(part, path):
+        part = item(part, path)
+        refs = part.get("finding_refs")
+        if isinstance(refs, list):
+            # Checked here, because the status cannot be read from anything else.
+            wrong = [str(ref) for ref in refs if not resolver.finding(str(ref))]
+            refuse(
+                [f"{name}.{path}.finding_refs: {ref} is not a finding" for ref in wrong],
+                "References that lead nowhere",
+            )
+        if status := recorded_status(part, resolver):
+            part = {"status_word": status} | part
+        return part
+
+    def uncertain(part, path):
+        return {"who_could_answer": None} | item(part, path)
+
+    for key in DIGEST_ITEMS:
+        if value.get(key) is not None:
+            value[key] = item(value[key], key)
+    if value["pivot"] is not None:
+        value["pivot"].setdefault("missing", None)
+    special = {"key_findings": finding, "uncertain": uncertain}
+    for key in DIGEST_LISTS:
+        each(value, key, special.get(key, item))
+    return value
+
+
+def first_sentence(text: str) -> str:
+    for end in re.finditer(r"[.!?][\"”’)]?\s+[\"“‘(]?(\w)", text):
+        if end[1].isupper():
+            return text[: end.start() + 1]
+    return text
+
+
+def first_screen_notes(digests: list[dict]) -> list[str]:
+    """Texts of the first screen that are longer than it shows. Advice, not an error."""
+    notes = []
+    for index, value in enumerate(digests):
+        for path, (first, whole) in FIRST_SCREEN.items():
+            part, key = path.split(".")
+            text = value[part][key]
+            lead = first_sentence(text)
+            if len(lead) > first or len(text) > whole:
+                notes.append(
+                    f"digests[{index}].{path}: {len(lead)} characters in the first sentence and "
+                    f"{len(text)} in all; the first screen has room for {first} and {whole}"
+                )
+    return notes
+
+
+def recorded_status(item: dict, resolver: Resolver) -> str | None:
+    """The status of the findings of one item. Of several, the weakest, so nothing is overstated."""
+    refs = item.get("finding_refs")
+    refs = refs if isinstance(refs, list) else []
+    found = [resolver.finding(ref) for ref in refs if isinstance(ref, str)]
+    order = load(SCHEMA)["$defs"]["Floor"]["enum"]  # strongest first
+    return max((f["status"] for f in found if f), key=order.index, default=None)
+
+
+def digest_errors(digests: list[dict], bundle: dict) -> list[str]:
+    """What refs and the schema cannot show: languages, kinds of target, quotes, the chosen option."""
+    errors, resolver = [], Resolver(bundle)
+    entries = {entry["id"]: entry["text"] for entry in bundle["case"]["entries"]}
+    languages = [value["lang"].casefold() for value in digests]
+    for index, value in enumerate(digests):
+        name = f"digests[{index}]"
+        if languages[index] in languages[:index]:
+            errors.append(f"{name}.lang: there is already a digest in {value['lang']}")
+        for number, item in enumerate(value["key_findings"]):
+            status = recorded_status(item, resolver)
+            if status and item["status_word"] != status:
+                errors.append(
+                    f"{name}.key_findings[{number}].status_word: the recorded status is {status}"
+                )
+        for number, item in enumerate(value["changed"]):
+            ref = item["change_ref"]
+            if not resolver.is_change(ref):
+                errors.append(f"{name}.changed[{number}].change_ref: {ref} was not changed")
+        claim = (value["pivot"] or {}).get("claim", "")
+        if len(claim) > CLAIM_LENGTH:
+            errors.append(
+                f"{name}.pivot.claim: {len(claim)} characters, at most {CLAIM_LENGTH} are allowed."
+                " Write one short sentence"
+            )
+        for number, source in enumerate((value["pivot"] or {}).get("sources", [])):
+            path, ref = f"{name}.pivot.sources[{number}]", source["quote_ref"]
+            if ref not in entries:
+                errors.append(f"{path}.quote_ref: {ref} is not an entry")
+            elif not source["quote"].strip() or source["quote"] not in entries[ref]:
+                errors.append(f"{path}.quote: not found word for word in {ref}")
+        if recommendation := value["recommendation"]:
+            path = f"{name}.recommendation"
+            decision = (bundle["analysis"] or {}).get("decision")
+            if not decision:
+                errors.append(f"{path}: the bundle has no decision to retell")
+            elif recommendation["chosen_option"] != decision["verdict"]["chosen_option"]:
+                errors.append(f"{path}.chosen_option: the verdict chose another option")
+    return errors
 
 
 def repeated(items: list[dict], what: str) -> list[str]:
@@ -1190,13 +1419,14 @@ def build_bundle(
     synthetic: bool = False,
     analysis=None,
     study=None,
+    digests: list | None = None,
     readers: list[dict] | None = None,
 ) -> dict:
     """The complete, checked bundle, or ExportError."""
     sources, case, arms = build_core(folders)
     core = json.dumps([case, arms], sort_keys=True, ensure_ascii=False)
     bundle = {
-        "schema_version": "1.0",
+        "schema_version": "1.1",
         "bundle": {
             "id": "bundle-" + digest(core.encode())[:16],
             "title": title,
@@ -1210,8 +1440,12 @@ def build_bundle(
         "arms": arms,
         "analysis": None if analysis is None else complete_analysis(analysis),
         "decision_study": None if study is None else complete_study(study),
+        "digests": [],
         "reader_reports": readers or [],
     }
+    bundle["digests"] = [
+        complete_digest(raw, bundle, f"digests[{n}]") for n, raw in enumerate(digests or [])
+    ]
     schema = load(SCHEMA)
     refuse(schema_errors(bundle, schema, schema), "The bundle does not match the schema")
     entries = {entry["id"] for entry in case["entries"]}
@@ -1226,6 +1460,12 @@ def build_bundle(
     dangling += [f"{path[1:]}: {ref}" for path, ref in refs_in(written) if ref not in resolver]
     dangling += link_errors(bundle["analysis"], bundle["decision_study"])
     hypotheses = {h["id"] for h in (bundle["analysis"] or {}).get("hypotheses", [])}
+    # Like a reader report, a digest may also name a hypothesis.
+    dangling += [
+        f"digests{path}: {ref}"
+        for path, ref in refs_in(bundle["digests"])
+        if ref not in resolver and ref not in hypotheses
+    ]
     names = [(r["lang"], r["edition"]) for r in bundle["reader_reports"]]
     for name in sorted({n for n in names if names.count(n) > 1}):
         dangling.append(f"reader report {'/'.join(name)}: given twice")
@@ -1236,8 +1476,13 @@ def build_bundle(
             if ref not in resolver and ref not in hypotheses
         ]
     refuse(dangling, "References that lead nowhere")
-    given = " ".join(core.split()).casefold()
-    refuse(invented_numbers(written, given), "Numbers that the run does not contain")
+    refuse(digest_errors(bundle["digests"], bundle), "A digest does not agree with the record")
+    # The entries once more as plain text: in `core`, line breaks and quotation marks are escaped.
+    given = [core, *(entry["text"] for entry in case["entries"])]
+    given = " ".join(" ".join(given).split()).casefold()
+    invented = invented_numbers(written | {"digests": bundle["digests"]}, given)
+    invented += foreign_numbers(bundle["digests"], bundle)
+    refuse(invented, "Numbers that the run does not contain")
     if synthetic:
         text = " ".join([case["question"], case["context"] or ""]).casefold()
         if "synthetic" not in text:
@@ -1305,6 +1550,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--synthetic", action="store_true", help="the case is invented")
     parser.add_argument("--analysis", type=Path)
     parser.add_argument("--decision-study", type=Path)
+    parser.add_argument(
+        "--digest",
+        type=Path,
+        action="append",
+        default=[],
+        help="the investigation in plain language; may be repeated, once per language",
+    )
     for name in ("", "-lang", "-edition", "-author", "-written"):
         parser.add_argument(f"--reader{name}", action=Reader, default=argparse.SUPPRESS)
     options = parser.parse_args(argv)
@@ -1315,6 +1567,7 @@ def main(argv: list[str] | None = None) -> int:
             synthetic=options.synthetic,
             analysis=load(options.analysis) if options.analysis else None,
             study=load(options.decision_study) if options.decision_study else None,
+            digests=[load(path) for path in options.digest],
             readers=[read_reader(r) for r in getattr(options, "readers", [])],
         )
         size = write(bundle, options.out)
@@ -1330,6 +1583,8 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     kind = "synthetic" if options.synthetic else "PRIVATE"
     print(f"{options.out.name}: {size:,} bytes, {kind}\n{summary(bundle)}")
+    for note in first_screen_notes(bundle["digests"]):
+        print(f"Note: {note}", file=sys.stderr)
     return 0
 
 
