@@ -69,6 +69,31 @@
       "path": "../docs/assets/dashboard-glow.png",
       "sha256": "57a422018b8eac63c2084d06e877eca9e0b8782b58eca1c26eb522579863017e",
       "reviewed": "Screenshot of the synthetic demo on the build of 2026-12-29 (after the review fixes); looked at by the model that took it and shows only the invented case."
+    },
+    {
+      "path": "../docs/assets/film.jpg",
+      "sha256": "7632197871d5f827f8fa522179b79a56cc2a056e058c16fb5ab5a2bb3633788c",
+      "reviewed": "Generated with ChatGPT and lettered for the film; shows the invented android and no real person. Looked at by the model that prepared it."
+    },
+    {
+      "path": "../docs/assets/hollin-vale-reader.png",
+      "sha256": "494e07c9c8857118b97524b7c9641dfb94c48ce403fb7a52623b620fc8312ad4",
+      "reviewed": "Screenshot of the dashboard with \"The Shot at Hollin Vale\", an invented case; looked at by the model that took it and shows only that case."
+    },
+    {
+      "path": "../docs/assets/hollin-vale-evidence.png",
+      "sha256": "28ace40c24d9a30c17d72ddbde64904b0fb5966a43e6c73511fe77f038d8aa66",
+      "reviewed": "Screenshot of the dashboard with \"The Shot at Hollin Vale\", an invented case; looked at by the model that took it and shows only that case."
+    },
+    {
+      "path": "../docs/assets/hollin-vale-review.png",
+      "sha256": "fabd5d32c54c9a4b1e3677e0a48f5cabae5f10907522e9671829d7b6e2d574d9",
+      "reviewed": "Screenshot of the dashboard with \"The Shot at Hollin Vale\", an invented case; looked at by the model that took it and shows only that case."
+    },
+    {
+      "path": "../docs/assets/hollin-vale-timeline.png",
+      "sha256": "a8db046a50b75c41f2823d1f20190ba931e6124d76827a21eb0d1d6dde20df4b",
+      "reviewed": "Screenshot of the dashboard with \"The Shot at Hollin Vale\", an invented case; looked at by the model that took it and shows only that case."
     }
   ]
 }
