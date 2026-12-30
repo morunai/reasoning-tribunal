@@ -1,10 +1,10 @@
 <div align="center">
 
-<img src="docs/assets/hero.jpg" alt="Three robot judges hold up different answers A, B and C while an engineer scratches their head" width="100%">
-
 # Reasoning Tribunal
 
-**Several models attack your reasoning, and you see what each conclusion is standing on.**
+**Make every conclusion answer to its evidence.**
+
+An MCP server for your agent. Several models attack your reasoning, and you see what each conclusion is standing on.
 
 [![checks](https://github.com/morunai/reasoning-tribunal/actions/workflows/tests.yml/badge.svg)](https://github.com/morunai/reasoning-tribunal/actions/workflows/tests.yml)
 ![Python](https://img.shields.io/badge/python-3.12%20%7C%203.13%20%7C%203.14-3776AB?logo=python&logoColor=white)
@@ -12,17 +12,36 @@
 ![Offline demo](https://img.shields.io/badge/offline%20demo-no%20API%20key-8A2BE2)
 ![Majority vote](https://img.shields.io/badge/majority%20vote-never-red)
 
-[Install](#install) · [Use it](#use-it-from-your-agent) · [Where your text goes](#where-your-text-goes) · [What is checked](#what-is-checked-and-what-is-not) · [Limits](#limits) · [Bài viết tiếng Việt (0.1)](docs/blog.md)
+[Film](#the-film) · [Install](#install) · [Use it](#use-it-from-your-agent) · [Where your text goes](#where-your-text-goes) · [What is checked](#what-is-checked-and-what-is-not) · [Limits](#limits) · [Bài viết tiếng Việt (0.1)](docs/blog.md)
 
 </div>
 
----
+<img src="docs/assets/hollin-vale-reader.png" alt="The dashboard with an invented case. The answer reads: The record does not show who fired. Nor does it clear her. Beside it, four quoted passages lead to one assumption, and a dashed box names a check that is not in the record" width="100%">
+
+<sub>The results dashboard with an invented case, "The Shot at Hollin Vale". The run was made by real models.</sub>
+
+## The film
+
+<a href="https://tribunal.morunai.com/#film"><img src="docs/assets/film.jpg" alt="Watch the film, 1 minute 32 seconds: an android in a blizzard, one eye red, and the question: Who fired?" width="100%"></a>
+
+One shot at 02:16. Her badge opened the door at 02:14. One explanation fits, until you read the October ticket about the door's clock.
+
+<sub>The case, the people and the android are invented. Pictures and footage were generated with ChatGPT and Google Gemini. The film shortens the waiting; the times it shows are those of the run.</sub>
+
+## Follow a conclusion back to its words
+
+| What was said | What review changed | When it was said |
+|---|---|---|
+| <img src="docs/assets/hollin-vale-evidence.png" alt="A finding with the passage it quotes, its file and its line"> | <img src="docs/assets/hollin-vale-review.png" alt="A statement after review, with the changed words marked"> | <img src="docs/assets/hollin-vale-timeline.png" alt="Dated passages on a timeline, two of them linked to the finding that quotes them"> |
+| Every quote is checked against your text by a program. | The rewrite stands beside the first wording, with the new words marked. | Findings stand at the dates of the passages they quote. |
+
+## What it is
 
 Reasoning Tribunal is an MCP server and command-line tool. You give it a question and whatever text goes with it. Two or more models read the raw text without seeing each other's work, attack your premises and each other's readings, and answer those attacks. One model then consolidates what is left, and another checks that text against the record. A program checks every reply against rules, works out who holds what, and keeps a record you can replay.
 
 It is not an oracle or a voting system. It does not establish that a conclusion is true, agreement between models counts for nothing, and "inconclusive" is a valid result. Nothing here shows that using it leads to better decisions than asking one model. That has not been measured; a [benchmark harness](docs/benchmark.md) lets you compare on your own case.
 
-## What it looks like
+## What a report looks like
 
 In Claude Code, Codex or another MCP-capable agent, you write something like:
 
@@ -146,10 +165,6 @@ What the program does is check where words came from and compute what a claim le
 
 First readings are made from identical requests and sealed before anyone sees another's. That does not make models trained on similar data think independently.
 
-<img src="docs/assets/assumption-promoted.jpg" alt="An estimate on a sticky note is passed between three robots until the last one pins a medal on it" width="100%">
-
-*What the rules are for: a guess that gets firmer each time a model repeats it.*
-
 The exact rules are in [docs/protocol.md](docs/protocol.md).
 
 ## Participants, and what was tested
@@ -181,7 +196,7 @@ Calculations are declared as data and evaluated with decimal arithmetic and unit
 
 ## Read the results in a dashboard
 
-A local page shows the results of one case. The Reader tells it in plain words: what was concluded, how well it is supported, what review changed and what is still open. Research holds the tools to follow every claim back to the words it rests on. What models wrote after the run is kept apart from the record. It sends nothing. With Node 22 or later and pnpm, this opens an invented case:
+A local page shows the results of one case. The Reader tells it in plain words: what was concluded, how well it is supported, what review changed and what is still open. Research holds the tools to follow every claim back to the words it rests on. What models wrote after the run is kept apart from the record. It sends nothing. With Node 22 or later and pnpm, this opens an invented case that comes with the repository (not the one in the film):
 
 ```sh
 cd dashboard
@@ -189,15 +204,9 @@ pnpm install --frozen-lockfile
 pnpm dev                     # http://127.0.0.1:5173
 ```
 
-<img src="docs/assets/dashboard-overview.png" alt="The first screen of the Reader with the synthetic demonstration: the conclusion, the passages it turns on, and what supports it" width="100%">
-
 What review changed is shown the way a code review is: the first wording, the objection, and the rewrite with the changed words marked.
 
-<img src="docs/assets/dashboard-review.png" alt="The section on what review changed: a list of changes on the left, and one change with its wording before and after, the reason in plain words, and the recorded texts side by side" width="100%">
-
 The page comes in two appearances, each in light and dark: Mono, the default, and Glow.
-
-<img src="docs/assets/dashboard-glow.png" alt="The same first screen in the Glow appearance, with a violet accent and a soft light behind the figure" width="100%">
 
 [docs/dashboard.md](docs/dashboard.md) explains both halves, how to open your own results and what protects them. A small [decision study](docs/decision-study.md) asked whether several model roles decide better from the same findings than one model does. Its pilot result, on two cases with one run per method, is negative for the multi-agent method and establishes nothing general.
 
@@ -242,4 +251,4 @@ The full list is in [docs/limitations.md](docs/limitations.md).
 
 ---
 
-MIT licensed. Illustrations generated with ChatGPT. Do not put real confidential material in issues or test fixtures.
+MIT licensed. Pictures and footage of the film generated with ChatGPT and Google Gemini. Do not put real confidential material in issues or test fixtures.
