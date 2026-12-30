@@ -6,12 +6,12 @@
 <meta name="description" content="Several models attack your reasoning, and you see what each conclusion is standing on. Look into an invented case, watch the film, open the real dashboard.">
 <link rel="canonical" href="https://tribunal.morunai.com/"><meta property="og:type" content="website"><meta property="og:url" content="https://tribunal.morunai.com/"><meta property="og:title" content="Who fired? A case for Reasoning Tribunal"><meta property="og:description" content="Several models attack your reasoning, and you see what each conclusion is standing on."><meta property="og:image" content="https://tribunal.morunai.com/share.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#04060a"><link rel="icon" href="icon.svg">
-<link rel="preconnect" href="https://github.com"><link rel="preconnect" href="https://release-assets.githubusercontent.com"><link rel="preload" href="Geist.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="style.css?d682d7b7"><noscript><style>#room { background: #04060a url(img/room-poster.webp) center / cover !important }</style></noscript><script type="module" src="main.js?c331e2ef"></script>
+<link rel="preconnect" href="https://github.com"><link rel="preconnect" href="https://release-assets.githubusercontent.com"><link rel="preload" href="Geist.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="style.css?45b6868c"><noscript><style>#room { background: #04060a url(img/room-poster.webp) center / cover !important }</style></noscript><script type="module" src="main.js?c331e2ef"></script>
 </head>
 <body>
 <header id="top">
   <a class="name" href="#room"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4c7 0 7 8 12 8M2 12h12M2 20c7 0 7-8 12-8"/><circle cx="18" cy="12" r="4"/></svg>Reasoning Tribunal</a>
-  <nav aria-label="Sections"><a href="#film">Film</a><a href="#run">The run</a><a href="#case">Dashboard</a><a href="#worked">Did it work?</a><a href="#install">Install</a><a href="https://github.com/morunai/reasoning-tribunal">GitHub</a></nav>
+  <nav aria-label="Sections"><a href="#film">Film</a><a href="#run">The run</a><a href="#case">Dashboard</a><a href="#install">Install</a><a href="#worked">Did it work?</a><a href="https://github.com/morunai/reasoning-tribunal">GitHub</a></nav>
 </header>
 <main>
 <section id="room" data-state="open" aria-label="The corridor outside Operations Room 9">
@@ -65,6 +65,7 @@
     <li style="--s:98.8"><time>1 min 39 s</time><h3>Check</h3><p>Another checks that text against the record. Here it sent it back once.</p></li>
   </ol>
   <p class="note">The run from the film, 4 min 16 s in all. Both models came from one vendor. A program checks that every quote really occurs in your text.</p>
+  <p class="note">Was it worth it? <a href="#worked">I checked.</a></p>
 </section>
 
 <section id="two">
@@ -87,16 +88,6 @@
   <p class="under"><a href="case/index.html">Open it on its own page</a></p>
 </section>
 
-<section id="worked" class="text">
-  <h2>Did it actually work?</h2>
-  <p class="lead">I wanted to know whether several AI models arguing with each other could reason better than one model reviewing its own work.</p>
-  <p class="verdict">On the one case I tested, I couldn’t establish that they did.</p>
-  <p class="lead">The tribunal used roughly 4× the input tokens of Codex critiquing itself. What I did get was a clearer record of disagreements, revisions, and supporting evidence.</p>
-  <p class="lead">One case. One run per method. An AI reviewer that knew which answer belonged to whom and shared a model family with one of the contestants.</p>
-  <p class="lead">Draw your own conclusions.</p>
-  <p class="lead">Apparently, AI can overthink too.</p>
-</section>
-
 <section id="limits" class="text">
   <h2>What it won’t do for you</h2>
   <ul>
@@ -117,6 +108,28 @@ uv sync</code></pre></div>
   <div class="code"><h3>Add it to Claude Code</h3><pre><code>claude mcp add --scope user reasoning-tribunal -- uv run --project /path/to/reasoning-tribunal tribunal mcp --providers claude,codex</code></pre></div>
   <div class="code"><h3>Or try it offline, with scripted answers</h3><pre><code>uv run tribunal ask "Should we adopt event sourcing for the billing ledger?" --context "The team has never run an event store." --participants mock</code></pre></div>
   <p class="row"><a class="solid" href="https://github.com/morunai/reasoning-tribunal">Read the code on GitHub</a></p>
+</section>
+
+<section id="worked" aria-label="Did it actually work?">
+  <div class="scene" aria-hidden="true"><img class="bg" src="img/worked-bow-s.webp" srcset="img/worked-bow-s.webp 1920w, img/worked-bow.webp 3840w" sizes="(max-width: 760px) 212vw, 100vw" alt="" loading="lazy"><p class="num"><b>14,891</b></p><img class="fg" src="img/worked-bow-man-s.webp" srcset="img/worked-bow-man-s.webp 1920w, img/worked-bow-man.webp 3840w" sizes="(max-width: 760px) 212vw, 100vw" alt="" loading="lazy"></div>
+  <div class="over">
+    <h2>Did it actually work?</h2>
+    <p class="ask">I wanted to know whether several AI models arguing with each other could reason better than one model reviewing its own work.</p>
+    <p class="verdict">On the one case I&nbsp;tested, I&nbsp;couldn’t establish that they&nbsp;did.</p>
+    <p class="cap"><span class="hush">14,891 </span>messages considered</p>
+  </div>
+  <div class="roll">
+    <img class="bits" src="img/worked-floor2.webp" alt="" loading="lazy">
+    <dl class="credits">
+      <div><dt>Entries kept, each with an ID</dt><dd>278</dd></div>
+      <div><dt>The input tokens of one model critiquing itself, roughly. Millions of them.</dt><dd>4×</dd></div>
+      <div><dt>Proof that it reasons better</dt><dd>0</dd></div>
+      <div><dt>SQLite database</dt><dd>1</dd></div><div><dt>Multi-agent system</dt><dd>1</dd></div><div><dt>Forensic dashboard</dt><dd>1</dd></div><div><dt>Film about an android investigating a murder</dt><dd>1</dd></div><div><dt>Public website</dt><dd>1</dd></div>
+    </dl>
+    <div class="shard"><div class="story"><p>What proved unexpectedly useful was the pipeline I had built to prepare the evidence. It narrowed 14,891 messages down to 278 traceable entries, which let me revisit months of fragmented conversations and uncover things I had genuinely forgotten.</p><p>Including the fact that I had already figured out most of the answer three months earlier.</p></div></div>
+  </div>
+  <figure><img src="img/worked-close-s.webp" srcset="img/worked-close-s.webp 1920w, img/worked-close.webp 3840w" sizes="(max-width: 760px) 170vw, 100vw" alt="ASSAY’s other self in profile, frost in its hair, half its face a machine, one red eye." loading="lazy"><blockquote><p>My latest contribution, after reading the raw dataset, is finding out that you had already written most of the analysis yourself.</p><p class="last">Bro invented retrieval-augmented generation to retrieve his <span class="keep">own <span class="bar-out" role="img" aria-label="(redacted)"></span></span> common sense.</p></blockquote><figcaption>ChatGPT, after reading it all. Translated and shortened.</figcaption></figure>
+  <div class="fine"><p>One case. One run per method. An AI reviewer that knew which answer belonged to whom and shared a model family with one of the contestants.</p><p>The evidence pipeline was made for my own data. It is not part of the repository; the tribunal takes text you already have.</p><p class="end">Apparently, AI can overthink too.</p></div>
 </section>
 </main>
 <footer><p>The archive, the shooting and everyone in it are invented. The run is real. Pictures and footage were generated with ChatGPT and Google Gemini.</p><p>MIT licensed. <a href="https://morunai.com">morunai.com</a></p></footer>
