@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Reasoning Tribunal: make every conclusion answer to its evidence</title>
+<meta name="description" content="Several models attack your reasoning, and you see what each conclusion is standing on. Look into an invented case, watch the film, open the real dashboard.">
+<link rel="canonical" href="https://tribunal.morunai.com/"><meta property="og:type" content="website"><meta property="og:url" content="https://tribunal.morunai.com/"><meta property="og:title" content="Who fired? A case for Reasoning Tribunal"><meta property="og:description" content="Several models attack your reasoning, and you see what each conclusion is standing on."><meta property="og:image" content="https://tribunal.morunai.com/share.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#04060a"><link rel="icon" href="icon.svg">
+<link rel="preconnect" href="https://github.com"><link rel="preconnect" href="https://release-assets.githubusercontent.com"><link rel="preload" href="Geist.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="style.css"><script type="module" src="main.js"></script>
+</head>
+<body>
+<header id="top">
+  <a class="name" href="#room"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4c7 0 7 8 12 8M2 12h12M2 20c7 0 7-8 12-8"/><circle cx="18" cy="12" r="4"/></svg>Reasoning Tribunal</a>
+  <nav aria-label="Sections"><a href="#film">Film</a><a href="#run">The run</a><a href="#case">Dashboard</a><a href="#install">Install</a><a href="https://github.com/morunai/reasoning-tribunal">GitHub</a></nav>
+</header>
+<main>
+<section id="room" data-state="open" aria-label="The corridor outside Operations Room 9">
+  <div id="stage"><canvas id="ink" aria-hidden="true"></canvas><img id="man" src="img/assay.webp" alt=""><div id="marks"><button type="button" data-go="glass"><i></i><span>The glass</span></button><button type="button" data-go="clock"><i></i><span>The door clock</span></button><button type="button" data-go="tag"><i></i><span>The tag</span></button></div></div>
+  <div class="shade" aria-hidden="true"></div>
+  <div class="panel" data-for="open">
+    <h1>Who fired?</h1>
+    <p>02:16, one shot through a glass wall. The director wants to tell the board it was the night engineer. Look around, then say what you would tell them.</p>
+    <p class="row"><button type="button" class="solid" data-go="glass">Look at the glass</button><a class="play" href="#film" data-film>Watch the film, 1:32</a></p>
+  </div>
+  <div class="panel" data-for="glass">
+    <p class="read"><small>fragment-survey.txt</small>Nearly all the fragments lie on the corridor side.</p>
+    <p class="row"><button type="button" class="solid" data-go="clock">Now the door clock</button></p>
+  </div>
+  <div class="panel" data-for="clock">
+    <p class="read"><small>door-log-d9.txt, the door’s own clock</small><b>02:14</b> Badge 0417. Entry. Ilse Corvane, night engineer.</p>
+    <p class="read"><small>sensor-log.txt, the site clock</small><b>02:16</b> One shot.</p>
+    <p class="row"><button type="button" class="solid" data-go="ask">I have seen enough</button></p>
+  </div>
+  <div class="panel" data-for="ask">
+    <h2 class="read big">Did Corvane fire?</h2>
+    <p class="row" role="group" aria-label="Did Corvane fire?"><button type="button" data-say="yes">Yes</button><button type="button" data-say="no">No</button><button type="button" data-say="open">The record doesn’t say</button></p>
+  </div>
+  <div class="panel" data-for="tag">
+    <p id="said"></p>
+    <p class="read"><small>messages.txt, ticket, 3 October</small>After every restart, door controller D9 runs <u>eleven minutes fast</u> until someone sets it by hand.</p>
+    <p class="read"><small>If the report holds</small><b class="blue">about 02:03</b> The door controllers were restarted at 01:52 that night.</p>
+    <p class="row"><button type="button" class="solid" data-go="answer">What did the tribunal say?</button></p>
+  </div>
+  <div class="panel" data-for="answer">
+    <h2 class="read big">The record does not show who fired. <em>Nor does it clear her.</em></h2>
+    <p>Two models read the seven documents apart, attacked the director’s account and each other, and ended here. Nobody has checked the clock.</p>
+    <p class="row"><a class="solid play" href="#film" data-film>Watch the film</a><a href="#case">Open the case</a><button type="button" class="quiet" data-go="open">Start again</button></p>
+  </div>
+  <p id="live" class="hush" role="status"></p>
+</section>
+
+<section id="film" aria-label="The film">
+  <video playsinline preload="none" poster="img/end.webp"><source src="https://github.com/morunai/reasoning-tribunal/releases/download/film/reasoning-tribunal-film-av1.mp4" type="video/mp4; codecs=&quot;av01.0.09M.10, mp4a.40.2&quot;"><source src="https://github.com/morunai/reasoning-tribunal/releases/download/film/reasoning-tribunal-film-small.mp4" type="video/mp4" media="(max-width: 900px)"><source src="https://github.com/morunai/reasoning-tribunal/releases/download/film/reasoning-tribunal-film-1080.mp4" type="video/mp4"></video>
+  <button type="button" id="play"><i><svg viewBox="0 0 20 22" aria-hidden="true"><path d="M1 1l18 10L1 21z"/></svg></i><span>Watch the film <small>1:32, with sound</small></span></button>
+</section>
+
+<section id="run" class="text">
+  <h2>You ask once. The models argue about it.</h2>
+  <p class="lead">Reasoning Tribunal is an MCP server. Your agent hands it a question and whatever text goes with it, in your own words:</p>
+  <blockquote>Use Reasoning Tribunal on this. I mean to tell the board that she fired. Does the record support that?</blockquote>
+  <ol class="bar">
+    <li style="--s:57.4"><time>57 s</time><h3>Read apart</h3><p>Each model reads the raw text and cannot see the other.</p></li>
+    <li style="--s:57.2"><time>57 s</time><h3>Attack</h3><p>They go after your premises and each other’s readings, and have to answer.</p></li>
+    <li style="--s:41.5"><time>42 s</time><h3>Write up</h3><p>One model puts down what is left standing.</p></li>
+    <li style="--s:98.8"><time>1 min 39 s</time><h3>Check</h3><p>Another checks that text against the record. Here it sent it back once.</p></li>
+  </ol>
+  <p class="note">The run from the film, 4 min 16 s in all. Both models came from one vendor. A program checks that every quote really occurs in your text.</p>
+</section>
+
+<section id="two">
+  <img src="img/two.webp" width="2400" height="1351" loading="lazy" alt="Two androids face each other in a dark hall. One has a human face, the other a broken one and a red eye.">
+  <div class="exchange">
+    <h2>One of them had to rewrite.</h2>
+    <dl>
+      <div><dt>Second reading, first version</dt><dd>“… the supplied log shows no other badge going in.”</dd></div>
+      <div class="hit"><dt>Challenge from the first reading</dt><dd>“It leaves out the other half.”</dd></div>
+      <div><dt>Second reading, after review</dt><dd>“The lack of any other badge … is not a point against her alone.”</dd></div>
+    </dl>
+    <p class="note">The clock was not found this way. Both models had seen the ticket in their first reading.</p>
+  </div>
+</section>
+
+<section id="case">
+  <div class="text"><h2>The case is still open. Go through it yourself.</h2>
+  <p class="lead">This is the real dashboard with the run from the film: 41 passages, 16 findings, 22 challenges. Click a finding and it takes you back to the words it rests on.</p></div>
+  <div class="frame"><img src="img/reader.webp" width="2000" height="1125" loading="lazy" alt="The dashboard: The record does not show who fired. Nor does it clear her."><button type="button" class="solid" id="open">Open it here</button></div>
+  <p class="under"><a href="case/index.html">Open it on its own page</a></p>
+</section>
+
+<section id="limits" class="text">
+  <h2>What it won’t do for you</h2>
+  <ul>
+    <li><h3>It doesn’t prove anything.</h3><p>Agreement between models counts for nothing here, and “inconclusive” is a valid result.</p></li>
+    <li><h3>It isn’t shown to be better than asking one model.</h3><p>Nobody has measured that. There is a benchmark harness, so you can compare on your own case.</p></li>
+    <li><h3>It takes longer and costs more.</h3><p>On this case one model alone took 38 s and about $0.11. The tribunal took 4 min 16 s and about $2.15.</p></li>
+    <li><h3>It can’t tell whether a statement follows from its quote.</h3><p>It checks that the quote is there. Read the quotes under anything you mean to act on.</p></li>
+    <li><h3>It sends your text to the models you pick.</h3><p>All of it, through your own logins. The run is kept on your disk, unencrypted.</p></li>
+  </ul>
+</section>
+
+<section id="install" class="text">
+  <h2>Put your own conclusion on trial</h2>
+  <p class="lead">You need Python 3.12 or later, <a href="https://docs.astral.sh/uv/">uv</a>, and the Claude Code or Codex CLI, logged in.</p>
+  <div class="code"><h3>Get it</h3><pre><code>git clone https://github.com/morunai/reasoning-tribunal.git
+cd reasoning-tribunal
+uv sync</code></pre></div>
+  <div class="code"><h3>Add it to Claude Code</h3><pre><code>claude mcp add --scope user reasoning-tribunal -- uv run --project /path/to/reasoning-tribunal tribunal mcp --providers claude,codex</code></pre></div>
+  <div class="code"><h3>Or try it offline, with scripted answers</h3><pre><code>uv run tribunal ask "Should we adopt event sourcing for the billing ledger?" --context "The team has never run an event store." --participants mock</code></pre></div>
+  <p class="row"><a class="solid" href="https://github.com/morunai/reasoning-tribunal">Read the code on GitHub</a></p>
+</section>
+</main>
+<footer><p>The archive, the shooting and everyone in it are invented. The run is real. Pictures and footage were generated with ChatGPT and Google Gemini.</p><p>MIT licensed. <a href="https://morunai.com">morunai.com</a></p></footer>
+</body>
+</html>
