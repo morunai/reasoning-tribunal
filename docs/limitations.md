@@ -2,7 +2,7 @@
 
 ## What has not been shown
 
-- **Nobody has measured whether this reasons better than one model asked once.** The [benchmark harness](benchmark.md) exists to compare them. Even its result would describe one case, not the tool in general.
+- **It is not established that this reasons better than one model.** The [benchmark harness](benchmark.md) exists to compare them. The [one comparison so far](../README.md#did-it-actually-work) covered one case with one run per method, and its AI reviewer was not blind. It couldn't establish a benefit, and it describes one case, not the tool in general.
 - **Nobody has shown that more scrutiny leads to better decisions.** A [pilot study](decision-study.md) with two cases and one run per method was negative for the multi-agent method. All its models, the assessors included, were of one family, and blinding was imperfect. It establishes nothing general.
 - All published runs used invented material. What was run on private material is not published, so nobody else can check it.
 - The Gemini adapter has never met the real CLI, and the HTTP adapters have never met a real API.

@@ -12,7 +12,7 @@ An MCP server for your agent. Several models attack your reasoning, and you see 
 ![Offline demo](https://img.shields.io/badge/offline%20demo-no%20API%20key-8A2BE2)
 ![Majority vote](https://img.shields.io/badge/majority%20vote-never-red)
 
-[Film](#the-film) · [Install](#install) · [Use it](#use-it-from-your-agent) · [Where your text goes](#where-your-text-goes) · [What is checked](#what-is-checked-and-what-is-not) · [Limits](#limits) · [Bài viết tiếng Việt (0.1)](docs/blog.md)
+[Film](#the-film) · [Did it work?](#did-it-actually-work) · [Install](#install) · [Use it](#use-it-from-your-agent) · [Where your text goes](#where-your-text-goes) · [What is checked](#what-is-checked-and-what-is-not) · [Limits](#limits) · [Bài viết tiếng Việt (0.1)](docs/blog.md)
 
 </div>
 
@@ -28,6 +28,20 @@ One shot at 02:16. Her badge opened the door at 02:14. One explanation fits, unt
 
 <sub>The case, the people and the android are invented. Pictures and footage were generated with ChatGPT and Google Gemini. The film shortens the waiting; the times it shows are those of the run.</sub>
 
+## Did it actually work?
+
+I wanted to know whether several AI models arguing with each other could reason better than one model reviewing its own work.
+
+On the one case I tested, I couldn't establish that they did.
+
+The tribunal used roughly 4× the input tokens of Codex critiquing itself. What I did get was a clearer record of disagreements, revisions, and supporting evidence.
+
+One case. One run per method. An AI reviewer that knew which answer belonged to whom and shared a model family with one of the contestants.
+
+Draw your own conclusions.
+
+Apparently, AI can overthink too.
+
 ## Follow a conclusion back to its words
 
 | What was said | What review changed | When it was said |
@@ -39,7 +53,7 @@ One shot at 02:16. Her badge opened the door at 02:14. One explanation fits, unt
 
 Reasoning Tribunal is an MCP server and command-line tool. You give it a question and whatever text goes with it. Two or more models read the raw text without seeing each other's work, attack your premises and each other's readings, and answer those attacks. One model then consolidates what is left, and another checks that text against the record. A program checks every reply against rules, works out who holds what, and keeps a record you can replay.
 
-It is not an oracle or a voting system. It does not establish that a conclusion is true, agreement between models counts for nothing, and "inconclusive" is a valid result. Nothing here shows that using it leads to better decisions than asking one model. That has not been measured; a [benchmark harness](docs/benchmark.md) lets you compare on your own case.
+It is not an oracle or a voting system. It does not establish that a conclusion is true, agreement between models counts for nothing, and "inconclusive" is a valid result. Nothing here shows that using it leads to better decisions than asking one model. [One small comparison](#did-it-actually-work) couldn't establish it; a [benchmark harness](docs/benchmark.md) lets you compare on your own case.
 
 ## What a report looks like
 
