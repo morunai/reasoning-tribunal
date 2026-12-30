@@ -37,7 +37,7 @@ State:
 - The automated tests pass on the current code (section 15).
 - **No acceptance test has passed.** In this round Codex judged raw-first framing met and the other two requirements partly met, and withheld acceptance. Before this round, Codex (gpt-6.3-astra) tested 0.2 three times against the full brief and rejected it each time, with 3 of 10 requirements met, 6 partly met and 1 not met. The one not met was faithful, traceable synthesis, which this round addresses. The high-severity findings of this round's pass were fixed afterwards and not put before Codex again.
 - A live rehearsal of all six benchmark arms with Claude Code and Codex on the synthetic case completed without a rejected or failed call, and a final smoke test on the final tree (one baseline arm, the tribunal without review rounds, and the judge step) passed. Figures are in [validation.md](validation.md).
-- **Nobody has measured whether the tribunal reasons better than one model asked once.** The harness exists to test that. It has not been run on real material: the owner has not supplied any, and sending it to a provider needs the owner's explicit approval.
+- **It is not established that the tribunal reasons better than one model.** The harness exists to test that. The owner has since compared them on one case, with one run per method and an AI reviewer that was not blind; that [couldn't establish a benefit](../README.md#did-it-actually-work).
 
 ## 3. Technology
 

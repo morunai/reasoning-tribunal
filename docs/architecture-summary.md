@@ -90,7 +90,7 @@ Cạnh nhãn do model gán, báo cáo in "mức nền" do chương trình tính,
 - Test tự động trên code hiện tại: 1096 qua, 2 bỏ qua (cần tài khoản thật).
 - Một lượt chạy thật với giao thức mới, trên tình huống bịa, đã hoàn tất, nhưng trước đợt sửa lỗi cuối.
 - Trước đợt này Codex đã ba lần từ chối nghiệm thu. Ở đợt này Codex kết luận raw-first đạt, tổng hợp có ràng buộc và benchmark harness đạt một phần, và chưa chấp nhận; các lỗi mức cao nó tìm ra đã được sửa sau đó nhưng chưa được Codex kiểm lại. Diễn tập đủ sáu nhánh benchmark với Claude và Codex thật trên ví dụ tổng hợp chạy xong không có lượt gọi nào bị từ chối hay hỏng; số liệu ở [validation.md](validation.md).
-- **Chưa có gì cho thấy tribunal lập luận tốt hơn hỏi một model.** Chưa chạy trên tư liệu thật.
+- **Chưa có gì cho thấy tribunal lập luận tốt hơn hỏi một model.** Lần so sánh duy nhất tới giờ (một vụ, mỗi cách một lượt, AI chấm và không che tên) [không chứng minh được là có](../README.md#did-it-actually-work).
 
 ## Kiến trúc này không làm được gì
 
