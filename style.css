@@ -13,15 +13,15 @@ small, code, time { font-family: 'Geist Mono', ui-monospace, monospace; letter-s
 #top { position: absolute; z-index: 5; inset: 0 0 auto; display: flex; justify-content: space-between; align-items: center; gap: 20px; padding: max(18px, env(safe-area-inset-top)) var(--side) 0; font-size: 16px; font-weight: 500 }
 #top a { text-decoration: none; min-height: 44px; display: inline-flex; align-items: center } .name { gap: 11px; letter-spacing: -.02em } .name svg { width: 24px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round } nav { display: flex; gap: 26px } nav a { color: #c5cdd9 } nav a:hover { color: #fff }
 
-#room { position: relative; height: 100svh; min-height: 560px; overflow: hidden; background: #04060a url(img/room-poster.webp) center / cover no-repeat }
-#stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; opacity: 0; transition: opacity .9s } .live #stage { opacity: 1 }
+#room { position: relative; height: 100svh; min-height: 560px; overflow: hidden; background: #020305 } #room.flat { background: #04060a url(img/room-poster.webp) center / cover no-repeat }
+#stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; opacity: 0 } .live #stage { opacity: 1 }
 #stage canvas { position: absolute; inset: 0; width: 1920px; height: 1080px; display: block } #ink { mix-blend-mode: screen; pointer-events: none }
-#man { position: absolute; left: 0; top: 0; height: 1080px; width: auto; transform-origin: 0 0; pointer-events: none; user-select: none }
+#man, #edge { position: absolute; left: 0; top: 0; height: 1080px; width: auto; transform-origin: 0 0; pointer-events: none; user-select: none }
 .shade { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(120% 95% at 50% 45%, transparent 45%, rgb(2 3 6 / .72)), linear-gradient(rgb(2 3 6 / .6), transparent 16%) }
 #marks button { position: absolute; left: 0; top: 0; width: 0; height: 0; opacity: 0; visibility: hidden; transition: opacity .4s, visibility .4s } #marks i { position: absolute; width: 48px; height: 48px; left: -24px; top: -24px; border-radius: 50%; transform: scale(var(--u, 1)) }
 #marks i::before, #marks i::after { content: ''; position: absolute; inset: 14px; border-radius: 50%; border: 2px solid #fff; background: rgb(4 6 10 / .4) } #marks i::after { inset: 21px; background: #fff; border: 0 } #marks i::before { animation: ping 2.6s ease-in-out infinite } @keyframes ping { 50% { transform: scale(1.28) } } @media (prefers-reduced-motion: reduce) { #marks i::before { animation: none } }
 #marks span { position: absolute; left: 0; top: 0; white-space: nowrap; font-size: 16px; font-weight: 500; transform-origin: 0 0; transform: scale(var(--u, 1)) translate(26px, -50%); padding: 5px 10px; border-radius: 5px; background: rgb(4 6 10 / .72) } #marks button:hover span { background: #fff; color: #05070b }
-#room.live[data-state=open] #marks :is([data-go=glass], [data-go=clock]) { opacity: 1; visibility: visible }
+#room.live[data-state=open] .lit #marks :is([data-go=glass], [data-go=clock]) { opacity: 1; visibility: visible }
 #marks [data-go=clock] span { transform: scale(var(--u, 1)) translate(calc(-100% - 26px), -50%) }
 .panel { position: absolute; z-index: 2; right: var(--side); bottom: clamp(28px, 7svh, 76px); width: min(500px, 100vw - 2 * var(--side)); display: grid; gap: 20px; opacity: 0; visibility: hidden; transform: translateY(10px); transition: opacity .25s, visibility .25s, transform .25s } 
 .panel p { color: #d3dae5; text-wrap: pretty; text-shadow: 0 1px 12px #04060a } .panel h1 { font-size: clamp(60px, 7.2vw, 112px); letter-spacing: -.06em; line-height: .92; white-space: nowrap }
@@ -50,7 +50,7 @@ footer { display: flex; justify-content: space-between; gap: 20px 60px; flex-wra
 @media (max-width: 1000px) { .bar { display: grid; grid-template-columns: 1fr 1fr; gap: 28px 0 } }
 @media (max-width: 760px) {
   body { font-size: 17px } #top nav a:not(:last-child), #marks { display: none }
-  #room { background-position: 12% 50% } .shade { background: linear-gradient(rgb(2 3 6 / .6), transparent 18%, transparent 42%, rgb(4 6 10 / .93) 74%) } .panel { left: var(--side); right: var(--side); width: auto; gap: 16px; bottom: max(24px, env(safe-area-inset-bottom)) } .panel .read { font-size: 18px }
+  #room.flat { background-position: 12% 50% } .shade { background: linear-gradient(rgb(2 3 6 / .6), transparent 18%, transparent 42%, rgb(4 6 10 / .93) 74%) } .panel { left: var(--side); right: var(--side); width: auto; gap: 16px; bottom: max(24px, env(safe-area-inset-bottom)) } .panel .read { font-size: 18px }
   dl, #limits li { grid-template-columns: 1fr } dl { gap: 26px } .bar { grid-template-columns: 1fr; gap: 0 } .bar li { border-top: 0; border-left: 2px solid var(--ink); padding: 0 0 26px 20px } .bar li::before { left: -7px; top: 9px; width: 12px; height: 2px } .bar p { max-width: none }
   .frame { aspect-ratio: 4 / 5 } .frame img { object-position: 9% 0 } .frame.on { aspect-ratio: auto; height: 82svh } #film:not(.on) { aspect-ratio: 4 / 5 } #two img { height: 72vw; object-fit: cover } .exchange { margin-top: -4vw } pre { padding: 56px 18px 18px }
 }
