@@ -6,7 +6,7 @@
 <meta name="description" content="Several models attack your reasoning, and you see what each conclusion is standing on. Look into an invented case, watch the film, open the real dashboard.">
 <link rel="canonical" href="https://tribunal.morunai.com/"><meta property="og:type" content="website"><meta property="og:url" content="https://tribunal.morunai.com/"><meta property="og:title" content="Who fired? A case for Reasoning Tribunal"><meta property="og:description" content="Several models attack your reasoning, and you see what each conclusion is standing on."><meta property="og:image" content="https://tribunal.morunai.com/share.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#04060a"><link rel="icon" href="icon.svg">
-<link rel="preconnect" href="https://github.com"><link rel="preconnect" href="https://release-assets.githubusercontent.com"><link rel="preload" href="Geist.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="style.css?b1fbc23d"><noscript><style>#room { background: #04060a url(img/room-poster.webp) center / cover !important }</style></noscript><script type="module" src="main.js?c331e2ef"></script>
+<link rel="preconnect" href="https://github.com"><link rel="preconnect" href="https://release-assets.githubusercontent.com"><link rel="preload" href="Geist.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="style.css?d682d7b7"><noscript><style>#room { background: #04060a url(img/room-poster.webp) center / cover !important }</style></noscript><script type="module" src="main.js?c331e2ef"></script>
 </head>
 <body>
 <header id="top">
@@ -87,11 +87,21 @@
   <p class="under"><a href="case/index.html">Open it on its own page</a></p>
 </section>
 
+<section id="worked" class="text">
+  <h2>Did it actually work?</h2>
+  <p class="lead">I wanted to know whether several AI models arguing with each other could reason better than one model reviewing its own work.</p>
+  <p class="verdict">On the one case I tested, I couldn’t establish that they did.</p>
+  <p class="lead">The tribunal used roughly 4× the input tokens of Codex critiquing itself. What I did get was a clearer record of disagreements, revisions, and supporting evidence.</p>
+  <p class="lead">One case. One run per method. An AI reviewer that knew which answer belonged to whom and shared a model family with one of the contestants.</p>
+  <p class="lead">Draw your own conclusions.</p>
+  <p class="lead">Apparently, AI can overthink too.</p>
+</section>
+
 <section id="limits" class="text">
   <h2>What it won’t do for you</h2>
   <ul>
     <li><h3>It doesn’t prove anything.</h3><p>Agreement between models counts for nothing here, and “inconclusive” is a valid result.</p></li>
-    <li><h3>It isn’t shown to be better than asking one model.</h3><p>Nobody has measured that. There is a benchmark harness, so you can compare on your own case.</p></li>
+    <li><h3>It isn’t shown to be better than asking one model.</h3><p>My one small comparison couldn’t establish it. There is a benchmark harness, so you can compare on your own case.</p></li>
     <li><h3>It takes longer and costs more.</h3><p>On this case one model alone took 38 s and about $0.11. The tribunal took 4 min 16 s and about $2.15.</p></li>
     <li><h3>It can’t tell whether a statement follows from its quote.</h3><p>It checks that the quote is there. Read the quotes under anything you mean to act on.</p></li>
     <li><h3>It sends your text to the models you pick.</h3><p>All of it, through your own logins. The run is kept on your disk, unencrypted.</p></li>
